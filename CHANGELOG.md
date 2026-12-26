@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Realtime: a subscriber that stops reading is disconnected. Each message now has one
+  minute to be written, so a very large message over a very slow link (for example 5 MB
+  below about 85 KB/s) is cut off and can repeat after each reconnect.
 - **Action required for `docker-compose.yml`:** it now requires `POSTGRES_PASSWORD` and
   publishes the application on `127.0.0.1` only. An existing database volume keeps the
   password it was created with: set that one as `POSTGRES_PASSWORD`, or change it in the

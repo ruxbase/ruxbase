@@ -102,22 +102,7 @@ func TestRealtimeStalledReaderIsReleased(t *testing.T) {
 	wdSubscribe(t, http.DefaultClient, n.url, id, col.Name+"/*")
 
 	// never read again
-	client, err := n.app.SubscriptionsBroker().ClientById(id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	body := strings.Repeat("x", 60000)
-	for i := 0; i < 600 && !client.IsDiscarded() && n.app.SubscriptionsBroker().TotalClients() > 0; i++ {
-		wdSave(t, n.app, col, body)
-	}
-
-	deadline := time.Now().Add(15 * time.Second)
-	for n.app.SubscriptionsBroker().TotalClients() != 0 {
-		if time.Now().After(deadline) {
-			t.Fatalf("the stalled subscriber is still registered (discarded=%v)", client.IsDiscarded())
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
+	wdSaveUntilReleased(t, n.app, col, id)
 }
 
 func TestRealtimeSlowReaderReceivesEverything(t *testing.T) {
@@ -136,15 +121,27 @@ func TestRealtimeSlowReaderReceivesEverything(t *testing.T) {
 
 	const total = 60
 	body := strings.Repeat("x", 60000)
-	for i := range total {
-		wdSave(t, n.app, col, fmt.Sprintf("marker-%03d-%s", i, body))
-	}
+
+	// read while saving so that the time of the saves doesn't count against
+	// the write deadline
+	read := make(chan error, 1)
+	go func() {
+		for i := range total {
+			if err := wdReadUntil(r, fmt.Sprintf("marker-%03d-", i)); err != nil {
+				read <- fmt.Errorf("stream ended before message %d: %w", i, err)
+				return
+			}
+		}
+		read <- nil
+	}()
+
 	// longer in total than the deadline of a single write
 	started := time.Now()
 	for i := range total {
-		if err := wdReadUntil(r, fmt.Sprintf("marker-%03d-", i)); err != nil {
-			t.Fatalf("stream ended before message %d: %v", i, err)
-		}
+		wdSave(t, n.app, col, fmt.Sprintf("marker-%03d-%s", i, body))
+	}
+	if err := <-read; err != nil {
+		t.Fatal(err)
 	}
 	t.Logf("read %d messages in %s", total, time.Since(started))
 }
@@ -197,4 +194,65 @@ func TestRealtimeIdleStreamOutlivesWriteDeadline(t *testing.T) {
 			}
 		})
 	}
+}
+
+// wdSaveUntilReleased stores large records until the subscriber is discarded and
+// then waits for its handler to unregister it.
+func wdSaveUntilReleased(t *testing.T, app core.App, col *core.Collection, clientID string) {
+	t.Helper()
+	client, err := app.SubscriptionsBroker().ClientById(clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Repeat("x", 60000)
+	for i := 0; i < 600 && !client.IsDiscarded() && app.SubscriptionsBroker().TotalClients() > 0; i++ {
+		wdSave(t, app, col, body)
+	}
+
+	deadline := time.Now().Add(15 * time.Second)
+	for app.SubscriptionsBroker().TotalClients() != 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("the stalled subscriber is still registered (discarded=%v)", client.IsDiscarded())
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
+func TestRealtimeStalledHTTP2ReaderIsReleased(t *testing.T) {
+	t.Cleanup(apis.SetRealtimeWriteTimeoutForTest(2 * time.Second))
+	n := rtNodes(t, 1, false)[0]
+	col := wdCollection(t, n.app)
+	router, err := apis.NewRouter(n.app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewUnstartedServer(handler)
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	defer func() { srv.CloseClientConnections(); srv.Close() }()
+
+	// a small window so that the server is soon blocked by the unread stream
+	transport, ok := srv.Client().Transport.(*http.Transport)
+	if !ok {
+		t.Fatalf("unexpected transport %T", srv.Client().Transport)
+	}
+	transport.HTTP2 = &http.HTTP2Config{MaxReceiveBufferPerStream: 64 << 10}
+
+	res, err := srv.Client().Get(srv.URL + "/api/realtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.ProtoMajor != 2 {
+		t.Fatalf("unexpected protocol %s", res.Proto)
+	}
+	id := wdClientID(t, bufio.NewReaderSize(res.Body, 512))
+	wdSubscribe(t, srv.Client(), srv.URL, id, col.Name+"/*")
+
+	// never read again
+	wdSaveUntilReleased(t, n.app, col, id)
 }
