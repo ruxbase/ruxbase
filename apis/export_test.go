@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
@@ -126,3 +127,11 @@ var RealtimeBuildRecordMessageForTest = realtimeBuildRecordMessage
 
 // RecordQueueMaxWait exports recordQueueMaxWait for the tests.
 var RecordQueueMaxWait = &recordQueueMaxWait
+
+// SetRealtimeWriteTimeoutForTest changes the deadline of one realtime message
+// write and returns a function that restores it.
+func SetRealtimeWriteTimeoutForTest(timeout time.Duration) func() {
+	previous := realtimeWriteTimeout
+	realtimeWriteTimeout = timeout
+	return func() { realtimeWriteTimeout = previous }
+}

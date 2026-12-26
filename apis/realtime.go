@@ -117,10 +117,13 @@ func realtimeConnect(e *core.RequestEvent) error {
 	return e.App.OnRealtimeConnectRequest().Trigger(connectEvent, func(ce *core.RealtimeConnectRequestEvent) error {
 		// register new subscription client
 		ce.App.SubscriptionsBroker().Register(ce.Client)
+		writer := &realtimeWriter{timeout: realtimeWriteTimeout} // ruxbase: every message write has a deadline
 		defer func() {
 			e.App.SubscriptionsBroker().Unregister(ce.Client.Id())
 			realtimeCleanupClientPresence(e.App, ce.Client.Id())
 			realtimeClientLocks.Delete(ce.Client.Id())
+			// ruxbase: bound also the final flush of the response
+			_ = setRealtimeWriteDeadline(rc, time.Now().Add(writer.timeout))
 		}()
 
 		// ruxbase: validate and store pending reconnect cursor BEFORE flushing PB_CONNECT
@@ -145,11 +148,7 @@ func realtimeConnect(e *core.RequestEvent) error {
 			Data: []byte(`{"clientId":"` + ce.Client.Id() + `"}`),
 		}
 		connectMsgErr := ce.App.OnRealtimeMessageSend().Trigger(connectMsgEvent, func(me *core.RealtimeMessageEvent) error {
-			err := me.Message.WriteSSE(me.Response, me.Client.Id())
-			if err != nil {
-				return err
-			}
-			return me.Flush()
+			return writer.write(me.Response, me.Client, me.Message) // ruxbase
 		})
 		if connectMsgErr != nil {
 			ce.App.Logger().Debug(
@@ -161,10 +160,7 @@ func realtimeConnect(e *core.RequestEvent) error {
 		}
 
 		if pendingResyncMsg != nil {
-			err := pendingResyncMsg.WriteSSE(ce.Response, ce.Client.Id())
-			if err == nil {
-				err = ce.Flush()
-			}
+			err := writer.write(ce.Response, ce.Client, pendingResyncMsg)
 			// ruxbase: this pre-bind control bypasses the message hook to preserve its contract.
 			if o := realtimeObserverFor(ce.App); o != nil {
 				o.written(ce.Client.Id(), pendingResyncMsg, err)
@@ -204,11 +200,7 @@ func realtimeConnect(e *core.RequestEvent) error {
 				msgEvent.Client = ce.Client
 				msgEvent.Message = &msg
 				msgErr := ce.App.OnRealtimeMessageSend().Trigger(msgEvent, func(me *core.RealtimeMessageEvent) error {
-					err := me.Message.WriteSSE(me.Response, me.Client.Id())
-					if err != nil {
-						return err
-					}
-					return me.Flush()
+					return writer.write(me.Response, me.Client, me.Message) // ruxbase
 				})
 				if msgErr != nil {
 					ce.App.Logger().Debug(
