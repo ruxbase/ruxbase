@@ -74,3 +74,66 @@ func TestFailedLogBatchPrintsErrorEntries(t *testing.T) {
 		t.Errorf("unbounded output of %d bytes", len(printed))
 	}
 }
+
+func TestFailedLogBatchHidesQuotedPasswordsAndURLPaths(t *testing.T) {
+	// every value that must disappear contains "LEAK"
+	texts := []string{
+		`password="my LEAK pass"`,
+		`{"password":"my \"LEAK\" pass"}`,
+		`connect failed: host=h password='my LEAK pass' dbname=d`,
+		`password="unterminated LEAK pass`,
+		`pwd=LEAK`,
+		`dial postgres://user:pa/ss-LEAK@host/db: refused`,
+		`Post "https://hooks.example.com/services/T0/B0/LEAK": EOF`,
+		`GET https://user:LEAK@h.example.com failed`,
+	}
+	printed := printedFallbackErrors(t, texts)
+
+	for _, line := range printed {
+		if strings.Contains(line, "LEAK") {
+			t.Errorf("unexpected secret in %s", line)
+		}
+	}
+	if all := strings.Join(printed, "\n"); !strings.Contains(all, "https://hooks.example.com") {
+		t.Errorf("expected the host to be kept in %s", all)
+	}
+}
+
+// printedFallbackErrors logs the error texts while the log table is missing and
+// returns the lines printed instead.
+func printedFallbackErrors(t *testing.T, texts []string) []string {
+	t.Helper()
+
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+	app.Settings().Logs.MaxDays = 1
+	app.Settings().Logs.MinLevel = 0
+
+	handler, ok := app.Logger().Handler().(*logger.BatchHandler)
+	if !ok {
+		t.Fatalf("unexpected handler %T", app.Logger().Handler())
+	}
+	flush := context.WithValue(context.Background(), logger.BlockKey, true)
+	if err := handler.WriteAll(flush); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.AuxDB().NewQuery("DROP TABLE _logs").Execute(); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	log.SetOutput(&out)
+	defer log.SetOutput(os.Stderr)
+
+	for _, text := range texts {
+		app.Logger().Error("failed", slog.String("error", text))
+	}
+	if err := handler.WriteAll(flush); err != nil {
+		t.Fatal(err)
+	}
+
+	return strings.Split(strings.TrimSpace(out.String()), "\n")
+}

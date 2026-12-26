@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Logs: the values of credential parameters and JWTs are removed from the stored request
+  address and referer. A secret inside a `filter` expression or an ordinary path segment
+  is still stored. The output printed when a log batch can't be stored now keeps only the
+  scheme and host of absolute URLs.
 - **Behaviour change:** SQL RPC, the table gateway and the AI knowledge and agent
   endpoints no longer return raw database error text to non-superusers, and answer `503`
   when the database is unavailable. SQL RPC still returns the message of a plain

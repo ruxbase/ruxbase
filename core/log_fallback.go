@@ -3,6 +3,7 @@ package core
 import (
 	"log"
 	"log/slog"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -25,10 +26,31 @@ var fallbackRedactions = []struct {
 	{regexp.MustCompile(`rx_svc_\w+`), "***"},                                                    // service account key
 	{regexp.MustCompile(`(?i)(bearer|basic)\s+\S+`), "***"},                                      // authorization credentials
 	{regexp.MustCompile(`(?i)((authorization|cookie|signature)["']?\s*[=:]\s*)[^\n]+`), "$1***"}, // headers
-	{regexp.MustCompile(`(://[^/\s:@"]*):[^\s/"]*@`), "$1:***@"},                                 // URL password
 	{regexp.MustCompile(`\?[^\s"']+`), "?***"},                                                   // query string
-	{regexp.MustCompile(`(?i)(password|token|secret|key)(["']?\s*[=:]\s*)\S+`), "$1$2***"},
+	// a quoted value is hidden as a whole, also when it has spaces or isn't closed
+	{regexp.MustCompile(`(?i)(password|passwd|pwd|token|secret|key)(["']?\s*[=:]\s*)("(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?|\S+)`), "$1$2***"},
 	{regexp.MustCompile(`: "[^"]*"`), `: "***"`}, // values echoed by the database
+}
+
+var fallbackURLPattern = regexp.MustCompile(`[a-zA-Z][a-zA-Z0-9+.-]*://[^\s"'<>]+`)
+
+// trimLogURL keeps only the scheme and host of an absolute URL, because its
+// user info, path and query can hold secrets.
+func trimLogURL(raw string) string {
+	scheme, _, _ := strings.Cut(raw, "://")
+
+	u, err := url.Parse(raw)
+	// an "@" without user info means that the password wasn't recognized
+	if err != nil || (u.User == nil && strings.Contains(raw, "@")) {
+		return scheme + "://***"
+	}
+
+	trimmed := scheme + "://" + u.Host
+	if u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		trimmed += "/***"
+	}
+
+	return trimmed
 }
 
 // printFailedLogs writes the error level entries to the standard logger.
@@ -66,6 +88,8 @@ func printFailedLogs(logs []*logger.Log) {
 func redactLogText(text string) string {
 	// the failed query can have inline values
 	text, _, _ = strings.Cut(text, "; failed query:")
+
+	text = fallbackURLPattern.ReplaceAllStringFunc(text, trimLogURL)
 
 	for _, r := range fallbackRedactions {
 		text = r.pattern.ReplaceAllString(text, r.replacement)
