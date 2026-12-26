@@ -3,6 +3,8 @@
 **Document:** `docs/architecture/W01-M01-08-DEPLOYMENT-QUALIFICATION.md`  
 **Requirement ID:** `W01-M01-08 / P1 / CORE (LATER RELEASE GATE)`  
 **Status:** **`VERIFIED` (Qualified live on disposable PostgreSQL 17 and 18 environments with complete role separation, admission preflight, CLI tooling, and full backup/restore recovery rehearsal)**  
+
+> **Scope:** this status covers disposable test environments only. No target production deployment is qualified; README and the deployment page remain correct that it is pending.
 **Candidate Commit Baseline:** `66d34926df05c5ac1505944b7bf43ed650c057f8` (`release/operational-gates-20261122`, tree `93444ff643b17aca19fb7bd442a5030ddeb3bed7`)  
 **Date:** `2026-11-22`  
 

@@ -17,6 +17,9 @@ the proposed serving role and explicit grant manifests as described in the
 [Wave 01 operator runbook](https://github.com/ruxbase/ruxbase/blob/main/docs/architecture/W01-M01-PROVISIONING-READINESS.md).
 Deployment-specific production qualification (`W01-M01-08`) is still pending.
 
+For one instance on one Linux server, follow the ordered
+[single VPS guide](/ruxbase/operations/single-vps/).
+
 ## Local Docker Compose Quickstart
 
 For development, start with [Docker Compose Quickstart](/ruxbase/getting-started/quickstart/), which provisions the application, PostgreSQL 18 and pgvector with persistent named volumes. PostgreSQL is accessible only on the private Compose network and the app listens on host loopback. The quickstart database account is its initial owner; this is **not** a secure production role design. Keep local credentials in the Git-ignored `.env.quickstart` and distinguish `down` (retains data) from `down -v` (deletes volumes).

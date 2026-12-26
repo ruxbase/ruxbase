@@ -256,12 +256,32 @@ func TestOps_PrivateSelfHostedInstallerDryRun(t *testing.T) {
 	}
 	envContent := string(envRaw)
 
-	// Verify loopback binding and non-empty private secrets
-	if !strings.Contains(envContent, "RUXBASE_HTTP_ADDR=127.0.0.1:8090") ||
-		!strings.Contains(envContent, "POSTGRES_PASSWORD=") ||
-		!strings.Contains(envContent, "APP_PASSWORD=") ||
+	// Verify non-empty private secrets
+	if !strings.Contains(envContent, "POSTGRES_PASSWORD=") ||
+		!strings.Contains(envContent, "RUXBASE_APP_PASSWORD=") ||
 		!strings.Contains(envContent, "RUXBASE_ENCRYPTION_KEY=") {
-		t.Fatalf("Generated .env missing required private configuration fields:\n%s", envContent)
+		t.Fatal("Generated .env missing required private configuration fields")
+	}
+
+	// --encryptionEnv requires a key of 32 characters
+	for _, line := range strings.Split(envContent, "\n") {
+		if key, ok := strings.CutPrefix(line, "RUXBASE_ENCRYPTION_KEY="); ok && len(key) != 32 {
+			t.Fatalf("Expected a 32 character encryption key, got %d", len(key))
+		}
+	}
+
+	// the installer must bring everything it starts, with the app port on loopback
+	compose, err := os.ReadFile(filepath.Join(tmpDir, "compose.yaml"))
+	if err != nil {
+		t.Fatalf("Expected compose.yaml in the target directory: %v", err)
+	}
+	for _, want := range []string{"127.0.0.1:${RUXBASE_HOST_PORT:-8090}:8090", "./init-db.sql", "--encryptionEnv=RUXBASE_ENCRYPTION_KEY"} {
+		if !strings.Contains(string(compose), want) {
+			t.Fatalf("compose.yaml is missing %q", want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(tmpDir, "init-db.sql")); err != nil {
+		t.Fatalf("Expected init-db.sql in the target directory: %v", err)
 	}
 
 	// Extract secret values and verify none were leaked in stdout

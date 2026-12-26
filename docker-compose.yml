@@ -1,3 +1,4 @@
+# Local stack. Not a production configuration; for a server see deploy/single-vps/.
 name: ruxbase
 
 services:
@@ -7,7 +8,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-admin}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ruxbasepassword}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a URL-safe POSTGRES_PASSWORD}
       POSTGRES_DB: ruxbase
     command:
       - postgres
@@ -38,9 +39,9 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:-ruxbasepassword}@postgres:5432/ruxbase?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-admin}:${POSTGRES_PASSWORD:?Set a URL-safe POSTGRES_PASSWORD}@postgres:5432/ruxbase?sslmode=disable
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     volumes:
       - ruxbase_data:/app/ruxbase_data
 

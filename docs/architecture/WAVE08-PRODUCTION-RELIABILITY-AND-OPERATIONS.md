@@ -8,10 +8,10 @@
 
 ## 1. Self-Hosted Installation & Private-by-Default Credentials (W08-01)
 
-Ruxbase supports single-command reproducible installation via `scripts/install-selfhosted.sh`:
-1. Generates cryptographically random `POSTGRES_PASSWORD`, `APP_PASSWORD`, and 64-hex-character `RUXBASE_ENCRYPTION_KEY` into `.env` with `chmod 0600` permissions (never printed to stdout or committed).
-2. Enforces loopback-only database exposure (`127.0.0.1`) unless explicitly bound to a private VPC interface.
-3. Separates PostgreSQL runtime role (`ruxbase_app`, `NOSUPERUSER NOBYPASSRLS`) from offline DDL migration (`ruxbase_migrator`) and initial provisioning (`ruxbase_provisioner`).
+`scripts/install-selfhosted.sh` installs one instance with Docker Compose (see the [single VPS guide](../public/operations/single-vps.md)):
+1. Generates random `POSTGRES_PASSWORD`, `RUXBASE_APP_PASSWORD` and a 32-character `RUXBASE_ENCRYPTION_KEY` into `.env` with mode `0600` (never printed or committed).
+2. Publishes no database port, and publishes the application on loopback only.
+3. Serves as `ruxbase_app` (not superuser, no `BYPASSRLS`), which owns the database and applies migrations on start. It does not separate a migration identity.
 
 ---
 
@@ -28,7 +28,7 @@ Ruxbase supports single-command reproducible installation via `scripts/install-s
 
 ## 3. Versioned Upgrades, Schema Evolution & Rollback Runbook (W08-03)
 
-1. **Pre-Upgrade Preflight:** Take an atomic backup (`ruxbase backup`), verify disk space, and run `ruxbase check --json`.
+1. **Pre-Upgrade Preflight:** Take a backup (`POST /api/backups` or the dashboard), verify disk space, and run `ruxbase check --json`.
 2. **Offline Migration Gate:** Execute schema upgrades under the dedicated `ruxbase_migrator` identity before routing traffic to new application binaries. DDL operations respect `CollectionDDLLockTimeout`.
 3. **Rollback vs Forward-Fix:**
    - **Application-only defect:** Drain traffic, revert container image tag / binary to previous release.
@@ -53,12 +53,12 @@ Superuser-authenticated endpoints registered under `/api/ops/*` expose operation
 ## 5. Capacity & Connection Budgeting: Lite vs Standard Footprints (W08-05)
 
 Per instance PostgreSQL connection budget (`docs/OPERATIONS.md`):
-$$\text{Node Connections} = \text{DataMaxOpenConns} + \text{AuxMaxOpenConns} + 1\ (\text{LISTEN}) + 2\ (\text{Replication Leader Only})$$
+$$\text{Node Connections} = \text{DataMaxOpenConns} + \text{AuxMaxOpenConns} + 4\ (\text{Delete Checks}) + 1\ (\text{LISTEN}) + 2\ (\text{Replication Leader Only})$$
 
 | Profile | Nodes | Main Pool / Node | Aux Pool / Node | Max Total Postgres Conns | Recommended Host Footprint |
 |---|---|---|---|---|---|
-| **Lite (Single Node)** | 1 | 20 | 5 | 28 | 1–2 vCPU, 1–2 GB RAM, local or managed PG 17/18 |
-| **Standard (HA App)** | 3 | 20 | 5 | 80 (fits default PG `max_connections=100`) | 2–4 vCPU/node, 4 GB RAM/node, managed PG 17/18 |
+| **Lite (Single Node)** | 1 | 20 | 5 | 30 | 1–2 vCPU, 1–2 GB RAM, local or managed PG 17/18 |
+| **Standard (HA App)** | 3 | 20 | 5 | 92 (fits default PG `max_connections=100`) | 2–4 vCPU/node, 4 GB RAM/node, managed PG 17/18 |
 
 *Note: Measured runtime allocations and active pool counts are emitted dynamically at runtime via `/api/ops/capacity` and `/api/ops/metrics`; no unmeasured throughput benchmarks are claimed.*
 

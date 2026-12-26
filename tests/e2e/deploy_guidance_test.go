@@ -1,0 +1,137 @@
+package e2e
+
+import (
+	"encoding/json"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/AbdullahZaher/ruxbase/tests"
+)
+
+type deployGuidance struct {
+	SecurityChecklist []string          `json:"securityChecklist"`
+	RecommendedEnv    map[string]string `json:"recommendedEnv"`
+}
+
+func buildRuxbase(t *testing.T) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "ruxbase")
+	if out, err := exec.Command("go", "build", "-o", bin, "../../examples/base").CombinedOutput(); err != nil {
+		t.Fatalf("build failed: %v\n%s", err, out)
+	}
+	return bin
+}
+
+func readDeployGuidance(t *testing.T, bin string) deployGuidance {
+	t.Helper()
+	out, err := exec.Command(bin, "deploy", "--json", "--dir", t.TempDir()).Output()
+	if err != nil {
+		t.Fatalf("deploy --json failed: %v", err)
+	}
+	var guidance deployGuidance
+	if err := json.Unmarshal(out, &guidance); err != nil {
+		t.Fatalf("invalid deploy output: %v", err)
+	}
+	return guidance
+}
+
+// goSources returns the non-test Go sources, without cmd/deploy.go.
+func goSources(t *testing.T) string {
+	t.Helper()
+	var all strings.Builder
+	root := filepath.Join("..", "..")
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if name := d.Name(); path != root && (strings.HasPrefix(name, ".") || name == "node_modules") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") ||
+			path == filepath.Join(root, "cmd", "deploy.go") {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		all.Write(raw)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all.String()
+}
+
+// The variables printed by "ruxbase deploy" must have an effect, and the
+// documented encryption flag must store the settings encrypted.
+func TestCLI_DeployGuidanceIsEffective(t *testing.T) {
+	bin := buildRuxbase(t)
+	guidance := readDeployGuidance(t, bin)
+
+	const keyEnv = "RUXBASE_ENCRYPTION_KEY"
+	const flag = "--encryptionEnv=" + keyEnv
+	if !strings.Contains(strings.Join(guidance.SecurityChecklist, "\n"), flag) {
+		t.Fatalf("the checklist does not name %s", flag)
+	}
+
+	sources := goSources(t)
+	for name := range guidance.RecommendedEnv {
+		// the key variable has no built-in name, it is read through the flag
+		if name != keyEnv && !strings.Contains(sources, `"`+name+`"`) {
+			t.Errorf("printed variable %s is not read by any code", name)
+		}
+	}
+
+	database, err := tests.NewTestDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := tests.DropTestDatabase(database.Name); err != nil {
+			t.Error(err)
+		}
+	})
+
+	dataDir := t.TempDir()
+	run := func(key string) ([]byte, error) {
+		command := exec.Command(bin, "superuser", "upsert", "deploy@example.com", "correct-horse-battery", "--dir", dataDir, flag)
+		command.Env = append(os.Environ(), "DATABASE_URL="+database.URL, keyEnv+"="+key)
+		return command.CombinedOutput()
+	}
+
+	key := strings.Repeat("k", 32) // test value
+	if out, err := run(key); err != nil {
+		t.Fatalf("first run failed: %v\n%s", err, out)
+	}
+
+	db, err := dbx.Open("pgx", database.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	var stored string
+	if err := db.NewQuery("SELECT value::text FROM _params WHERE id = 'settings'").Row(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored == "" || strings.Contains(stored, "smtp") {
+		t.Fatal("the settings are not stored encrypted")
+	}
+
+	if out, err := run(key); err != nil {
+		t.Fatalf("restart with the same key failed: %v\n%s", err, out)
+	}
+	if _, err := run(strings.Repeat("w", 32)); err == nil {
+		t.Fatal("expected a failure with a wrong encryption key")
+	}
+}

@@ -209,6 +209,10 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
   delayed by up to about 15 seconds if there were long running transactions
   (they are not lost).
 - Collection-table `TRUNCATE` is rejected by atomic capture; use row deletes for event-producing mutations.
+- For a client that is reading its stream, the server closes it after 5 minutes without a message
+  and at the latest about 30 minutes after it was opened. Clients must reconnect, subscribe again
+  and handle `PB_RESYNC_REQUIRED`. A reverse proxy needs buffering off and a read timeout above
+  5 minutes (see the [single VPS guide](https://ruxbase.github.io/ruxbase/operations/single-vps/)).
 
 Expired capture deletion atomically records its highest pruned position in the
 existing logged collection recovery registry. The frontier checks that marker
@@ -267,11 +271,16 @@ Concurrent-commit completeness remains an open qualification requirement.
 
 ### Experimental sync journal foundation (AUDIT-10, not enabled)
 
-The existing `_realtime_events` table is an unlogged realtime delivery cache.
-Hook events may be written after commit, replication limits the number of
-events in large transactions, and slot recreation may lose history. It is not
-a durable offline-sync journal. A timestamp, WAL position alone, or largest
-allocated sequence must not be advertised as a complete changefeed cursor.
+**Scope of the experimental sections below.** They describe a separate, test-only
+offline-sync prototype. They do not describe current realtime delivery: collection
+row changes are captured in the logged `_realtime_events` table in the source
+transaction (see [Atomic capture and recovery](#atomic-capture-and-recovery-implemented)).
+
+`_realtime_events` is a bounded delivery and replay journal with five-minute
+retention, not a durable offline-sync journal; with the replication source, the
+number of events in large transactions is limited and slot recreation may lose
+history. A timestamp, WAL position alone, or largest allocated sequence must not
+be advertised as a complete changefeed cursor.
 
 The internal `internal/syncjournal` package provides a prototype logged
 PostgreSQL journal and fixed MVCC snapshot windows. It is provisioned only by

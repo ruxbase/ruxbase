@@ -8,6 +8,8 @@ description: "Plan database and attachment recovery and interpret operational he
 ## Recovery prerequisites
 Backups contain a PostgreSQL dump and local data files, with logs dump where configured separately. External object storage requires its own verified backup/recovery policy. Ensure pg_dump and pg_restore are installed at compatible versions; the embedded development binaries do not include them. Review retention, storage permissions and independent recovery credentials.
 
+The settings encryption key is not part of a backup: keep it separately, because an encrypted database cannot be loaded without it. Local backups are on the same disk as the data until you copy them to another machine. If a restore fails, keep the application stopped and run the same restore again with the same archive. The [single VPS guide](/ruxbase/operations/single-vps/) has a cron script and the full restore steps.
+
 ## Restore contract
 Ruxbase currently restores a backup from the command line with ruxbase restore <backup> --yes after all instances have been stopped; the inherited restore API and dashboard do not provide a working database restore path. Rehearse in a disposable target and verify schema, row counts, authorization and stored files. Do not restore or overwrite live data without an approved recovery plan. Dumps omit server role privileges; check role/policy setup after restoring.
 
