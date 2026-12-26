@@ -102,7 +102,7 @@ func rpcExecute(e *core.RequestEvent) error {
 
 	fn, err := e.App.IntrospectRPCFunction(name)
 	if err != nil || !fn.IsExposed {
-		return e.NotFoundError(fmt.Sprintf("RPC function %q not found or not exposed.", name), err)
+		return writeError(err, e.NotFoundError(fmt.Sprintf("RPC function %q not found or not exposed.", name), err))
 	}
 
 	// Authorization check
@@ -115,8 +115,8 @@ func rpcExecute(e *core.RequestEvent) error {
 		}
 	}
 
-	args := map[string]any{}
-	if err := e.BindBody(&args); err != nil {
+	args, err := rpcArguments(e)
+	if err != nil {
 		return e.BadRequestError("Invalid request body.", err)
 	}
 
@@ -125,7 +125,7 @@ func rpcExecute(e *core.RequestEvent) error {
 		return e.ForbiddenError("You are not allowed to execute this function.", err)
 	}
 	if err != nil {
-		return sqlFailure(e, "Function execution failed", err)
+		return rpcFailure(e, err)
 	}
 
 	return e.JSON(http.StatusOK, map[string]any{

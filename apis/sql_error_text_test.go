@@ -121,3 +121,98 @@ func TestSQLEndpointsHideDatabaseErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestRPCRaisedMessageAndRequestBody(t *testing.T) {
+	n := rtNodes(t, 1, false)[0]
+
+	exec := func(query string) {
+		t.Helper()
+		if _, err := n.app.DB().NewQuery(query).Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	raising := func(name, raise string) {
+		exec(`CREATE FUNCTION public.` + name + `() RETURNS int LANGUAGE plpgsql AS $f$ BEGIN ` + raise + `; END $f$`)
+	}
+	raising("err_raise", `RAISE EXCEPTION 'insufficient balance' USING DETAIL = 'leak-detail', HINT = 'leak-hint'`)
+	raising("err_raise_other", `RAISE EXCEPTION 'leak-other' USING ERRCODE = 'P0002'`)
+	raising("err_raise_outage", `RAISE EXCEPTION 'leak-outage' USING ERRCODE = '53300'`)
+	exec(`CREATE FUNCTION public.err_noargs() RETURNS int LANGUAGE sql AS 'SELECT 7'`)
+
+	open := ""
+	for _, name := range []string{"err_raise", "err_raise_other", "err_raise_outage", "err_noargs"} {
+		if _, err := n.app.ExposeRPCFunction(core.ExposeFunctionOptions{FunctionName: name, AccessRule: &open}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	col := core.NewBaseCollection("err_triggered")
+	col.ListRule, col.CreateRule = &open, &open
+	col.Fields.Add(&core.TextField{Name: "title"})
+	if err := n.app.Save(col); err != nil {
+		t.Fatal(err)
+	}
+	exec(`CREATE FUNCTION public.err_trigger() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN
+		IF NEW.title = 'outage' THEN RAISE EXCEPTION 'leak-outage' USING ERRCODE = '53300'; END IF;
+		RAISE EXCEPTION 'leak-trigger'; END $f$`)
+	exec(`CREATE TRIGGER err_trigger BEFORE INSERT ON err_triggered FOR EACH ROW EXECUTE FUNCTION err_trigger()`)
+
+	user, err := n.app.FindAuthRecordByEmail("users", "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := user.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rpc := n.url + "/api/ruxbase/rpc/"
+	bulk := n.url + "/api/ruxbase/sql/tables/err_triggered/bulk"
+
+	cases := []struct {
+		name, token, url, body string
+		status                 int
+		want                   string
+	}{
+		{"raised message", "", rpc + "err_raise", "", 400, `"message":"Insufficient balance."`},
+		{"other code", "", rpc + "err_raise_other", "", 400, "Function execution failed."},
+		{"rpc outage", "", rpc + "err_raise_outage", "", 503, "temporarily unavailable"},
+		{"gateway trigger", token, bulk, `[{"title":"a"}]`, 400, "Bulk insert failed."},
+		{"gateway outage", token, bulk, `[{"title":"outage"}]`, 503, "temporarily unavailable"},
+	}
+	for _, c := range cases {
+		code, body := sqlErrorCall(t, http.MethodPost, c.url, c.token, c.body)
+		if code != c.status || !strings.Contains(body, c.want) {
+			t.Errorf("%s: expected %d with %q, got %d %s", c.name, c.status, c.want, code, body)
+		}
+		for _, leak := range []string{"leak-", "SQLSTATE", "P0001", "PL/pgSQL"} {
+			if strings.Contains(body, leak) {
+				t.Errorf("%s: response contains %q: %s", c.name, leak, body)
+			}
+		}
+	}
+
+	// an empty body of an unknown length is the same as no arguments
+	for _, contentType := range []string{"", "text/plain", "application/json"} {
+		req, err := http.NewRequest(http.MethodPost, rpc+"err_noargs", io.NopCloser(strings.NewReader("")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.ContentLength = -1
+		if contentType != "" {
+			req.Header.Set("Content-Type", contentType)
+		}
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := io.ReadAll(res.Body)
+		res.Body.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != http.StatusOK || !strings.Contains(string(out), `"result":7`) {
+			t.Errorf("empty chunked body (%q): got %d %s", contentType, res.StatusCode, out)
+		}
+	}
+}

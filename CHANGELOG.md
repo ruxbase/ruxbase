@@ -1,5 +1,12 @@
 ## Unreleased
 
+- **Behaviour change:** SQL RPC, the table gateway and the AI knowledge and agent
+  endpoints no longer return raw database error text to non-superusers, and answer `503`
+  when the database is unavailable. SQL RPC still returns the message of a plain
+  `RAISE EXCEPTION` (code `P0001`), without its detail, hint or context.
+- **Behaviour change:** SQL RPC answers `400` to a body that is malformed or of an
+  unsupported content type, instead of running without arguments. An empty body still
+  means no arguments.
 - **Behaviour change:** a sign-up can't choose an id under which AI agents, AI knowledge
   or storage data of an earlier account is still stored (a superuser still can). A new
   migration indexes the storage tables by owner. Collections that keep a user id as plain

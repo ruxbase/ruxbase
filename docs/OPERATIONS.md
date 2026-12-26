@@ -357,6 +357,18 @@ A function is exposed and called by its schema and name:
 | `GET /api/ruxbase/rpc/functions/{name}` | `400` when ambiguous, `404` when missing |
 | `POST /api/ruxbase/rpc/expose` | `400` |
 
+### Errors and the request body
+
+Send the arguments as a JSON object. An empty body means no arguments; a malformed body
+or an unsupported content type answers `400`.
+
+A failed call answers `400 Function execution failed.`, and `503` when the database is
+unavailable. The database text is in the request log and is returned only to superusers.
+To tell the caller why a function refused, use `RAISE EXCEPTION 'insufficient balance'`
+without an `ERRCODE`: non-superusers receive that message (code `P0001`), never the
+detail, hint or context. Don't put `SQLERRM` or private values in the message, because
+they would reach the caller. The table gateway never returns such messages.
+
 ### Check exposures before and after upgrading
 
 This query only reads. Run it in the Ruxbase database with the application role. An error
