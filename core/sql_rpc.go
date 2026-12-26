@@ -409,7 +409,7 @@ func (app *BaseApp) UnexposeRPCFunction(name string) error {
 // ExecuteRPC executes an exposed PostgreSQL function with parameter binding and authorization.
 func (app *BaseApp) ExecuteRPC(name string, args map[string]any, authRecord *Record, hasSuperuserAuth bool) (any, error) {
 	if DangerousBuiltinFunctions[strings.ToLower(name)] {
-		return nil, fmt.Errorf("security violation: execution of blacklisted function %q is strictly blocked", name)
+		return nil, newClientError("security violation: execution of blacklisted function %q is strictly blocked", name)
 	}
 
 	fn, err := app.IntrospectRPCFunction(name)
@@ -418,18 +418,18 @@ func (app *BaseApp) ExecuteRPC(name string, args map[string]any, authRecord *Rec
 	}
 
 	if !fn.IsExposed {
-		return nil, fmt.Errorf("function %q is not exposed for RPC execution", name)
+		return nil, newClientError("function %q is not exposed for RPC execution", name)
 	}
 
 	// 1. Authorization evaluation
 	if !hasSuperuserAuth {
 		if fn.AccessRule == nil {
-			return nil, errors.New("unauthorized: function requires superuser privileges")
+			return nil, newClientError("unauthorized: function requires superuser privileges")
 		}
 		if *fn.AccessRule != "" {
 			// Requires authentication
 			if authRecord == nil {
-				return nil, errors.New("unauthorized: authentication required to execute this function")
+				return nil, newClientError("unauthorized: authentication required to execute this function")
 			}
 
 			if !authRecord.IsSuperuser() {
@@ -451,7 +451,7 @@ func (app *BaseApp) ExecuteRPC(name string, args map[string]any, authRecord *Rec
 	for i, p := range fn.Parameters {
 		val, exists := args[p.Name]
 		if !exists {
-			return nil, fmt.Errorf("missing argument %q for function %q", p.Name, name)
+			return nil, newClientError("missing argument %q for function %q", p.Name, name)
 		}
 		placeholder := fmt.Sprintf("arg_%d", i)
 		params[placeholder] = val

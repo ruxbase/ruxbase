@@ -60,7 +60,7 @@ func tableOrderBy(expr string, allowed []string) (string, error) {
 		}
 
 		if allowed != nil && !slices.Contains(allowed, column) {
-			return "", fmt.Errorf("unknown sort column %q", column)
+			return "", newClientError("unknown sort column %q", column)
 		}
 
 		clauses = append(clauses, quoteRLSIdent(column)+" "+dir)
@@ -384,7 +384,7 @@ func (app *BaseApp) BulkInsertExposedTable(principal Principal, tableName string
 			for column := range row {
 				// the tenant of the row is enforced by the tenant policy
 				if column != FieldNameId && column != TenantIdField && !slices.Contains(writable, column) {
-					return nil, fmt.Errorf("unknown or read-only column %q", column)
+					return nil, newClientError("unknown or read-only column %q", column)
 				}
 			}
 		}
@@ -397,7 +397,7 @@ func (app *BaseApp) BulkInsertExposedTable(principal Principal, tableName string
 	if tenantId != "" {
 		for _, row := range rows {
 			if row == nil {
-				return nil, errors.New("invalid bulk row")
+				return nil, newClientError("invalid bulk row")
 			}
 			if value, ok := row[TenantIdField]; ok && value != "" && value != tenantId {
 				return nil, ErrTableAccessForbidden

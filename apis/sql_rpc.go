@@ -116,14 +116,16 @@ func rpcExecute(e *core.RequestEvent) error {
 	}
 
 	args := map[string]any{}
-	_ = e.BindBody(&args)
+	if err := e.BindBody(&args); err != nil {
+		return e.BadRequestError("Invalid request body.", err)
+	}
 
 	res, err := e.App.ExecuteRPC(name, args, e.Auth, e.HasSuperuserAuth())
 	if errors.Is(err, core.ErrRPCAccessDenied) {
 		return e.ForbiddenError("You are not allowed to execute this function.", err)
 	}
 	if err != nil {
-		return e.BadRequestError(err.Error(), err)
+		return sqlFailure(e, "Function execution failed", err)
 	}
 
 	return e.JSON(http.StatusOK, map[string]any{
