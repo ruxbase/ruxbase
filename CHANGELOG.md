@@ -1,5 +1,9 @@
 ## Unreleased
 
+- **Behaviour change:** a sign-up can't choose an id under which AI agents, AI knowledge
+  or storage data of an earlier account is still stored (a superuser still can). A new
+  migration indexes the storage tables by owner. Collections that keep a user id as plain
+  text aren't checked: use relation fields, or don't let sign-up choose ids.
 - Realtime: a subscriber that stops reading is disconnected. Each message now has one
   minute to be written, so a very large message over a very slow link (for example 5 MB
   below about 85 KB/s) is cut off and can repeat after each reconnect.

@@ -7,10 +7,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
+	"strings"
 	"testing"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
+	"github.com/AbdullahZaher/ruxbase/tools/types"
 )
 
 func TestSignUpCannotReuseOwnerOfData(t *testing.T) {
@@ -92,9 +96,83 @@ func TestSignUpCannotReuseOwnerOfData(t *testing.T) {
 		})
 	}
 
+	t.Run("batch create", func(t *testing.T) {
+		n.app.Settings().Batch.Enabled = true
+		n.app.Settings().Batch.MaxRequests = 5
+		body := `{"requests":[{"method":"POST","url":"/api/collections/users/records","body":{"id":"owneraccount000","email":"batch@example.com","password":"Password123456!","passwordConfirm":"Password123456!"}}]}`
+		res, err := http.Post(n.url+"/api/batch", "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		out, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.StatusCode != http.StatusBadRequest || !strings.Contains(string(out), "validation_not_unique") {
+			t.Fatalf("expected the reused id to be refused, got %d %s", res.StatusCode, out)
+		}
+	})
+
 	t.Run("unreferenced id stays available", func(t *testing.T) {
 		if code := signUp("freeaccount0001", "free@example.com"); code != http.StatusOK {
 			t.Fatalf("sign-up status %d", code)
+		}
+	})
+}
+
+func TestOwnerDataIsIndexedByOwner(t *testing.T) {
+	n := rtNodes(t, 1, false)[0]
+
+	for _, table := range []string{"_ai_agents", "_ai_knowledge_chunks", "_storage_objects", "_storage_uploads"} {
+		var indexed bool
+		err := n.app.DB().NewQuery(`
+			SELECT EXISTS (
+				SELECT 1 FROM pg_index i
+				JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+				WHERE i.indrelid = to_regclass({:table}) AND a.attname = 'owner_id'
+			)
+		`).Bind(dbx.Params{"table": table}).Row(&indexed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !indexed {
+			t.Errorf("%s has no index that starts with owner_id", table)
+		}
+	}
+}
+
+func TestOwnerCheckOutageIsServiceUnavailable(t *testing.T) {
+	const records = "/api/collections/users/records"
+	const body = `{"id":"outageowner0001","email":"outage-owner@example.com","password":"Password123456!","passwordConfirm":"Password123456!"}`
+
+	newOpenApp := func(t *testing.T) *proxiedApp {
+		t.Helper()
+		p := newProxiedApp(t)
+		users, err := p.app.FindCollectionByNameOrId("users")
+		if err != nil {
+			t.Fatal(err)
+		}
+		users.CreateRule = types.Pointer("")
+		if err := p.app.Save(users); err != nil {
+			t.Fatal(err)
+		}
+		p.app.Settings().Logs.MaxDays = 0
+		return p
+	}
+
+	t.Run("database unreachable", func(t *testing.T) {
+		p := newOpenApp(t)
+		p.proxy.Cut()
+		p.expect(t, "sign-up", "POST", records, "", body, http.StatusServiceUnavailable)
+	})
+
+	t.Run("lost during the owner check", func(t *testing.T) {
+		p := newOpenApp(t)
+		p.proxy.DropOnReply("owner_data")
+		p.expect(t, "sign-up", "POST", records, "", body, http.StatusServiceUnavailable)
+		if !p.proxy.Dropped() {
+			t.Error("the connection was not dropped")
 		}
 	})
 }
