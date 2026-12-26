@@ -157,7 +157,6 @@ func TestOwnerCheckOutageIsServiceUnavailable(t *testing.T) {
 		if err := p.app.Save(users); err != nil {
 			t.Fatal(err)
 		}
-		p.app.Settings().Logs.MaxDays = 0
 		return p
 	}
 
