@@ -579,6 +579,6 @@ There is no readiness or HTTP error metric: probe `?ready` and watch the proxy l
 | Migration or permission error on start | extensions and RLS roles from `init-db.sql` exist; `ruxbase_app` owns the database |
 | Backup fails | free space on the data volume and in the staging directory; `pg_dump` version |
 | Restore fails or was interrupted | step 8: keep the app stopped and repeat with the same archive |
-| Realtime disconnects or arrives in bursts | proxy buffering and timeouts; clients must reconnect and reload |
+| Realtime disconnects or arrives in bursts | proxy buffering and timeouts, and the expiry of the auth token ([stream lifetime](https://github.com/ruxbase/ruxbase/blob/main/docs/REALTIME.md#stream-lifetime)); clients must reconnect and reload |
 | All clients hit rate limits together | the trusted proxy header is not set |
 | `db_pool_wait` alert | requests waited for a connection since the previous check; look for slow queries before raising `RUXBASE_DB_MAX_CONNS` |
