@@ -209,10 +209,9 @@ Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header 
   delayed by up to about 15 seconds if there were long running transactions
   (they are not lost).
 - Collection-table `TRUNCATE` is rejected by atomic capture; use row deletes for event-producing mutations.
-- For a client that is reading its stream, the server closes it after 5 minutes without a message
-  and at the latest about 30 minutes after it was opened. Clients must reconnect, subscribe again
-  and handle `PB_RESYNC_REQUIRED`. A reverse proxy needs buffering off and a read timeout above
-  5 minutes (see the [single VPS guide](https://ruxbase.github.io/ruxbase/operations/single-vps/)).
+- A stream has a default idle timeout of 5 minutes without a message and a default maximum
+  lifetime of 30 minutes. Clients must reconnect, subscribe again and handle
+  `PB_RESYNC_REQUIRED`. A reverse proxy needs buffering off and a read timeout above 5 minutes (see the [single VPS guide](https://ruxbase.github.io/ruxbase/operations/single-vps/)).
 
 Expired capture deletion atomically records its highest pruned position in the
 existing logged collection recovery registry. The frontier checks that marker

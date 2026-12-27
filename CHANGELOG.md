@@ -2,10 +2,9 @@
 
 - **Action required for `docker-compose.yml`:** it now requires `POSTGRES_PASSWORD` and
   publishes the application on `127.0.0.1` only.
-- Fix: `ruxbase deploy` and `scripts/install-selfhosted.sh` described settings encryption
-  that had no effect. Pass `--encryptionEnv=RUXBASE_ENCRYPTION_KEY` with a 32 character
-  key; if you only set the variable, your settings are stored unencrypted. Settings are
-  encrypted the next time they are saved.
+- **Check your installation:** settings are encrypted only when every command gets
+  `--encryptionEnv=RUXBASE_ENCRYPTION_KEY` with a 32 character key; setting the variable
+  alone is not enough. `ruxbase deploy` and the installer now say and do so.
 - Fix: the installer now builds and starts a working single-host stack.
 - Docs: a [single VPS guide](docs/public/operations/single-vps.md) with example compose,
   proxy, systemd and backup files in `deploy/single-vps/`, and corrected realtime and

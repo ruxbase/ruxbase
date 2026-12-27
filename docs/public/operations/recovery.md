@@ -5,6 +5,8 @@ description: "Plan database and attachment recovery and interpret operational he
 
 **Development documentation.** Use disposable development data and ordinary record credentials for application clients. Verify the installed server version before using examples.
 
+The project has no production approval yet.
+
 ## Recovery prerequisites
 Backups contain a PostgreSQL dump and local data files, with logs dump where configured separately. External object storage requires its own verified backup/recovery policy. Ensure pg_dump and pg_restore are installed at compatible versions; the embedded development binaries do not include them. Review retention, storage permissions and independent recovery credentials.
 
