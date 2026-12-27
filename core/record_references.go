@@ -192,15 +192,32 @@ func (app *BaseApp) writeRetrying(
 	refs []recordReference,
 	statement func(db dbx.Builder) *dbx.Query,
 ) (int64, error) {
+	var affected int64
+
+	err := app.retryUntilLocked(writeApp, func(txApp App) ([]recordReference, error) {
+		var err error
+		if affected, err = executeAffected(statement(txApp.NonconcurrentDB())); err != nil || affected == 0 {
+			return nil, err
+		}
+		return refs, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return affected, nil
+}
+
+// retryUntilLocked runs write in a new transaction until the references that it
+// returns can be locked.
+func (app *BaseApp) retryUntilLocked(writeApp App, write func(txApp App) ([]recordReference, error)) error {
 	deadline := time.Now().Add(referenceWaitSingle)
 
 	for wait := referencePollMin; ; wait = min(wait*2, referencePollMax) {
-		var affected int64
 		var locked, missing []recordReference
 
 		err := writeApp.RunInTransaction(func(txApp App) error {
-			var err error
-			if affected, err = executeAffected(statement(txApp.NonconcurrentDB())); err != nil || affected == 0 {
+			refs, err := write(txApp)
+			if err != nil || len(refs) == 0 {
 				return err
 			}
 			locked, missing, err = lockReferences(app.Context(), txApp, refs, app.config.QueryTimeout)
@@ -213,16 +230,36 @@ func (app *BaseApp) writeRetrying(
 			return err
 		})
 		if !errors.Is(err, errReferenceNotLocked) {
-			return affected, err
+			return err
 		}
 		if len(missing) > 0 {
-			return 0, missingReferencesError(missing)
+			return missingReferencesError(missing)
 		}
 		if time.Now().After(deadline) {
-			return 0, missingReferencesError(locked)
+			return missingReferencesError(locked)
 		}
 		if err := sleep(app.Context(), wait); err != nil {
-			return 0, err
+			return err
 		}
 	}
+}
+
+// writeChecked runs a write of which the new references are known only after it,
+// and makes sure that they exist when it is committed.
+func (app *BaseApp) writeChecked(writeApp App, write func(App) ([]recordReference, error)) error {
+	if _, ok := writeApp.NonconcurrentDB().Unwrap().(*dbx.Tx); !ok {
+		return app.retryUntilLocked(writeApp, write)
+	}
+
+	return writeApp.RunInTransaction(func(txApp App) error {
+		refs, err := write(txApp)
+		if err != nil || len(refs) == 0 {
+			return err
+		}
+		holder, ok := txApp.(interface{ addReferences([]recordReference) bool })
+		if !ok || !holder.addReferences(refs) {
+			return errors.New("missing transaction state")
+		}
+		return nil
+	})
 }

@@ -1,5 +1,12 @@
 ## Unreleased
 
+- Record writes: the first save of an API record update (also in batch and upsert
+  requests) writes only the columns that it changes and applies the `+` and `-`
+  modifiers on the stored value, so it keeps concurrent changes of other fields
+  and counts every modifier. Auth confirmations and `RevokeUserSession` keep
+  concurrent changes of other fields too. A response can include a change
+  committed by another request. Later saves and `app.Save()` still write the
+  whole record. See [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
 - **Exit status change:** `ruxbase restore` interrupted by SIGINT or SIGTERM now
   fails with a message instead of exiting `0`. It stops `pg_restore` first and
   removes its temporary directory. Leftovers of killed restores are removed at the

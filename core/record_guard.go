@@ -1,0 +1,306 @@
+package core
+
+// ruxbase: the guarded write of the built-in updates (see record_write.go)
+
+import (
+	"maps"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+)
+
+// RecordPatchOp is a submitted relative modifier, eg. {"n+", 1}.
+type RecordPatchOp struct {
+	Key   string
+	Value any
+}
+
+// RecordWriteCheck authorizes the values that an update is about to write when
+// they are applied again. row is the locked stored record and target the
+// record with the values to write.
+type RecordWriteCheck func(txApp App, row *Record, target *Record) error
+
+// recordArm marks a loaded record whose next successful write keeps the
+// concurrent changes of others. The record and its clones share it, so that it
+// applies to exactly one write.
+type recordArm struct {
+	require  []string
+	check    RecordWriteCheck
+	spent    atomic.Bool // claimed by a write, released if it fails or is rolled back
+	disarmed atomic.Bool
+}
+
+// derivedWrite holds the values that a write in a transaction has set on a
+// record. If the transaction is rolled back, the record and its copies remove
+// them on their next access to the field data, so that a copy is changed only by
+// the goroutine that uses it.
+type derivedWrite struct {
+	derived    map[string]any
+	previous   map[string]any
+	rolledBack atomic.Bool
+	mu         sync.Mutex // the concurrent readers of a record
+}
+
+// fieldModifier are the relative modifiers that produced the current value of a field.
+type fieldModifier struct {
+	ops  []RecordPatchOp
+	base any // the stored value from which the current one was computed
+}
+
+// ArmRecordWrite makes the next successful save of a freshly loaded record
+// write only the changed columns, on top of the stored values. The later saves
+// are regular ones.
+//
+// It does nothing for a record that wasn't loaded or was already saved.
+func ArmRecordWrite(record *Record) {
+	if record.arm == nil && !record.saved && !record.IsNew() && record.Original().Id != "" {
+		record.arm = &recordArm{}
+	}
+}
+
+func (m *Record) isArmed() bool {
+	return m.arm != nil && !m.arm.spent.Load() && !m.arm.disarmed.Load() && !m.IsNew()
+}
+
+// claimArm takes the armed write, so that only one of the copies of a record
+// that are saved at the same time does it.
+func (m *Record) claimArm() bool {
+	return m.isArmed() && m.arm.spent.CompareAndSwap(false, true)
+}
+
+// isRoleScoped reports whether the writes of app use the plain statement, see
+// updateRecordRow.
+func isRoleScoped(app App) bool {
+	holder, ok := app.(interface{ hasScopedRole() bool })
+	return ok && holder.hasScopedRole()
+}
+
+// settlePlainClaim gives back the arm that a plain write claimed: right away if
+// the write failed, else if its transaction is rolled back.
+func (m *Record) settlePlainClaim(app App, writeErr error) {
+	arm := m.arm
+	if writeErr != nil {
+		arm.spent.Store(false)
+		return
+	}
+	app.TxInfo().OnComplete(func(txErr error) error {
+		if txErr != nil {
+			arm.spent.Store(false)
+		}
+		return nil
+	})
+}
+
+// DisarmRecordWrite makes the next saves of the record and of its clones
+// regular ones, eg. after the step that the record was armed for.
+func DisarmRecordWrite(record *Record) {
+	if record.arm != nil {
+		record.arm.disarmed.Store(true)
+	}
+}
+
+// pendingDerived returns the write whose values the record can still have.
+func (m *Record) pendingDerived() *derivedWrite {
+	if m.derived == nil {
+		return nil
+	}
+
+	return m.derived.Load()
+}
+
+// setDerived gives the record its own reference to the write (it can be nil).
+func (m *Record) setDerived(write *derivedWrite) {
+	if write == nil {
+		m.derived = nil
+		return
+	}
+	m.derived = &atomic.Pointer[derivedWrite]{}
+	m.derived.Store(write)
+}
+
+// settle removes the values of a rolled back write. It must be called before
+// every access to the field data.
+func (m *Record) settle() {
+	if m.derived != nil {
+		m.settleRolledBack()
+	}
+}
+
+func (m *Record) settleRolledBack() {
+	write := m.derived.Load()
+	if write == nil || !write.rolledBack.Load() {
+		return
+	}
+
+	write.mu.Lock()
+	defer write.mu.Unlock()
+
+	if m.derived.Load() == nil {
+		return // by another reader
+	}
+	for name, derived := range write.derived {
+		m.restoreDerived(name, derived, write.previous[name])
+	}
+	m.derived.Store(nil)
+}
+
+// settleAgain settles the values set by an operation during which the write was
+// rolled back, since they can be based on the values from before.
+func (m *Record) settleAgain(write *derivedWrite) {
+	if write != nil && write.rolledBack.Load() {
+		m.derived.Store(write)
+		m.settle()
+	}
+}
+
+func (m *Record) restoreDerived(name string, derived, previous any) {
+	field := m.collection.Fields.GetByName(name)
+	current := m.rawValue(name) // GetRaw would settle again
+	file, isFile := field.(*FileField)
+	modifier, isModified := m.modifiers[name]
+
+	switch {
+	case isModified && !isFile:
+		m.data.Set(name, m.applyOps(name, modifier))
+	case sameValue(field, current, derived):
+		m.data.Set(name, previous)
+	case isFile:
+		m.data.Set(name, file.undoDerived(current, derived, previous))
+	}
+}
+
+// applyOps returns the value of a field with the modifiers applied again.
+func (m *Record) applyOps(name string, modifier fieldModifier) any {
+	tmp := m.Original()
+	tmp.SetRaw(name, modifier.base)
+	for _, op := range modifier.ops {
+		tmp.SetIfFieldExists(op.Key, op.Value)
+	}
+
+	return tmp.GetRaw(name)
+}
+
+// undoDerived applies the changes made to the derived value on top of previous.
+func (f *FileField) undoDerived(current, derived, previous any) any {
+	cur, der := f.toSliceValue(current), f.toSliceValue(derived)
+	removed := f.excludeFiles(der, cur)
+	prev := f.toSliceValue(previous)
+	added := f.excludeFiles(f.excludeFiles(cur, der), prev)
+	kept := f.excludeFiles(prev, removed)
+
+	return f.normalizeValue(append(kept, added...))
+}
+
+// names replaces the uploads of a value with their names, which is what the
+// record has after a write, also a rolled back one.
+func (f *FileField) names(value any) any {
+	files := slices.Clone(f.toSliceValue(value))
+	for i, v := range files {
+		files[i] = f.getFileName(v)
+	}
+
+	return f.normalizeValue(files)
+}
+
+// RequireUnchanged makes the armed write of the record fail with
+// [ErrRecordChanged] if the stored value of the column isn't the loaded one.
+func RequireUnchanged(record *Record, column string) {
+	if record.arm != nil {
+		record.arm.require = append(record.arm.require, column)
+	}
+}
+
+// IsRelativeModifier returns the field that key changes relatively to its stored value.
+func IsRelativeModifier(collection *Collection, key string) (string, bool) {
+	name := strings.Trim(key, "+-")
+	if name == key || collection.Fields.GetByName(key) != nil {
+		return "", false
+	}
+	f, ok := collection.Fields.GetByName(name).(SetterFinder)
+
+	return name, ok && f.FindSetter(key) != nil
+}
+
+// BindRecordPatch arms the record and records the modifiers that produced its
+// values, so that the armed write can apply them to the stored values. Setting
+// a field to another value drops its modifiers.
+//
+// base is the loaded record from which the values were resolved (nil for the
+// original state of record). check may be nil.
+func BindRecordPatch(record *Record, base *Record, ops []RecordPatchOp, check RecordWriteCheck) {
+	record.settle()
+	ArmRecordWrite(record)
+	if !record.isArmed() {
+		return
+	}
+	if base == nil {
+		base = record.Original()
+	}
+	record.arm.check = check
+
+	modifiers := map[string]fieldModifier{}
+	for _, op := range ops {
+		name, ok := IsRelativeModifier(record.collection, op.Key)
+		if !ok {
+			continue
+		}
+		m, ok := modifiers[name]
+		if !ok {
+			m.base = base.GetRaw(name)
+		}
+		m.ops = append(m.ops, op)
+		modifiers[name] = m
+	}
+	record.modifiers = modifiers
+}
+
+// setModifier replaces the modifiers of a field (nil removes them).
+//
+// The map is copied on write because it is shared with the clones.
+func (m *Record) setModifier(name string, modifier *fieldModifier) {
+	modifiers := maps.Clone(m.modifiers)
+	if modifier == nil {
+		delete(modifiers, name)
+	} else {
+		modifiers[name] = *modifier
+	}
+	m.modifiers = modifiers
+}
+
+// dropModifier ends the modifiers of a field that is set to another value.
+func (m *Record) dropModifier(name string, value any) {
+	if _, ok := m.modifiers[name]; !ok {
+		return
+	}
+	if !sameValue(m.collection.Fields.GetByName(name), m.GetRaw(name), value) {
+		m.setModifier(name, nil)
+	}
+}
+
+// applySetter runs a field setter, keeping the modifiers that are applied on
+// top of the existing ones, eg. by a hook.
+func (m *Record) applySetter(name string, setter SetterFunc, key string, value any) {
+	m.settle()
+	pending := m.pendingDerived()
+	old, ok := m.modifiers[name]
+
+	setter(m, value)
+
+	if _, relative := IsRelativeModifier(m.collection, key); ok && relative {
+		ops := append(slices.Clone(old.ops), RecordPatchOp{key, value})
+		m.setModifier(name, &fieldModifier{ops: ops, base: old.base})
+	}
+	m.settleAgain(pending)
+}
+
+// sameValue compares two raw values of a field (files are compared by name).
+func sameValue(field Field, a, b any) bool {
+	if f, ok := field.(*FileField); ok {
+		return slices.EqualFunc(f.toSliceValue(a), f.toSliceValue(b), func(x, y any) bool {
+			return f.getFileName(x) == f.getFileName(y)
+		})
+	}
+
+	return areValuesEqual(a, b)
+}

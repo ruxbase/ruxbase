@@ -31,6 +31,8 @@ func recordConfirmPasswordReset(e *core.RequestEvent) error {
 		return firstApiError(err, e.BadRequestError("Invalid or expired password reset token.", err))
 	}
 
+	core.ArmRecordWrite(authRecord) // ruxbase: keep the concurrent changes of the other fields
+
 	event := new(core.RecordConfirmPasswordResetRequestEvent)
 	event.RequestEvent = e
 	event.Collection = collection

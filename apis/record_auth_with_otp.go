@@ -53,6 +53,11 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 		return e.BadRequestError("Invalid or expired OTP", fmt.Errorf("missing auth record: %w", err))
 	}
 
+	// ruxbase: keep the concurrent changes of the other fields and don't verify
+	// an email that changed meanwhile
+	core.ArmRecordWrite(event.Record)
+	core.RequireUnchanged(event.Record, core.FieldNameEmail)
+
 	// since otps are usually simple digit numbers, enforce an extra rate limit rule as basic enumeration protection
 	err = checkRateLimit(e, "@pb_otp_"+event.Record.Id, core.RateLimitRule{MaxRequests: 5, Duration: 180})
 	if err != nil {
@@ -79,23 +84,29 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 		//
 		// note: don't wait for success auth response (it could fail because of MFA) and because we already validated the OTP above
 		if !e.Record.Verified() && otpSentTo != "" && e.Record.Email() == otpSentTo {
-			e.Record.SetVerified(true)
+			// ruxbase: a copy, so that a failed save doesn't affect the response
+			verified := e.Record.Clone()
+			verified.SetVerified(true)
 
 			// this is technically not required but we enforce password
 			// reset on verified upgrades in case the OTP is used on its own
 			// since this makes it less error prone to pre-hijacking attacks
-			if !e.Record.Collection().MFA.Enabled {
-				e.Record.SetRandomPassword()
+			if !verified.Collection().MFA.Enabled {
+				verified.SetRandomPassword()
 			}
 
-			if err := e.App.Save(e.Record); err != nil {
+			if err := e.App.Save(verified); err != nil {
 				e.App.Logger().Error("Failed to update record verified state after successful OTP validation",
 					"error", err,
 					"otpId", otpId,
 					"recordId", e.Record.Id,
 				)
+			} else {
+				e.Record = verified
 			}
 		}
+
+		core.DisarmRecordWrite(e.Record) // ruxbase: the saves of the login hooks are regular ones
 
 		return RecordAuthResponse(e.RequestEvent, e.Record, core.MFAMethodOTP, nil)
 	})

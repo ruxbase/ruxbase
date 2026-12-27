@@ -31,6 +31,8 @@ func recordConfirmEmailChange(e *core.RequestEvent) error {
 		return firstApiError(err, e.BadRequestError("Invalid or expired token.", err))
 	}
 
+	core.ArmRecordWrite(authRecord) // ruxbase: keep the concurrent changes of the other fields
+
 	event := new(core.RecordConfirmEmailChangeRequestEvent)
 	event.RequestEvent = e
 	event.Collection = collection

@@ -84,7 +84,7 @@ func TestFileFieldKeepsFilesOfUnknownOutcome(t *testing.T) {
 				file = setDoc(t, record, "second")
 			}
 
-			proxy.DropOnReply(s.reply)
+			proxy.DropOnReply("", s.reply)
 			var err error
 			if s.inTx {
 				err = app.RunInTransaction(func(tx core.App) error { return tx.Save(record) })

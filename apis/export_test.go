@@ -123,3 +123,6 @@ var RealtimeDeletedRuleBounds = realtimeDeletedRuleBounds
 
 // RealtimeBuildRecordMessageForTest builds the message of one subscription, for the tests.
 var RealtimeBuildRecordMessageForTest = realtimeBuildRecordMessage
+
+// RecordQueueMaxWait exports recordQueueMaxWait for the tests.
+var RecordQueueMaxWait = &recordQueueMaxWait

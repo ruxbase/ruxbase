@@ -154,15 +154,15 @@ func TestRecordWriteOutageIsServiceUnavailable(t *testing.T) {
 	})
 
 	// the connection is lost by the write itself, after the successful checks
-	for _, s := range []struct{ name, method, path, body, reply string }{
-		{"create write", "POST", records, `{"title":"a"}`, "INSERT 0 1\x00"},
-		{"update write", "PATCH", existing, `{"title":"a"}`, "UPDATE 1\x00"},
-		{"delete write", "DELETE", existing, "", "DELETE 1\x00"},
+	for _, s := range []struct{ name, method, path, body, statement, reply string }{
+		{"create write", "POST", records, `{"title":"a"}`, `INSERT INTO "outage"`, "INSERT 0 1\x00"},
+		{"update write", "PATCH", existing, `{"title":"a"}`, `UPDATE "outage"`, "UPDATE 1\x00"},
+		{"delete write", "DELETE", existing, "", `DELETE FROM "outage"`, "DELETE 1\x00"},
 	} {
 		t.Run(s.name, func(t *testing.T) {
 			p := newProxiedApp(t)
 			p.app.Settings().Logs.MaxDays = 0
-			p.proxy.DropOnReply(s.reply)
+			p.proxy.DropOnReply(s.statement, s.reply)
 			p.expect(t, s.name, s.method, s.path, "", s.body, http.StatusServiceUnavailable)
 			if !p.proxy.Dropped() {
 				t.Error("the connection was not dropped")

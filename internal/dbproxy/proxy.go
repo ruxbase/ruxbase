@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"sync"
+	"sync/atomic"
 	"testing"
 )
 
@@ -15,13 +16,15 @@ import (
 type Proxy struct {
 	ln net.Listener
 
-	mu     sync.Mutex
-	marker []byte
-	conns  []net.Conn
+	mu        sync.Mutex
+	statement []byte
+	marker    []byte
+	conns     []net.Conn
 }
 
 // New starts a proxy in front of the server of the database URL and
-// returns it together with the URL that goes through it.
+// returns it together with the URL that goes through it. The URL makes the
+// client send the text of every statement, so that the proxy can match it.
 func New(t testing.TB, databaseURL string) (*Proxy, string) {
 	t.Helper()
 
@@ -41,6 +44,10 @@ func New(t testing.TB, databaseURL string) (*Proxy, string) {
 	target := u.Host
 	u.Host = ln.Addr().String()
 
+	query := u.Query()
+	query.Set("default_query_exec_mode", "describe_exec")
+	u.RawQuery = query.Encode()
+
 	go p.accept(target)
 
 	return p, u.String()
@@ -58,11 +65,14 @@ func (p *Proxy) Cut() {
 	p.conns = nil
 }
 
-// DropOnReply closes the connection instead of forwarding the next server
-// reply that contains the marker, eg. to lose the confirmation of a commit.
-func (p *Proxy) DropOnReply(marker string) {
+// DropOnReply closes a connection instead of forwarding its next server reply
+// that contains the marker, eg. to lose the confirmation of a commit. Only a
+// connection that sent the statement after this call is closed ("" for any),
+// so that the writes of other connections can't use up the drop.
+func (p *Proxy) DropOnReply(statement, marker string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.statement = []byte(statement)
 	p.marker = []byte(marker)
 }
 
@@ -90,16 +100,36 @@ func (p *Proxy) accept(target string) {
 		p.conns = append(p.conns, client, server)
 		p.mu.Unlock()
 
+		sent := new(atomic.Bool) // the client sent the statement
 		go func() {
-			_, _ = io.Copy(server, client)
+			_, _ = io.Copy(server, &requests{proxy: p, client: client, sent: sent})
 			server.Close()
 			client.Close()
 		}()
-		go p.replies(client, server)
+		go p.replies(client, server, sent)
 	}
 }
 
-func (p *Proxy) replies(client, server net.Conn) {
+// requests reads from a client and notes when it sends the statement.
+type requests struct {
+	proxy  *Proxy
+	client net.Conn
+	sent   *atomic.Bool
+}
+
+func (r *requests) Read(buf []byte) (int, error) {
+	n, err := r.client.Read(buf)
+
+	r.proxy.mu.Lock()
+	defer r.proxy.mu.Unlock()
+	if r.proxy.marker != nil && bytes.Contains(buf[:n], r.proxy.statement) {
+		r.sent.Store(true)
+	}
+
+	return n, err
+}
+
+func (p *Proxy) replies(client, server net.Conn, sent *atomic.Bool) {
 	defer client.Close()
 	defer server.Close()
 
@@ -107,7 +137,7 @@ func (p *Proxy) replies(client, server net.Conn) {
 	for {
 		n, err := server.Read(buf)
 		if n > 0 {
-			if p.matches(buf[:n]) {
+			if sent.Load() && p.matches(buf[:n]) {
 				return
 			}
 			if _, werr := client.Write(buf[:n]); werr != nil {

@@ -137,6 +137,13 @@ func (app *BaseApp) RevokeUserSession(record *Record) error {
 	}
 
 	record.SetTokenKey(security.RandomString(30))
+
+	// ruxbase: keep the concurrent changes of the other fields
+	if record.arm == nil {
+		ArmRecordWrite(record)
+		defer func() { record.arm = nil }()
+	}
+
 	return app.Save(record)
 }
 
