@@ -140,10 +140,11 @@ The record of a password, OTP or OAuth2 login of an existing account and of an a
 refresh is an exception for the `email`, `password`, `tokenKey` and `verified`
 columns. Every save of it and of its copies during the request writes such a column
 only if the record changed its value, so that a hook that saves `e.Record` doesn't
-restore values that another request changed meanwhile. A save that does change the
-email, password, token key or verified state fails with `400`, and writes nothing,
-if the stored token key was replaced since the record was loaded or last saved by
-the request. A response token signed with a replaced token key stays invalid.
+restore values that another request changed meanwhile. A save that changes the
+email, password or token key, or sets `verified` to `true`, fails with `400`, and
+writes nothing, if the stored token key was replaced since the record was loaded or
+last saved by the request. Other changes of the verified state don't fail for that
+reason. A response token signed with a replaced token key stays invalid.
 This doesn't cover a record that a hook puts into `e.Record`, nor an account that
 the same OAuth2 request created. PocketBase writes all columns.
 

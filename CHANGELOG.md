@@ -21,8 +21,9 @@
   means no arguments.
 - **Behaviour change:** a sign-up can't choose an id under which AI agents, AI knowledge
   or storage data of an earlier account is still stored (a superuser still can). A new
-  migration indexes the storage tables by owner. Collections that keep a user id as plain
-  text aren't checked: use relation fields, or don't let sign-up choose ids.
+  migration indexes the storage tables by owner; writes to `_storage_objects` and
+  `_storage_uploads` wait while the indexes are built. Collections that keep a user id as
+  plain text aren't checked: use relation fields, or don't let sign-up choose ids.
 - **Behaviour change:** a realtime stream is closed when the auth token of its last
   subscribe request expires. Clients reconnect and subscribe with their current token.
   See [stream lifetime](docs/REALTIME.md#stream-lifetime).
