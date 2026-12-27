@@ -671,10 +671,10 @@ func TestLostUpdateAuthStateDuringProfileUpdate(t *testing.T) {
 			))
 			got := env.find(r)
 			if got.TokenKey() == oldKey {
-				t.Error("the profile update restored the previous token key")
+				t.Error("the token key change is lost")
 			}
 			if !s.check(got) {
-				t.Error("the profile update restored the old password")
+				t.Error("the "+s.name+" is lost")
 			}
 			if got.GetString("name") != "new name" {
 				t.Error("the name is lost")
