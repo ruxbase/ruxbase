@@ -6,7 +6,7 @@ description: "Plan external PostgreSQL deployment, TLS, persistent storage and r
 **Development documentation.** Use disposable development data and ordinary record credentials for application clients. Verify the installed server version before using examples.
 
 ## Before deployment
-This is a configuration guide, not a production-readiness approval. Provision external PostgreSQL, DNS/TLS, database backups, storage and a dedicated app identity. Use a reviewed build of the exact commit and keep secrets outside Git.
+The project has no production approval yet; this is a configuration guide. Provision external PostgreSQL, DNS/TLS, database backups, storage and a dedicated app identity. Use a reviewed build of the exact commit and keep secrets outside Git.
 
 The bare `DATABASE_URL` examples use the development/legacy bootstrap path.
 Do not copy its owner-level privileges into a restricted production serving
@@ -16,6 +16,9 @@ the proposed serving role and explicit grant manifests as described in the
 [RLS guide](/ruxbase/authorization/row-level-security/) and the
 [Wave 01 operator runbook](https://github.com/ruxbase/ruxbase/blob/main/docs/architecture/W01-M01-PROVISIONING-READINESS.md).
 Deployment-specific production qualification (`W01-M01-08`) is still pending.
+
+For one instance on one Linux server, follow the ordered
+[single VPS guide](/ruxbase/operations/single-vps/).
 
 ## Local Docker Compose Quickstart
 

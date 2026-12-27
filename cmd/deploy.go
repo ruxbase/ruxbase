@@ -37,21 +37,19 @@ func NewDeployCommand(app core.App) *cobra.Command {
 				},
 				SecurityChecklist: []string{
 					"Set --dev=false in all production environments",
-					"Provide a dedicated 32-character RUXBASE_ENCRYPTION_KEY",
-					"Never connect the runtime as superuser 'postgres' (use least-privilege 'ruxbase_app')",
-					"Run 'ruxbase-role-check' before admitting new serving instances",
-					"Keep backup storage on encrypted S3 or local volume with daily snapshot schedules",
+					"Set RUXBASE_ENCRYPTION_KEY to exactly 32 characters and pass --encryptionEnv=RUXBASE_ENCRYPTION_KEY to every command (without the flag the settings are stored unencrypted)",
+					"Never connect the runtime as superuser 'postgres' (use a non-superuser 'ruxbase_app' role)",
+					"Terminate TLS in a reverse proxy and keep the application port on loopback",
+					"Copy backups to off-host storage and keep the encryption key separately from them",
 				},
 				DatabaseRoles: map[string]string{
-					"ruxbase_app":         "Runtime pool identity: DML only (SELECT, INSERT, UPDATE, DELETE); cannot alter schema or grant roles",
-					"ruxbase_migrator":    "Offline migration identity: DDL authority (CREATE, ALTER, DROP) executed strictly during deploy gates",
-					"ruxbase_provisioner": "Database DBA bootstrap identity: creates database, schemas, and extensions",
+					"ruxbase_app":            "Runtime identity of 'serve': owns the Ruxbase database and applies the migrations on start; no SUPERUSER, BYPASSRLS, CREATEDB or CREATEROLE",
+					"database administrator": "Creates the role, the database, the vector and pgcrypto extensions and the RLS roles once",
 				},
 				RecommendedEnv: map[string]string{
 					"DATABASE_URL":           "postgres://ruxbase_app:***@postgres-host:5432/ruxbase?sslmode=verify-full",
-					"RUXBASE_ENCRYPTION_KEY": "<32_character_random_hex_secret>",
-					"RUXBASE_MAX_OPEN_CONNS": "50",
-					"RUXBASE_MAX_IDLE_CONNS": "10",
+					"RUXBASE_ENCRYPTION_KEY": "<32 characters, eg. openssl rand -hex 16>",
+					"RUXBASE_DB_MAX_CONNS":   "20",
 				},
 			}
 

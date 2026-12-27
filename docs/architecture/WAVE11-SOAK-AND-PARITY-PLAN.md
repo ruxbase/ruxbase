@@ -18,7 +18,7 @@ Before flipping a release candidate to production `GO` for high-availability SLA
 - **Fault Injections (Scheduled at 24h, 72h, and 120h):**
   - Worker crash mid-lease (`ClaimNext` expiry -> `ReclaimStaleLeases` recovery).
   - Controlled PostgreSQL connection interruption (`LISTEN` reconnect & readiness recovery via `GET /api/health?ready`).
-  - Periodic full atomic backup (`ruxbase backup`) + offline SHA-256 verification (`core.CheckReleaseBlockers`).
+  - Periodic full atomic backup (`POST /api/backups`) + offline SHA-256 verification (`core.CheckReleaseBlockers`).
 
 ### 1.2 Pass / Anomaly Disposition Criteria
 - Zero unbounded goroutine growth or monotonic heap leak (`ruxbase_runtime_goroutines`, `ruxbase_runtime_live_heap_bytes` / `ruxbase_runtime_heap_alloc_bytes` via `GET /api/ops/metrics`).

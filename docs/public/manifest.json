@@ -192,6 +192,10 @@
       "target": "operations/deployment.md"
     },
     {
+      "source": "docs/public/operations/single-vps.md",
+      "target": "operations/single-vps.md"
+    },
+    {
       "source": "docs/public/operations/recovery.md",
       "target": "operations/recovery.md"
     },

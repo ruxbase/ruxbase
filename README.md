@@ -19,7 +19,7 @@
 
 [Run locally](#quickstart-with-docker-compose) · [Explore features](#current-capabilities) · [Compare performance](#benchmarks) · [Build with AI](#ai-and-api-reference) · [Migrate from PocketBase](#migrating-from-pocketbase)
 
-> **Development preview.** The Docker quickstart is for local use. Review the [deployment constraints](docs/OPERATIONS.md) before planning a production rollout.
+> **Development preview.** The Docker quickstart is for local use. Review the [deployment constraints](docs/OPERATIONS.md) and the [single VPS setup recipe](docs/public/operations/single-vps.md) before planning a production rollout.
 
 ## What is Ruxbase?
 

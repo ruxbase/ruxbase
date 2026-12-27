@@ -256,12 +256,32 @@ func TestOps_PrivateSelfHostedInstallerDryRun(t *testing.T) {
 	}
 	envContent := string(envRaw)
 
-	// Verify loopback binding and non-empty private secrets
-	if !strings.Contains(envContent, "RUXBASE_HTTP_ADDR=127.0.0.1:8090") ||
-		!strings.Contains(envContent, "POSTGRES_PASSWORD=") ||
-		!strings.Contains(envContent, "APP_PASSWORD=") ||
+	// Verify non-empty private secrets
+	if !strings.Contains(envContent, "POSTGRES_PASSWORD=") ||
+		!strings.Contains(envContent, "RUXBASE_APP_PASSWORD=") ||
 		!strings.Contains(envContent, "RUXBASE_ENCRYPTION_KEY=") {
-		t.Fatalf("Generated .env missing required private configuration fields:\n%s", envContent)
+		t.Fatal("Generated .env missing required private configuration fields")
+	}
+
+	// --encryptionEnv requires a key of 32 characters
+	for _, line := range strings.Split(envContent, "\n") {
+		if key, ok := strings.CutPrefix(line, "RUXBASE_ENCRYPTION_KEY="); ok && len(key) != 32 {
+			t.Fatalf("Expected a 32 character encryption key, got %d", len(key))
+		}
+	}
+
+	// the installer must bring everything it starts, with the app port on loopback
+	compose, err := os.ReadFile(filepath.Join(tmpDir, "compose.yaml"))
+	if err != nil {
+		t.Fatalf("Expected compose.yaml in the target directory: %v", err)
+	}
+	for _, want := range []string{"127.0.0.1:${RUXBASE_HOST_PORT:-8090}:8090", "./init-db.sql", "--encryptionEnv=RUXBASE_ENCRYPTION_KEY"} {
+		if !strings.Contains(string(compose), want) {
+			t.Fatalf("compose.yaml is missing %q", want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(tmpDir, "init-db.sql")); err != nil {
+		t.Fatalf("Expected init-db.sql in the target directory: %v", err)
 	}
 
 	// Extract secret values and verify none were leaked in stdout
@@ -289,5 +309,31 @@ func TestOps_PrivateSelfHostedInstallerDryRun(t *testing.T) {
 	envRawAfter, _ := os.ReadFile(envPath)
 	if string(envRawAfter) != envContent {
 		t.Fatal("Installer overwrote existing .env secrets on second invocation!")
+	}
+}
+
+// the installer must not start the stack of another compose file
+func TestOps_PrivateSelfHostedInstallerRefusesOtherCompose(t *testing.T) {
+	tmpDir := t.TempDir()
+	other, err := os.ReadFile(filepath.Join("..", "..", "compose.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "compose.yaml"), other, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	scriptPath := filepath.Join("..", "..", "scripts", "install-selfhosted.sh")
+	out, err := exec.Command("bash", scriptPath, "--dir", tmpDir, "--dry-run").CombinedOutput()
+	if err == nil {
+		t.Fatalf("Expected the installer to refuse the directory:\n%s", out)
+	}
+
+	entries, err := os.ReadDir(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("Expected nothing to be written, got %d entries", len(entries))
 	}
 }

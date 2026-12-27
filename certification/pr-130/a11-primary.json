@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 130,
+  "role": "primary",
+  "candidate": {
+    "commit": "f704fccb84995f58989b34cc1b12c6d1d7ae5ac6",
+    "tree": "ef9621204567e17c068c85bb0f66a725c7b0ee67",
+    "base": "5a5ea3b3110b00a694213c9772a7861a0ab56a11"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "accb6212d350122b0",
+    "invoked_at": "2026-12-27T16:22:48Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "ac37e8273f09eae06",
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Single VPS installation guide with example files, backup script, test workflow, installer and compose corrections."
+  },
+  "inspected_files": [
+    ".github/workflows/single-vps-guide.yml",
+    "CHANGELOG.md",
+    "README.md",
+    "bench/soak/README.md",
+    "cmd/deploy.go",
+    "deploy/single-vps/backup.sh",
+    "deploy/single-vps/compose.yaml",
+    "deploy/single-vps/init-db.sql",
+    "deploy/single-vps/nginx.conf",
+    "deploy/single-vps/ruxbase.service",
+    "docker-compose.yml",
+    "docs/REALTIME.md",
+    "docs/architecture/W01-M01-08-DEPLOYMENT-QUALIFICATION.md",
+    "docs/architecture/WAVE08-PRODUCTION-RELIABILITY-AND-OPERATIONS.md",
+    "docs/architecture/WAVE11-SOAK-AND-PARITY-PLAN.md",
+    "docs/contracts/reference.json",
+    "docs/public/manifest.json",
+    "docs/public/operations/deployment.md",
+    "docs/public/operations/recovery.md",
+    "docs/public/operations/single-vps.md",
+    "scripts/install-selfhosted.sh",
+    "scripts/test-single-vps.sh",
+    "tests/e2e/deploy_guidance_test.go",
+    "tests/e2e/ops_reliability_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-130/a11-primary.md",
+      "sha256": "cfdd420b457a95338ca194151ddf7680ffc68b8dd47ab2e6b6cfc45f43f6fe59"
+    },
+    {
+      "ref": "local file (not committed): new-project-twice.sh",
+      "sha256": "26cb8990063691c1f2049565a9d4b7054d7c24ec49f9cfc44999cc28ecbf4591"
+    },
+    {
+      "ref": "local file (not committed): observed.txt",
+      "sha256": "74487efd2e4124f848c856625e2139954e5e9a41ab9d11f4a9283fbc61ecc640"
+    },
+    {
+      "ref": "local file (not committed): simulate-blocks.sh",
+      "sha256": "2bd764bf0f6cbfa91734e70d02a0cf491e6c2a15a628f122566acc01c3b90305"
+    },
+    {
+      "ref": "local file (not committed): stub-sudo.sh",
+      "sha256": "633011c842872ddf3bcf4d79dfe68a99bf5619610f38a01cc39046e1eea1930b"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "workflow single-vps-guide run 52136927778 on this commit: systemd 24.04, systemd 26.04, compose with two restores (logs read)",
+      "outcome": "pass"
+    },
+    {
+      "command": "scripts/test-single-vps.sh --check",
+      "outcome": "pass"
+    },
+    {
+      "command": "failing restore, rename, stop and build commands with a stub for sudo: the blocks stop",
+      "outcome": "pass"
+    },
+    {
+      "command": "password marker in the arguments of sudo: absent",
+      "outcome": "pass"
+    },
+    {
+      "command": "env-file block when the file exists: nothing is written",
+      "outcome": "pass"
+    },
+    {
+      "command": "compose-new-project block executed twice: two different names",
+      "outcome": "pass"
+    },
+    {
+      "command": "scripts/install-selfhosted.sh --dry-run with another compose.yaml: refused",
+      "outcome": "pass"
+    },
+    {
+      "command": "full suites on PostgreSQL 17 and 18",
+      "outcome": "not_run",
+      "reason": "Left to the CI of the pull request, which was still running."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "The systemd preparation block can stop between the two renames",
+      "detail": "The live files are then in ruxbase.old, which the guide says to remove before the next restore; add how to move them back or change the order."
+    },
+    {
+      "id": "A11P-10",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Running the installer again can upgrade in place",
+      "detail": "With an unchanged compose.yaml the tag ruxbase:local is rebuilt and started without the backup of step 9."
+    },
+    {
+      "id": "A11P-8",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "A repeated Compose restore replaces the live data",
+      "detail": "Each restore gets a new project name; the test restores twice and checks the data of the first."
+    },
+    {
+      "id": "A11P-1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "Passwords of the created accounts stay in the host logs",
+      "detail": "Passwords go on standard input; the test searches the logs."
+    },
+    {
+      "id": "A11P-2",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "The restore blocks continue after a failed command",
+      "detail": "The blocks are chained; the test runs the failure cases without stopping on errors."
+    },
+    {
+      "id": "A11P-3",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "A missing backup destination is reported as an off-host copy",
+      "detail": "The script ends with code 5 and creates nothing."
+    },
+    {
+      "id": "A11P-4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Secrets as arguments of jq and curl",
+      "detail": "They are read from the environment and standard input."
+    },
+    {
+      "id": "A11P-5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Retention in a shared destination",
+      "detail": "One directory for each host is documented."
+    },
+    {
+      "id": "A11P-6",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Proxy keeps the address of a replaced container",
+      "detail": "The restore and upgrade blocks restart the proxy."
+    },
+    {
+      "id": "A11P-7",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Changelog lacks the password of existing volumes",
+      "detail": "Added."
+    }
+  ],
+  "limitations": [
+    "No Linux host and no Docker were available locally; workflow logs were read.",
+    "The failing restore of the Compose form was checked with a stub only.",
+    "The PostgreSQL 17 and 18 suites, lint, the macOS job and the release snapshot were still running."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-130/a11-primary.md",
+    "sha256": "cfdd420b457a95338ca194151ddf7680ffc68b8dd47ab2e6b6cfc45f43f6fe59"
+  }
+}

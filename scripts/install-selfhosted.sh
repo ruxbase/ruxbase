@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Reproducible one-command core self-hosted installer for Ruxbase.
-# Generates private-by-default credentials without exposing secrets to stdout.
+# Single-host installer for Ruxbase with Docker Compose, run from a repository checkout.
+# Generates private-by-default credentials without exposing secrets to stdout, builds
+# the image and starts PostgreSQL and Ruxbase on 127.0.0.1. TLS, backups and the rest:
+# docs/public/operations/single-vps.md.
 set -euo pipefail
 
 TARGET_DIR="."
@@ -36,25 +38,36 @@ generate_secret() {
   fi
 }
 
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DEPLOY_SOURCE="$REPO_ROOT/deploy/single-vps"
+
+# Another compose file, such as the quickstart of the repository root, would be
+# started instead of the production stack.
+if [[ -e "$TARGET_DIR/compose.yaml" ]] && ! cmp -s "$TARGET_DIR/compose.yaml" "$DEPLOY_SOURCE/compose.yaml"; then
+  echo "Error: $TARGET_DIR holds a different compose.yaml. Nothing was written." >&2
+  echo "New installation: use an empty directory, $0 --dir /opt/ruxbase" >&2
+  echo "Existing installation: don't run the installer, upgrade as in step 9 of" >&2
+  echo "docs/public/operations/single-vps.md. New secrets would not match its database." >&2
+  exit 1
+fi
+
 mkdir -p "$TARGET_DIR"
 ENV_FILE="$TARGET_DIR/.env"
-DATA_DIR="$TARGET_DIR/ruxbase_data"
 
 if [[ ! -f "$ENV_FILE" ]]; then
   PG_PASS="$(generate_secret 24)"
   APP_PASS="$(generate_secret 24)"
-  ENC_KEY="$(generate_secret 32)"
+  ENC_KEY="$(generate_secret 16)" # 16 random bytes = the required 32 characters
 
   (
     umask 077
     cat > "$ENV_FILE" <<EOF
 # Ruxbase Self-Hosted Environment (private-by-default, generated $(date -u +%Y-%m-%dT%H:%M:%SZ))
-POSTGRES_USER=admin
+# Keep a copy of RUXBASE_ENCRYPTION_KEY outside this host: backups do not contain it.
 POSTGRES_PASSWORD=$PG_PASS
-APP_PASSWORD=$APP_PASS
-DATABASE_URL=postgres://ruxbase_app:$APP_PASS@127.0.0.1:5432/ruxbase?sslmode=disable
+RUXBASE_APP_PASSWORD=$APP_PASS
 RUXBASE_ENCRYPTION_KEY=$ENC_KEY
-RUXBASE_HTTP_ADDR=127.0.0.1:8090
+RUXBASE_ORIGINS=http://127.0.0.1:8090
 RUXBASE_DB_MAX_CONNS=20
 EOF
   )
@@ -64,8 +77,13 @@ else
   echo "Existing environment file preserved at $ENV_FILE."
 fi
 
-mkdir -p "$DATA_DIR"
-chmod 750 "$DATA_DIR"
+for file in compose.yaml init-db.sql nginx.conf backup.sh ruxbase.service; do
+  if [[ ! -f "$TARGET_DIR/$file" ]]; then
+    cp "$DEPLOY_SOURCE/$file" "$TARGET_DIR/$file"
+  fi
+done
+# The users inside the containers must be able to read these mounted files.
+chmod 644 "$TARGET_DIR/init-db.sql" "$TARGET_DIR/nginx.conf"
 
 if [[ "$DRY_RUN" -eq 1 ]]; then
   echo "Dry-run complete: workspace initialized at $TARGET_DIR (no containers started)."
@@ -77,6 +95,9 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 1
 fi
 
-echo "Starting PostgreSQL 18 + pgvector service via Docker Compose..."
-docker compose -f "$TARGET_DIR/docker-compose.dev.yml" up -d
-echo "Ruxbase self-hosted infrastructure started safely on loopback interface."
+echo "Building the Ruxbase image from $REPO_ROOT..."
+docker build -t ruxbase:local "$REPO_ROOT"
+echo "Starting PostgreSQL and Ruxbase..."
+(cd "$TARGET_DIR" && docker compose up -d --wait postgres ruxbase)
+echo "Ruxbase is running on http://127.0.0.1:8090 (loopback only)."
+echo "Create the first superuser with the link in: docker compose logs ruxbase"
