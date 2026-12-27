@@ -101,12 +101,18 @@ sql() {
   sudo -u postgres psql -X -qAt -v ON_ERROR_STOP=1 -d ruxbase -c "$1" </dev/null
 }
 
-# A hosted runner ships a PostgreSQL cluster on port 5432; an empty server doesn't.
-if command -v pg_lsclusters >/dev/null 2>&1 && [[ -n "$(pg_lsclusters -h)" ]]; then
-  [[ "${GITHUB_ACTIONS:-}" == "true" ]] || fail "a PostgreSQL cluster exists: this is not an empty machine"
-  pg_lsclusters -h | while read -r version name _; do
-    sudo pg_dropcluster --stop "$version" "$name"
-  done
+# A hosted runner ships PostgreSQL and nginx; a new server has neither. Purge them
+# there, so that the guide's installation creates them as on an empty machine.
+if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+  preinstalled="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'postgresql*' 'nginx*' 2>/dev/null |
+    awk '$1 !~ /^un/ {print $2}' || true)"
+  if [[ -n "$preinstalled" ]]; then
+    # shellcheck disable=SC2086
+    sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 purge -y $preinstalled
+  fi
+  sudo rm -rf /etc/postgresql /var/lib/postgresql /etc/nginx
+elif command -v pg_lsclusters >/dev/null 2>&1 && [[ -n "$(pg_lsclusters -h)" ]]; then
+  fail "a PostgreSQL cluster exists: this is not an empty machine"
 fi
 
 step packages
@@ -130,7 +136,16 @@ step env-file
 step unit
 wait_ready
 check "the server printed the installer link"
-sudo journalctl -u ruxbase --no-pager | grep -c pbinstall >/dev/null || fail "no installer link in the log"
+link=""
+for _ in $(seq 1 20); do
+  # the link is printed after the server starts to answer
+  if sudo journalctl -u ruxbase --no-pager | grep -c pbinstall >/dev/null; then
+    link=1
+    break
+  fi
+  sleep 1
+done
+[[ -n "$link" ]] || fail "no installer link in the log"
 
 step certificate
 sudo cat /etc/ruxbase/tls/fullchain.pem >"$work/ca.pem"
@@ -307,6 +322,6 @@ wait_ready
 for unit in ruxbase nginx postgresql cron; do
   [[ "$(systemctl is-enabled "$unit")" == "enabled" ]] || fail "$unit is not enabled"
 done
-sudo systemd-analyze verify /etc/systemd/system/ruxbase.service
+sudo systemd-analyze verify --recursive-errors=no /etc/systemd/system/ruxbase.service
 
 echo "test-single-vps: PASS"

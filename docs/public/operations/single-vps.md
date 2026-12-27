@@ -21,7 +21,7 @@ Follow steps 1 to 3 for **one** of the two forms, then steps 4 to 10.
 
 The commands of the systemd form are executed from this page by
 [`scripts/test-single-vps.sh`](https://github.com/ruxbase/ruxbase/blob/main/scripts/test-single-vps.sh)
-on Ubuntu 24.04. Run them from the repository checkout, as a user with `sudo`, in one shell:
+on Ubuntu 24.04 and 26.04. Run them from the repository checkout, as a user with `sudo`, in one shell:
 later commands use the variables that earlier ones set.
 
 ## 1. Prepare the host
@@ -103,7 +103,8 @@ docker compose --profile proxy up -d --wait
    sudo systemctl enable --now postgresql
    ```
 
-   `pg_lsclusters` must show the new cluster on port 5432. PostgreSQL listens on loopback
+   `pg_lsclusters` must show the new cluster on port 5432. If it lists none, create it with
+   `sudo pg_createcluster "$PG_MAJOR" main --start`. PostgreSQL listens on loopback
    only by default; keep it that way.
 
 2. Set the values of this installation. Use your DNS name:
