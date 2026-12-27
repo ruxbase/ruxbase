@@ -93,8 +93,21 @@ func (x *realtimeAuthExpiry) stop() {
 // realtimeBindClientAuth sets the auth state of the client and its expiry (zero
 // if unknown). The new auth state is never readable without its expiry.
 //
+// An expiry stays after the auth state is unset, because messages of that
+// session can still be queued. A later auth state gets the earlier of both.
+//
 // It must be called under the per-client lock.
 func realtimeBindClientAuth(client subscriptions.Client, auth *core.Record, expiresAt time.Time) {
+	current, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
+	if previous, ok := client.Get(realtimeClientAuthExpiryKey).(*realtimeAuthExpiry); ok && current == nil {
+		if auth == nil {
+			return // the guest keeps the armed expiry
+		}
+		if expiresAt.IsZero() || previous.at.Before(expiresAt) {
+			expiresAt = previous.at
+		}
+	}
+
 	realtimeStopAuthExpiry(client)
 
 	if auth == nil || expiresAt.IsZero() {
@@ -126,13 +139,14 @@ func realtimeStopAuthExpiry(client subscriptions.Client) {
 // weren't written are replayed after the reconnect.
 func realtimeExpireClient(client subscriptions.Client) bool {
 	auth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-	if auth == nil {
-		return false // a guest
-	}
 
 	// read after the auth state, see realtimeBindClientAuth
 	expiry, ok := client.Get(realtimeClientAuthExpiryKey).(*realtimeAuthExpiry)
-	if !ok || expiry.recordId != auth.Id || expiry.collectionId != auth.Collection().Id || time.Now().Before(expiry.at) {
+	if !ok || time.Now().Before(expiry.at) {
+		return false
+	}
+	// an unset auth state keeps the expiry, a different one set without a token doesn't
+	if auth != nil && (expiry.recordId != auth.Id || expiry.collectionId != auth.Collection().Id) {
 		return false
 	}
 

@@ -196,6 +196,101 @@ func TestRealtimeQueuedMessagesAreNotWrittenAfterTheExpiry(t *testing.T) {
 	}
 }
 
+// The queued messages of a client keep their expiry when its account changes.
+func TestRealtimeStreamExpiryAfterAccountChange(t *testing.T) {
+	cases := []struct {
+		name        string
+		resubscribe string // "", "guest" or "other account"
+		pastExpiry  bool
+		want        string
+	}{
+		{"past the expiry", "", true, ""},
+		{"subscribed as guest", "guest", true, ""},
+		{"subscribed as another account", "other account", true, ""},
+		{"before the expiry", "", false, "a;b;c;"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			env := newRtxEnv(t)
+			token, expiry := rtxToken(t, env.app, "users", 4*time.Second)
+
+			var once sync.Once
+			var client subscriptions.Client
+			held, release := make(chan struct{}), make(chan struct{})
+			env.app.OnRealtimeMessageSend().BindFunc(func(e *core.RealtimeMessageEvent) error {
+				if e.Message.Name != "PB_CONNECT" {
+					once.Do(func() {
+						client = e.Client
+						close(held)
+						<-release
+					})
+				}
+				return e.Next()
+			})
+
+			stream := rtxStream(t, env.url, token, "", "rtx_private/*")
+			for _, title := range []string{"a", "b", "c"} {
+				rtSave(t, env.app, env.private, map[string]any{"title": title})
+			}
+			select {
+			case <-held:
+			case <-time.After(5 * time.Second):
+				t.Fatal("no message")
+			}
+
+			user, err := env.app.FindAuthRecordByEmail("users", "test@example.com")
+			if err != nil {
+				t.Fatal(err)
+			}
+			user.SetPassword("changed-password-123")
+			if err := env.app.Save(user); err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if auth, _ := client.Get(apis.RealtimeClientAuthKey).(*core.Record); auth == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("the auth state was not unset")
+				}
+			}
+
+			switch c.resubscribe {
+			case "guest":
+				rtxSubscribe(t, env.url, stream, "", "rtx_private/*")
+			case "other account":
+				other, err := env.app.FindAuthRecordByEmail("users", "test2@example.com")
+				if err != nil {
+					t.Fatal(err)
+				}
+				otherToken, err := other.NewStaticAuthToken(time.Hour)
+				if err != nil {
+					t.Fatal(err)
+				}
+				rtxSubscribe(t, env.url, stream, otherToken, "rtx_private/*")
+			}
+
+			if c.pastExpiry {
+				time.Sleep(time.Until(expiry.Add(200 * time.Millisecond)))
+			} else if !time.Now().Before(expiry) {
+				t.Fatal("too slow, the token already expired")
+			}
+			close(release)
+
+			if c.pastExpiry {
+				rtxAssertClosed(t, "stream", stream, expiry.Add(3*time.Second))
+			} else {
+				rtxWaitTitle(t, stream, "c")
+				rtxAssertOpen(t, "stream", stream)
+			}
+			if got := rtxTitles(stream.snapshot()); got != c.want {
+				t.Errorf("expected %q to be written, got %q", c.want, got)
+			}
+		})
+	}
+}
+
 func TestRealtimeBroadcastAndPresenceStopAtTheExpiry(t *testing.T) {
 	env := newRtxEnv(t)
 	long, _ := rtxToken(t, env.app, "users", time.Hour)

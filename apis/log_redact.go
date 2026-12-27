@@ -4,6 +4,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"github.com/AbdullahZaher/ruxbase/core"
 )
 
 const (
@@ -45,7 +47,7 @@ func redactParams(raw string, depth int) string {
 		param := rest[:end]
 
 		name, value, hasValue := strings.Cut(param, "=")
-		if hasValue && value != "" && (isCredentialParam(name, redactCode) || hasNestedCredential(value, depth)) {
+		if hasValue && value != "" && (isCredentialParam(name, redactCode) || isServiceKey(value) || hasNestedCredential(value, depth)) {
 			param = name + "=" + redactedValue
 		}
 		result.WriteString(param)
@@ -103,6 +105,14 @@ func hasNestedCredential(value string, depth int) bool {
 	return decoded != value && hasNestedCredential(decoded, depth+1)
 }
 
+// isServiceKey reports whether the value is a service account key.
+func isServiceKey(value string) bool {
+	if unescaped, err := url.QueryUnescape(value); err == nil {
+		value = unescaped
+	}
+	return strings.HasPrefix(value, core.ServiceApiKeyPrefixHeader)
+}
+
 func isCredentialParam(name string, redactCode bool) bool {
 	if unescaped, err := url.QueryUnescape(name); err == nil {
 		name = unescaped
@@ -110,7 +120,7 @@ func isCredentialParam(name string, redactCode bool) bool {
 	name = strings.NewReplacer("-", "", "_", "").Replace(strings.ToLower(name))
 
 	switch name {
-	case "authorization", "sig", "jwt", "pwd", "pass", "otp":
+	case "authorization", "sig", "jwt", "pwd", "pass", "otp", "codeverifier":
 		return true
 	case "code":
 		return redactCode

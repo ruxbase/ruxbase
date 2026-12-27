@@ -41,7 +41,32 @@ func TestRealtimeClientExpiry(t *testing.T) {
 	}{
 		{"expired", func(c subscriptions.Client) { stored(c, user) }, true},
 		{"updated record of the same account", func(c subscriptions.Client) { stored(c, user.Fresh()) }, true},
-		{"unset auth is a guest", func(c subscriptions.Client) { stored(c, user); c.Unset(RealtimeClientAuthKey) }, false},
+		{"unset auth keeps the expiry", func(c subscriptions.Client) { stored(c, user); c.Unset(RealtimeClientAuthKey) }, true},
+		{"unset auth before the expiry", func(c subscriptions.Client) {
+			realtimeBindClientAuth(c, user, future)
+			c.Unset(RealtimeClientAuthKey)
+		}, false},
+		{"unset auth, then subscribed as guest", func(c subscriptions.Client) {
+			stored(c, user)
+			c.Unset(RealtimeClientAuthKey)
+			realtimeBindClientAuth(c, nil, time.Time{})
+		}, true},
+		{"unset auth, then another account", func(c subscriptions.Client) {
+			stored(c, user)
+			c.Unset(RealtimeClientAuthKey)
+			realtimeBindClientAuth(c, expiryTestRecord("user2"), future)
+		}, true},
+		{"unset auth, then auth without a known expiry", func(c subscriptions.Client) {
+			stored(c, user)
+			c.Unset(RealtimeClientAuthKey)
+			realtimeBindClientAuth(c, user, time.Time{})
+		}, true},
+		{"guest that never had auth", func(c subscriptions.Client) {
+			realtimeBindClientAuth(c, nil, time.Time{})
+			if c.Get(realtimeClientAuthExpiryKey) != nil {
+				t.Error("a guest must not have an expiry")
+			}
+		}, false},
 		{"other auth set without a token", func(c subscriptions.Client) { stored(c, expiryTestRecord("user2")) }, false},
 		{"auth set without a token", func(c subscriptions.Client) { c.Set(RealtimeClientAuthKey, user) }, false},
 		{"not expired", func(c subscriptions.Client) { realtimeBindClientAuth(c, user, future) }, false},

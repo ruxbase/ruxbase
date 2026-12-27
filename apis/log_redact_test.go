@@ -25,6 +25,10 @@ func TestRedactURL(t *testing.T) {
 		"/_/#/auth/confirm-password-reset/" + jwt,
 		"/confirm-verification/" + jwt,
 		"/a?value=" + jwt,
+		"/a?code_verifier=LEAK&Code-Verifier=LEAK",
+		"/a?k=rx_svc_LEAK",
+		"/a?x=1&k=rx%5Fsvc%5FLEAK",
+		"/a?next=%2Fp%3Fk%3Drx_svc_LEAK",
 	}
 	for _, raw := range hidden {
 		if result := redactURL(raw); strings.Contains(result, "LEAK") {

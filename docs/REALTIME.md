@@ -123,10 +123,14 @@ and when the auth token of its last `POST /api/realtime` expires. An
 - A later `POST /api/realtime` of the same account replaces the expiry with the
   one of its token. Refreshing a token without subscribing again changes nothing:
   the stream closes at the expiry of the old token.
-- Reconnect and subscribe with a valid token. A request with an expired token is
-  a guest request, so it receives only what guests can see. The PocketBase
-  JavaScript SDK reconnects by itself with its current token, but without
-  `Last-Event-ID`: reload on `PB_CONNECT` (see below).
+- Reconnect and subscribe with a valid token. `POST /api/realtime` with an
+  expired token answers `401` and subscribes nothing: refresh the token, or send
+  none to subscribe as a guest. The PocketBase JavaScript SDK reconnects by
+  itself with its current token, but without `Last-Event-ID`: reload on
+  `PB_CONNECT` (see below).
+- When the auth state is unset (for example after a password change) the stream
+  stays open as a guest one, but still closes at the expiry of the old token at
+  the latest, also after a new subscribe.
 - Auth state that wasn't loaded from the request token, for example set by a
   custom middleware or hook, has no known expiry and isn't closed because of it.
   The same applies to service account keys, which don't set an auth record.

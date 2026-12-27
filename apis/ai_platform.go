@@ -79,7 +79,10 @@ func aiFailure(e *core.RequestEvent, newError func(string, any) *router.ApiError
 func checkAgentCallerAccess(e *core.RequestEvent, agentId string) (*core.AgentIdentity, error) {
 	agent, err := core.GetAgent(e.Request.Context(), e.App, agentId)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, core.ErrAgentNotFound) {
+			return nil, err
+		}
+		return nil, writeError(err, e.BadRequestError("", err))
 	}
 	if !e.HasSuperuserAuth() && agent.OwnerId != "" && (e.Auth == nil || agent.OwnerId != e.Auth.Id) {
 		return nil, e.ForbiddenError("Cross-tenant AI agent access denied.", nil)
@@ -127,7 +130,7 @@ func aiRequestApproval(e *core.RequestEvent) error {
 
 	req, err := core.RequestToolApproval(e.Request.Context(), e.App, agentId, body.ToolName, body.Classification, body.TargetResource, body.Payload)
 	if err != nil {
-		return e.BadRequestError("Failed to create approval request.", err)
+		return writeError(err, e.BadRequestError("Failed to create approval request.", err))
 	}
 	return e.JSON(http.StatusCreated, req)
 }
@@ -232,7 +235,7 @@ func aiIndexKnowledge(e *core.RequestEvent) error {
 		Metadata:  body.Metadata,
 	})
 	if err != nil {
-		return e.BadRequestError("Failed to index knowledge chunk.", err)
+		return writeError(err, e.BadRequestError("Failed to index knowledge chunk.", err))
 	}
 	return e.JSON(http.StatusCreated, chunk)
 }

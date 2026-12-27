@@ -53,6 +53,35 @@ func TestAIEndpointsHideDatabaseErrors(t *testing.T) {
 	}
 }
 
+func TestAIWriteAndAccessOutagesAreServiceUnavailable(t *testing.T) {
+	cases := []struct{ name, path, body, statement, reply string }{
+		{"index", "/api/ai/knowledge", `{"namespace":"n","title":"t","content":"c"}`, `INSERT INTO "_ai_knowledge_chunks"`, "INSERT 0 1\x00"},
+		{"request approval lookup", "/approvals", `{"toolName":"t","classification":"sensitive"}`, `"_ai_agents"`, "SELECT 1\x00"},
+		{"request approval insert", "/approvals", `{"toolName":"t","classification":"sensitive"}`, `INSERT INTO "_ai_tool_approvals"`, "INSERT 0 1\x00"},
+		{"invoke lookup", "/invoke", `{"toolName":"t"}`, `"_ai_agents"`, "SELECT 1\x00"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := newProxiedApp(t)
+			token, user := authToken(t, p.app, "users", "test@example.com")
+			agent, err := core.RegisterAgent(context.Background(), p.app, &core.AgentIdentity{Name: "outage-agent", OwnerId: user.Id, Status: "active"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			path := c.path
+			if !strings.HasPrefix(path, "/api/") {
+				path = "/api/ai/agents/" + agent.Id + path
+			}
+
+			p.proxy.DropOnReply(c.statement, c.reply)
+			p.expect(t, c.name, "POST", path, token, c.body, http.StatusServiceUnavailable)
+			if !p.proxy.Dropped() {
+				t.Error("the connection was not dropped")
+			}
+		})
+	}
+}
+
 func TestAISearchOutageIsServiceUnavailable(t *testing.T) {
 	p := newProxiedApp(t)
 	token, _ := authToken(t, p.app, "users", "test@example.com")
