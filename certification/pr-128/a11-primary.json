@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 128,
+  "role": "primary",
+  "candidate": {
+    "commit": "74fb6436814bb13fb5e70764482516f7532b0c6f",
+    "tree": "41bc7a227eeac33259715cbeffc0b8c57c4fc581",
+    "base": "2f730200b768abc5a736e61a29f7aba81ac6051f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "D8CF9CE8-7669-4912-A26C-651D4F9A6527",
+    "invoked_at": "2026-12-26T20:37:05Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": false,
+    "description": "Realtime release recovery after database errors, replication event loss handling, interrupted restore, restore lock and leftover cleanup."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/realtime_cluster.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_frontier_recovery_test.go",
+    "apis/realtime_replication_loss_test.go",
+    "cmd/restore.go",
+    "core/backup_export_test.go",
+    "core/backup_pg.go",
+    "core/backup_restore_stale_test.go",
+    "core/base.go",
+    "core/cluster/cluster.go",
+    "core/restore_lock.go",
+    "core/restore_lock_other.go",
+    "core/restore_lock_unix.go",
+    "core/restore_lock_windows.go",
+    "docs/OPERATIONS.md",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "restore_interrupt_test.go",
+    "ruxbase.go",
+    "tools/archive/extract.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-128/a11-primary.md",
+      "sha256": "96b35c6350d838c2272e6060b86248072e46fedea9a08c6fc12de1114ade36e6"
+    },
+    {
+      "ref": "local file (not committed): a11-128-new17.log",
+      "sha256": "993aadfc633b05369354749e9e7202b5eb62029a2b3c229c10ce837dc93e6e86"
+    },
+    {
+      "ref": "local file (not committed): a11-128-new18.log",
+      "sha256": "17361c1f8c627511f0e04f8d7765cd0b38b7572153124a1b9abf804deb5393e8"
+    },
+    {
+      "ref": "local file (not committed): a11-128-s17.log",
+      "sha256": "c28557ed08bf09df47f810be3b4f8e3a54d6aa30ae2de71046efb5cdc4cea50d"
+    },
+    {
+      "ref": "local file (not committed): a11-128-s18.log",
+      "sha256": "b0cfefa17e3cf6f743b75cb013ec4d41708136b5fdf36b855ff4078ecc13ddbb"
+    },
+    {
+      "ref": "local file (not committed): a11-128-race2.log",
+      "sha256": "632086a36e01eddcf25ad069fb07d47a10abc8586f396ed2b16ac347891ab12f"
+    },
+    {
+      "ref": "local file (not committed): drill.py",
+      "sha256": "bcddf2289f1ebd8f3f1f2b672e17271a6fb14ce4b5c40654cf83dd15f059f503"
+    },
+    {
+      "ref": "local file (not committed): zz_a11_test.go.txt",
+      "sha256": "c98f0c3c21232d9855d5e89d2332ccc305b26edd0070ef21bc87b57cec09fd72"
+    },
+    {
+      "ref": "local file (not committed): zz_a11lock_test.go.txt",
+      "sha256": "7c72efc3b9f7b3356db2a5a1c9b0fd024cfa7d915457dd3409d28664dfc28b10"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go build ./...; go vet -structtag=false . ./apis ./core/... ./cmd ./tools/archive; gofmt -l; cross-builds of . ./core ./cmd for windows, linux, freebsd; GOOS=windows go vet",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 -v . ./apis ./core -run <the 7 new tests> (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v . ./apis ./core -run <the 7 new tests> (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 . ./apis ./core/... ./cmd/... ./tools/archive ./tools/subscriptions (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 . ./apis ./core/... ./cmd/... ./tools/archive ./tools/subscriptions (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 ./core/cluster ./tools/archive (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 -v -timeout 20m ./apis -run 'Frontier|RealtimeRe(play|lease)|Observer|RealtimeCluster' (PostgreSQL 17, 46 tests)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own race tests: one release loop after a late start and during a long failure; no goroutine left after termination while starting or failing",
+      "outcome": "pass"
+    },
+    {
+      "command": "own drill, real server and PostgreSQL 17 container stopped for more than 32 s, hooks source: SSE stream stays open, later records delivered once and in order",
+      "outcome": "pass"
+    },
+    {
+      "command": "own drill, same outage, replication source: SSE stream is closed after the notification connection is back",
+      "outcome": "pass"
+    },
+    {
+      "command": "own drill, real pg_restore blocked by a table lock: SIGINT, SIGTERM, concurrent restore, SIGKILL, then a complete restore",
+      "outcome": "pass"
+    },
+    {
+      "command": "own test of the leftover cleanup: symlinks not followed, .ruxbase_replaced_* kept, read-only directory tolerated",
+      "outcome": "pass"
+    },
+    {
+      "command": "own drill: SIGINT and SIGTERM while a stored backup is being downloaded",
+      "outcome": "fail",
+      "finding": "A11-128-1"
+    },
+    {
+      "command": "own test: replication events dropped by a full data dispatch queue disconnect the clients",
+      "outcome": "fail",
+      "finding": "A11-128-2"
+    },
+    {
+      "command": "execution of the Windows restore lock",
+      "outcome": "not_run",
+      "reason": "no Windows host; cross-compiled and vetted only"
+    },
+    {
+      "command": "tests/e2e, SDK compatibility suite, make lint, scripts/check-sql-patterns.sh",
+      "outcome": "not_run",
+      "reason": "left to the required CI; the SQL script needs a git checkout and the change adds no production SQL"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-128-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A restore of a stored backup ignores SIGINT and SIGTERM while the backup is downloaded",
+      "detail": "cmd/restore.go resolveBackupArchive does not use the context, and Execute now waits for the command. With a stalled download three SIGINT and one SIGTERM had no effect for 12 s; the base commit exits at once. The restore stops when the download ends and never touches the database. A stalled storage needs SIGKILL."
+    },
+    {
+      "id": "A11-128-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "Replication source: events dropped by a full data queue do not disconnect the clients",
+      "detail": "core/cluster/cluster.go listen only logs a dropped data message. In my test 177 messages including a realtime event were dropped and the client stayed connected. The code is unchanged by this PR, but the changelog sentence that clients are disconnected when events may have been missed is broader than the behavior. docs/REALTIME.md lists only the two handled cases."
+    },
+    {
+      "id": "A11-128-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Start-time cleanup is skipped for data directories with glob characters",
+      "detail": "core/restore_lock.go removeStaleRestoreDirs uses filepath.Glob on the full path, so a path such as a[b matches nothing. The next restore still removes the leftovers."
+    }
+  ],
+  "limitations": [
+    "The Windows lock was compiled and vetted, not run.",
+    "File locks on network filesystems and restores from two hosts sharing a data directory were not tested; stopping all instances first stays required.",
+    "The outage and restore drills used PostgreSQL 17 only; the automated tests ran on 17 and 18.",
+    "No e2e, SDK, load, or very large backup tests were run.",
+    "A full disk during a restore was not tested, as docs/OPERATIONS.md also states."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-128/a11-primary.md",
+    "sha256": "96b35c6350d838c2272e6060b86248072e46fedea9a08c6fc12de1114ade36e6"
+  }
+}
