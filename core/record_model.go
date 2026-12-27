@@ -1605,6 +1605,8 @@ func cascadeRecordDelete(app App, mainRecord *Record, refs map[*Collection][]Fie
 				query.AndWhere(dbx.Not(dbx.HashExp{refTableName + ".id": mainRecord.Id}))
 			}
 
+			query.OrderBy(refTableName + ".id") // ruxbase: a fixed lock order
+
 			// trigger cascade for each batchSize rel items until there is none
 			batchSize := 8000
 			refIds := make([]string, 0, batchSize)
@@ -1647,8 +1649,18 @@ func deleteRefRecords(app App, mainRecord *Record, refCollection *Collection, re
 		return errors.New("only RelationField is supported at the moment, got " + field.Type())
 	}
 
+	// ruxbase: lock each reference before reading it so that concurrent
+	// changes are not overwritten
+	lock := "FOR NO KEY UPDATE"
+	if relField.CascadeDelete {
+		lock = "FOR UPDATE"
+	}
+
 	for _, refId := range refIds {
-		refRecord, err := app.FindRecordById(refCollection, refId)
+		refRecord, err := app.FindRecordById(refCollection, refId, func(q *dbx.SelectQuery) error {
+			q.PostFragment(lock)
+			return nil
+		})
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				continue // already deleted

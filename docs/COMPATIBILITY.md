@@ -74,6 +74,43 @@ instead of the SQLite one, for example
 `ERROR: syntax error at or near "CREATE" (SQLSTATE 42601)` instead of
 `SQL logic error: near "CREATE": syntax error (1)`.
 
+## Relations and concurrent deletes
+
+A record create or update with validations locks the records that its relation
+fields reference until the write is committed. A relation field therefore can't
+be saved with a record that is being deleted, and a delete waits for the writes
+that reference the record.
+
+This doesn't prevent concurrent updates of the same record from overwriting each
+other: an update still writes all columns, as in PocketBase.
+
+- References in other field types, `SaveNoValidate()` and direct SQL can still
+  create orphans.
+- A child record saved through the global app from inside its parent's delete
+  hooks waits for that delete and can't finish. Use the event's `e.App`.
+- With cascade delete, a child that removes its reference while the parent is
+  being deleted can still be deleted.
+- Concurrent deletes of records that reference each other can deadlock. The
+  database then fails one of them, which is not retried and leaves no orphan.
+- Updating a record of a tenant scoped collection that has unique indexes makes
+  new references to it wait until the update is committed. Transactions that both
+  add a reference to such a record and update it can deadlock.
+
+Orphans that already exist are not repaired. This query lists them for a single
+relation field `rel` of the `posts` collection that points to `authors`:
+
+```sql
+SELECT p.id, p.rel FROM posts p
+WHERE p.rel <> '' AND NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = p.rel);
+```
+
+For a multiple relation field:
+
+```sql
+SELECT p.id, r.value FROM posts p, jsonb_array_elements_text(p.rel) AS r(value)
+WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = r.value);
+```
+
 ## Filters and sorting
 
 The filter syntax is the same. The differences come from the stricter Postgres

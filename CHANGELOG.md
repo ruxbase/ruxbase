@@ -10,6 +10,9 @@
   hooks release loop stopped after repeated errors, writes waited 2 seconds and
   subscribers got no events until a restart. With the replication source, clients
   are now disconnected when events may have been missed.
+- Fixes: a record can't be saved with a reference to a record that is being
+  deleted, and cascade deletes lock the related records before changing them. See
+  [relations and concurrent deletes](docs/COMPATIBILITY.md#relations-and-concurrent-deletes).
 - **Status code change:** a login token or service account key that can't be checked
   because the database lookup failed is answered with `503` instead of `401`.
 - **Status code change:** record create, update, delete and batch requests that fail

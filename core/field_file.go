@@ -352,9 +352,9 @@ func (f *FileField) Intercept(
 
 		err = actionFunc()
 		if err != nil {
-			// ruxbase: without a transaction the statement commits by itself,
-			// so after a lost connection the row may exist
-			if !app.IsTransactional() && isOutcomeUnknownError(err) {
+			// ruxbase: without a transaction of the caller the write commits by
+			// itself, so after a lost connection the row may exist
+			if !app.IsTransactional() && (isOutcomeUnknownError(err) || isUnknownCommitError(err)) {
 				f.warnKeptFiles(app, record, f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))), err)
 				return err
 			}
