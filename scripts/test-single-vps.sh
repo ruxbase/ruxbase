@@ -71,6 +71,8 @@ cleanup() {
     sudo journalctl -u ruxbase -n 60 --no-pager 2>/dev/null | grep -v pbinstall >&2 || true
     echo "--- nginx log" >&2
     sudo tail -n 20 /var/log/nginx/error.log >&2 2>/dev/null || true
+    echo "--- listening ports" >&2
+    sudo ss -ltnp >&2 2>/dev/null || true
   fi
   rm -rf "$work"
 }
