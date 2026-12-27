@@ -90,7 +90,8 @@ docker compose --profile proxy up -d --wait
 
 ## 3b. Binary and systemd
 
-1. Install PostgreSQL 17 or 18 with pgvector and the client tools, and nginx. On Ubuntu:
+1. Install PostgreSQL 17 or 18 with pgvector and the client tools, and nginx. Ports 80 and
+   443 must be free: remove or stop a preinstalled web server. On Ubuntu:
 
    <!-- vps-test: packages -->
    ```sh

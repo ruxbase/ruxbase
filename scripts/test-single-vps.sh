@@ -101,6 +101,32 @@ sql() {
   sudo -u postgres psql -X -qAt -v ON_ERROR_STOP=1 -d ruxbase -c "$1" </dev/null
 }
 
+# listeners prints what listens on a TCP port, with the program.
+listeners() {
+  sudo ss -ltnpH "sport = :$1"
+}
+
+# free_port stops what a runner image left on a port: its systemd unit, or else
+# the process.
+free_port() {
+  local port="$1" found pid unit
+  found="$(listeners "$port")"
+  [[ -n "$found" ]] || return 0
+  echo "$found"
+  for pid in $(grep -o 'pid=[0-9]*' <<<"$found" | cut -d= -f2 | sort -u); do
+    if [[ "$pid" == "1" ]]; then # socket activation
+      unit="$(systemctl list-sockets --no-legend | awk -v port=":$port\$" '$1 ~ port {print $2}')"
+    else
+      unit="$(ps -o unit= -p "$pid" | tr -d ' ' || true)"
+    fi
+    if [[ "$unit" == *.service || "$unit" == *.socket ]]; then
+      sudo systemctl disable --now "$unit" || true
+    elif [[ "$pid" != "1" ]]; then
+      sudo kill "$pid" || true
+    fi
+  done
+}
+
 # A hosted runner ships PostgreSQL and nginx; a new server has neither. Purge them
 # there, so that the guide's installation creates them as on an empty machine.
 if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
@@ -111,8 +137,20 @@ if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
     sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 purge -y $preinstalled
   fi
   sudo rm -rf /etc/postgresql /var/lib/postgresql /etc/nginx
-elif command -v pg_lsclusters >/dev/null 2>&1 && [[ -n "$(pg_lsclusters -h)" ]]; then
-  fail "a PostgreSQL cluster exists: this is not an empty machine"
+  for port in 80 443 5432 8090; do
+    free_port "$port"
+  done
+  sleep 2
+  for port in 80 443 5432 8090; do
+    [[ -z "$(listeners "$port")" ]] || fail "port $port is still in use: $(listeners "$port")"
+  done
+else
+  if command -v pg_lsclusters >/dev/null 2>&1 && [[ -n "$(pg_lsclusters -h)" ]]; then
+    fail "a PostgreSQL cluster exists: this is not an empty machine"
+  fi
+  for port in 80 443; do
+    [[ -z "$(listeners "$port")" ]] || fail "port $port is in use: $(listeners "$port")"
+  done
 fi
 
 step packages
