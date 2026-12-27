@@ -162,8 +162,7 @@ func (env *otpStepEnv) parse(t *testing.T, res *httptest.ResponseRecorder) (otpR
 	return body, err == nil
 }
 
-// The email changes during the request: nothing is written and the login
-// answers with the record as it was.
+// The email changes during the request: nothing is written and the login fails.
 func TestRecordOTPChangedEmailKeepsRecord(t *testing.T) {
 	for _, mfa := range []bool{false, true} {
 		env := newOTPStepEnv(t, mfa)
@@ -200,13 +199,8 @@ func TestRecordOTPChangedEmailKeepsRecord(t *testing.T) {
 		if env.stored(t).Verified() {
 			t.Errorf("mfa=%t: the changed email was verified", mfa)
 		}
-		if mfa {
-			continue
-		}
-		// the token of the loaded record: the changed email has another key
-		body, valid := env.parse(t, res)
-		if res.Code != http.StatusOK || body.Record.Verified || body.Record.Updated != env.user.GetString("updated") || valid {
-			t.Errorf("status %d, token valid %t, response %+v", res.Code, valid, body.Record)
+		if body := res.Body.String(); res.Code != http.StatusBadRequest || strings.Contains(body, "token") {
+			t.Errorf("mfa=%t: status %d, response %s", mfa, res.Code, body)
 		}
 	}
 }

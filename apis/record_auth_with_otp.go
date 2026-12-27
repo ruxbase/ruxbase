@@ -57,6 +57,8 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 	// an email that changed meanwhile
 	core.ArmRecordWrite(event.Record)
 	core.RequireUnchanged(event.Record, core.FieldNameEmail)
+	// ruxbase: the saves of the login hooks don't restore changed identity values
+	core.GuardLoginIdentity(event.Record)
 
 	// since otps are usually simple digit numbers, enforce an extra rate limit rule as basic enumeration protection
 	err = checkRateLimit(e, "@pb_otp_"+event.Record.Id, core.RateLimitRule{MaxRequests: 5, Duration: 180})
@@ -107,6 +109,8 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 				// kept as on main, unless it is known that nothing was written
 				if errors.Is(err, core.ErrRecordChanged) {
 					putBack()
+					// the account changed during the request
+					return e.BadRequestError("Invalid or expired OTP", err)
 				}
 			}
 		}

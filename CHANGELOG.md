@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **Behaviour change:** saving the record of a login or auth refresh (for example in a
+  hook) no longer writes its unchanged email, password, token key and verified state,
+  and an OTP login whose account changed during the request fails with `400`, as does a
+  save of the identity of that record after its token key was replaced. See
+  [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
 - Logs: the values of credential parameters and JWTs are removed from the stored request
   address and referer. A secret inside a `filter` expression or an ordinary path segment
   is still stored. The output printed when a log batch can't be stored now keeps only the

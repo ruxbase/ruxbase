@@ -146,6 +146,12 @@ func (app *BaseApp) registerExternalAuthHooks() {
 
 			hasUpgradedVerified := !e.Record.Original().IsNew() && !e.Record.Original().Verified() && e.Record.Verified()
 
+			// ruxbase: a login record that didn't change verified since its last
+			// write doesn't upgrade anything, its original state is just older
+			if e.Record.changedIdentity != nil && !e.Record.changedIdentity.Get(FieldNameVerified) {
+				hasUpgradedVerified = false
+			}
+
 			if !hasUpgradedVerified {
 				return e.Next()
 			}

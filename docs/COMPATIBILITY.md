@@ -134,6 +134,17 @@ as in PocketBase, and so does `app.Save()` in Go and JS. So does every save in a
 transaction with a scoped role. To change a record that
 others change too, reload it inside a transaction before the change.
 
+The record of a password, OTP or OAuth2 login of an existing account and of an auth
+refresh is an exception for the `email`, `password`, `tokenKey` and `verified`
+columns. Every save of it and of its copies during the request writes such a column
+only if the record changed its value, so that a hook that saves `e.Record` doesn't
+restore values that another request changed meanwhile. A save that does change the
+email, password, token key or verified state fails with `400`, and writes nothing,
+if the stored token key was replaced since the record was loaded or last saved by
+the request. A response token signed with a replaced token key stays invalid.
+This doesn't cover a record that a hook puts into `e.Record`, nor an account that
+the same OAuth2 request created. PocketBase writes all columns.
+
 - A response can include a change committed by another request. In a batch
   response the other columns show the value that the request read.
 - Two updates that set the same field to a plain value: the last one wins.
@@ -165,7 +176,7 @@ others change too, reload it inside a transaction before the change.
   instance for at most 2 seconds, so a hook that updates its own record with a
   modifier over HTTP waits that long.
 - Verification, OTP and OAuth2 don't mark as verified an email that changed during
-  the request. Confirm-verification and OAuth2 then fail with `400`.
+  the request. All three then fail with `400`.
 - `IgnoreUnchangedFields(true)` limits a save to the columns that differ from the
   values that the record was loaded with, as in PocketBase.
 - The dashboard edit form sends all fields as they were when it was opened.

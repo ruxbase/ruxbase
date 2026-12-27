@@ -8,7 +8,117 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/AbdullahZaher/ruxbase/tools/store"
 )
+
+// loginIdentityFields are the columns that a save of a record loaded by a login
+// writes only if the record changed them, so that it can't restore the values
+// that were changed by others meanwhile.
+var loginIdentityFields = []string{FieldNameEmail, FieldNamePassword, FieldNameTokenKey, FieldNameVerified}
+
+// GuardLoginIdentity makes all saves of a freshly loaded auth record, and of its
+// copies, leave out the unchanged email, password, tokenKey and verified columns.
+func GuardLoginIdentity(record *Record) {
+	if record == nil || record.changedIdentity != nil || record.IsNew() || !record.Collection().IsAuth() {
+		return
+	}
+
+	original := record.Original()
+	changed := store.New[string, bool](nil)
+	for _, name := range loginIdentityFields {
+		field := record.collection.Fields.GetByName(name)
+		if field != nil && !sameValue(field, record.GetRaw(name), original.GetRaw(name)) {
+			changed.Set(name, true)
+		}
+	}
+	record.changedIdentity = changed
+	record.loginKey = &loginKey{committed: original.TokenKey()}
+}
+
+// markIdentityChange remembers that the value of a guarded column is set to another one.
+func (m *Record) markIdentityChange(name string, value any) {
+	if m.changedIdentity == nil || !slices.Contains(loginIdentityFields, name) {
+		return
+	}
+	field := m.collection.Fields.GetByName(name)
+	if field != nil && !sameValue(field, m.GetRaw(name), value) {
+		m.changedIdentity.Set(name, true)
+	}
+}
+
+// copyIdentityGuard gives the record its own copy of the changes of the source.
+func (m *Record) copyIdentityGuard(source *Record) {
+	if source.changedIdentity != nil {
+		m.changedIdentity = store.New(source.changedIdentity.GetAll())
+		m.loginKey = source.loginKey
+	}
+}
+
+// omitUnchangedIdentity removes from data the guarded columns that the record
+// didn't change.
+func (m *Record) omitUnchangedIdentity(data map[string]any) {
+	if m.changedIdentity == nil {
+		return
+	}
+	for _, name := range loginIdentityFields {
+		if !m.changedIdentity.Get(name) {
+			delete(data, name)
+		}
+	}
+}
+
+// settleIdentity forgets the changes that the write of data has stored, once it
+// is committed, so that a later save doesn't write them over newer values.
+func (m *Record) settleIdentity(app App, data map[string]any) {
+	if m.changedIdentity == nil {
+		return
+	}
+
+	if key, ok := data[FieldNameTokenKey].(string); ok {
+		m.loginKey.written(app, key)
+	}
+
+	written := map[string]any{}
+	for _, name := range loginIdentityFields {
+		if _, ok := data[name]; ok {
+			written[name] = m.GetRaw(name)
+		}
+	}
+
+	forget := func() {
+		for name, value := range written {
+			field := m.collection.Fields.GetByName(name)
+			if field != nil && sameValue(field, m.GetRaw(name), value) {
+				m.changedIdentity.Remove(name)
+			}
+		}
+	}
+
+	if !app.IsTransactional() {
+		forget()
+		return
+	}
+	app.TxInfo().OnComplete(func(txErr error) error {
+		if txErr == nil {
+			forget()
+		}
+		return nil
+	})
+}
+
+// refreshGuardedTokenKey generates a new token key if a guarded record changed
+// its password or email and didn't set a new key itself.
+func (m *Record) refreshGuardedTokenKey(stored *Record) {
+	const hash = FieldNamePassword + ":hash"
+
+	changed := (m.changedIdentity.Get(FieldNamePassword) && m.GetString(hash) != stored.GetString(hash)) ||
+		(m.changedIdentity.Get(FieldNameEmail) && m.Email() != stored.Email())
+
+	if changed && (!m.changedIdentity.Get(FieldNameTokenKey) || m.TokenKey() == stored.TokenKey()) {
+		m.RefreshTokenKey()
+	}
+}
 
 // RecordPatchOp is a submitted relative modifier, eg. {"n+", 1}.
 type RecordPatchOp struct {
