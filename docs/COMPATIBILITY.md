@@ -92,9 +92,14 @@ other: an update still writes all columns, as in PocketBase.
   being deleted can still be deleted.
 - Concurrent deletes of records that reference each other can deadlock. The
   database then fails one of them, which is not retried and leaves no orphan.
-- Updating a record of a tenant scoped collection that has unique indexes makes
-  new references to it wait until the update is committed. Transactions that both
-  add a reference to such a record and update it can deadlock.
+- Changing a value of a unique index (without expressions or `WHERE`) of a tenant
+  scoped record makes new references to it wait until the update is committed.
+  Transactions that both add a reference to such a record and change that value
+  can deadlock. Updates that keep the values don't have this limit, except for
+  unique indexes that aren't part of the collection settings or with custom
+  `BEFORE UPDATE` triggers.
+- A write with relations uses a transaction (a savepoint inside a transaction)
+  and an extra locking read, so it is slower, eg. in large imports.
 
 Orphans that already exist are not repaired. This query lists them for a single
 relation field `rel` of the `posts` collection that points to `authors`:

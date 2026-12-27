@@ -5,11 +5,15 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
+	"strconv"
+	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
+	"github.com/AbdullahZaher/ruxbase/tools/dbutils"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
 	"github.com/spf13/cast"
 )
@@ -81,12 +85,109 @@ func (app *BaseApp) writeFullRow(writeApp App, model Model, record *Record, with
 		}
 
 		return app.writeWithRelations(writeApp, record, data, withValidations, func(a App) error {
-			_, err := a.NonconcurrentDB().Update(model.TableName(), data, dbx.HashExp{
-				idColumn: model.LastSavedPK(),
-			}).Execute()
-			return err
+			return app.updateRow(a, model, record.collection, data)
 		})
 	})
+}
+
+// updateRow writes data to the row of model.
+//
+// The BEFORE UPDATE trigger of a tenant scoped table makes PostgreSQL choose
+// the row lock by the SET list: a key column in it locks the row against new
+// references, also when its value doesn't change. The unchanged key columns are
+// therefore left out, after locking the row so that they can't change meanwhile.
+func (app *BaseApp) updateRow(writeApp App, model Model, collection *Collection, data map[string]any) error {
+	update := func(a App, set map[string]any) error {
+		_, err := a.NonconcurrentDB().Update(model.TableName(), set, dbx.HashExp{
+			idColumn: model.LastSavedPK(),
+		}).Execute()
+		return err
+	}
+
+	keys := keyColumns(collection, data)
+	if !collection.IsTenantScoped() || len(keys) == 0 {
+		return update(writeApp, data)
+	}
+
+	return writeApp.RunInTransaction(func(txApp App) error {
+		unchanged, err := app.lockUnchangedColumns(txApp, model, data, keys)
+		if err != nil {
+			return err
+		}
+
+		set := maps.Clone(data)
+		for _, name := range unchanged {
+			delete(set, name)
+		}
+		if len(set) == 0 {
+			return nil // the locked row already has all values
+		}
+
+		return update(txApp, set)
+	})
+}
+
+// keyColumns returns the columns of data that are a key of the table for the
+// row locks: the id and the columns of the unique indexes without expressions
+// and WHERE clause.
+func keyColumns(collection *Collection, data map[string]any) []string {
+	names := []string{idColumn}
+
+	for _, raw := range collection.Indexes {
+		index := dbutils.ParseIndex(raw)
+
+		isExpr := slices.ContainsFunc(index.Columns, func(c dbutils.IndexColumn) bool {
+			return strings.ContainsAny(c.Name, "( ") || strings.EqualFold(c.Collate, "nocase")
+		})
+		if !index.Unique || index.Where != "" || isExpr {
+			continue
+		}
+
+		for _, column := range index.Columns {
+			names = append(names, column.Name)
+		}
+	}
+
+	slices.Sort(names)
+
+	return slices.DeleteFunc(slices.Compact(names), func(name string) bool {
+		_, ok := data[name]
+		return !ok
+	})
+}
+
+// lockUnchangedColumns locks the row of model and returns the columns whose
+// stored value equals the one in data (none if the row doesn't exist).
+func (app *BaseApp) lockUnchangedColumns(txApp App, model Model, data map[string]any, columns []string) ([]string, error) {
+	db := txApp.NonconcurrentDB()
+
+	params := dbx.Params{"pk": model.LastSavedPK()}
+	selects := make([]string, len(columns))
+	for i, name := range columns {
+		param := fmt.Sprintf("v%d", i)
+		params[param] = data[name]
+		// compared by the database, with the type of the column
+		selects[i] = fmt.Sprintf("%s IS NOT DISTINCT FROM {:%s} AS %s",
+			db.QuoteSimpleColumnName(name), param, db.QuoteSimpleColumnName(name))
+	}
+
+	ctx, cancel := context.WithTimeout(txApp.Context(), app.config.QueryTimeout)
+	defer cancel()
+
+	rows, err := allRows(db.NewQuery(fmt.Sprintf(
+		"SELECT %s FROM %s WHERE %s={:pk} FOR NO KEY UPDATE",
+		strings.Join(selects, ", "),
+		db.QuoteSimpleTableName(model.TableName()),
+		db.QuoteSimpleColumnName(idColumn),
+	)).Bind(params).WithContext(ctx))
+	if err != nil || len(rows) == 0 {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(slices.Clone(columns), func(name string) bool {
+		same, _ := strconv.ParseBool(rows[0][name].String)
+		return !same
+	}), nil
 }
 
 // writeWithRelations runs write. With validations, the related records of data
