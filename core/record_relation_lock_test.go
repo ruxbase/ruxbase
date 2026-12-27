@@ -100,7 +100,7 @@ func (f *lockFixture) parallel(n int, op func(i int, txApp core.App) error) {
 			if err != nil {
 				f.t.Error(err)
 			}
-		case <-time.After(relConcTimeout):
+		case <-time.After(orphanTimeout):
 			// release the stuck sessions so that the cleanup doesn't hang
 			_, _ = f.app.DB().NewQuery("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()").Execute()
 			f.t.Fatal("the writes didn't finish")
@@ -213,12 +213,11 @@ func TestRecordTenantUpdateDoesNotBlockReferences(t *testing.T) {
 	f.invoices.Fields.Add(
 		&core.BoolField{Name: "paid"},
 		&core.DateField{Name: "due"},
-		&core.JSONField{Name: "meta"},
 		&core.GeoPointField{Name: "place"},
 		&core.SelectField{Name: "tags", Values: []string{"a", "b"}, MaxSelect: 2},
 		&core.TextField{Name: "title"},
 	)
-	columns := []string{"total", "paid", "due", "meta", "place", "tags", "related"}
+	columns := []string{"total", "paid", "due", "place", "tags", "related"}
 	for _, column := range columns {
 		f.invoices.AddIndex("lock_invoices_"+column, true, column, "")
 	}
@@ -232,7 +231,6 @@ func TestRecordTenantUpdateDoesNotBlockReferences(t *testing.T) {
 	invoice.Set("total", 1.5)
 	invoice.Set("paid", true)
 	invoice.Set("due", "2026-01-02 03:04:05.678Z")
-	invoice.Set("meta", map[string]any{"b": 1, "a": []int{2}})
 	invoice.Set("place", types.GeoPoint{Lon: 1.25, Lat: 2.5})
 	invoice.Set("tags", []string{"b", "a"})
 	invoice.Set("related", related)

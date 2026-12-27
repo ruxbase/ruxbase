@@ -6,13 +6,15 @@
   next restore or start, and a second restore of the same data directory is
   refused while one is running. See
   [Interrupted restore](docs/OPERATIONS.md#interrupted-restore).
+- **Status code change:** a record can't be saved with a relation to a record that
+  is being deleted. Such a write, also in a batch or `/api/realtime/sync`, is now
+  answered with `400` instead of `200`. A delete follows the changes
+  made meanwhile to the referencing records. See
+  [relations and concurrent deletes](docs/COMPATIBILITY.md#relations-and-concurrent-deletes).
 - Realtime: live delivery recovers by itself after a database outage. Before, the
   hooks release loop stopped after repeated errors, writes waited 2 seconds and
   subscribers got no events until a restart. With the replication source, clients
   are now disconnected when events may have been missed.
-- Fixes: a record can't be saved with a reference to a record that is being
-  deleted, and cascade deletes lock the related records before changing them. See
-  [relations and concurrent deletes](docs/COMPATIBILITY.md#relations-and-concurrent-deletes).
 - **Status code change:** a login token or service account key that can't be checked
   because the database lookup failed is answered with `503` instead of `401`.
 - **Status code change:** record create, update, delete and batch requests that fail

@@ -401,7 +401,12 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 						return errors.New("mutation access denied")
 					}
 					var lockedID string
-					lockSQL := fmt.Sprintf("SELECT [[id]] FROM {{%s}} WHERE [[id]] = {:id} FOR UPDATE", inflector.Columnify(col.Name))
+					// ruxbase: an update must not block the new references to the record
+					lockMode := "FOR NO KEY UPDATE"
+					if method == http.MethodDelete {
+						lockMode = "FOR UPDATE"
+					}
+					lockSQL := fmt.Sprintf("SELECT [[id]] FROM {{%s}} WHERE [[id]] = {:id} %s", inflector.Columnify(col.Name), lockMode)
 					if err := mutationApp.NonconcurrentDB().NewQuery(lockSQL).Bind(dbx.Params{"id": id}).WithContext(ctx).Row(&lockedID); err != nil {
 						return err
 					}
@@ -483,6 +488,11 @@ func realtimeBatchSync(e *core.RequestEvent) error {
 		return nil
 	})
 	if err != nil {
+		// ruxbase: a relation of a mutation is rejected at commit
+		var rejected rejectedReferences
+		if errors.As(err, &rejected) {
+			return e.BadRequestError("Failed to execute sync batch", err)
+		}
 		return e.InternalServerError("Failed to execute sync batch", err)
 	}
 	return e.JSON(http.StatusOK, map[string]any{

@@ -153,6 +153,10 @@ func RunInScopedTransactionWithContext(ctx context.Context, app App, scope Trans
 			}
 		}
 
+		if holder, ok := txApp.(interface{ markScopedRole() }); ok && role != "" {
+			holder.markScopedRole()
+		}
+
 		return fn(txApp)
 	})
 }

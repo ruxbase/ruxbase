@@ -330,6 +330,8 @@ type BaseApp struct {
 	collectionsOrder *collectionsCacheOrder // shared with the transaction app clones
 	mainTx           *mainTxState           // set only in a main database transaction
 	reserved         *reservedPool          // ruxbase
+
+	singleStatementOff *sync.Map // ruxbase: tables with custom triggers, see record_references.go
 }
 
 // NewBaseApp creates and returns a new BaseApp instance
@@ -348,6 +350,7 @@ func NewBaseApp(config BaseAppConfig) *BaseApp {
 		hooks:               &appHooks{},
 		clusterFingerprints: &clusterFingerprints{},
 		collectionsOrder:    &collectionsCacheOrder{},
+		singleStatementOff:  &sync.Map{}, // ruxbase
 		systemTablesOnce:    &systemTablesState{},
 		bgTasks:             newBgTaskScope(),
 		modules:             newModuleRegistry(),
