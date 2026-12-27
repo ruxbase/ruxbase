@@ -82,6 +82,9 @@ func TestRelationCascadeHookResults(t *testing.T) {
 		children := f.collection(fmt.Sprintf("children%d", i),
 			orphanRel{name: "rel", to: parents, cascade: shape.cascade, required: shape.required, multiple: shape.multiple},
 			orphanRel{name: "thread", to: threads, cascade: true})
+		// the cascade reads the records in their stored order, which a vacuum can change
+		_, err := f.app.DB().NewQuery("ALTER TABLE " + children.Name + " SET (autovacuum_enabled = false)").Execute()
+		f.must(err)
 
 		for _, c := range hookCases() {
 			name := fmt.Sprintf("%+v %+v", shape, c)
@@ -182,6 +185,14 @@ func (f *orphanFixture) hookResult(parents, children *core.Collection, shape hoo
 		if strings.Contains(err.Error(), "required reference") {
 			result = "required"
 		}
+	}
+	for i := range events {
+		events[i] = names.Replace(events[i])
+	}
+	if c.action == "delete other parent" {
+		// the record that the hook's event has just updated can be stored
+		// before or after the other one
+		slices.Sort(events)
 	}
 	result += " | " + strings.Join(events, ",")
 	for _, child := range list {
