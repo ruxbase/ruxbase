@@ -168,7 +168,7 @@ func TestOwnerCheckOutageIsServiceUnavailable(t *testing.T) {
 
 	t.Run("lost during the owner check", func(t *testing.T) {
 		p := newOpenApp(t)
-		p.proxy.DropOnReply("owner_data")
+		p.proxy.DropOnReply("", "owner_data")
 		p.expect(t, "sign-up", "POST", records, "", body, http.StatusServiceUnavailable)
 		if !p.proxy.Dropped() {
 			t.Error("the connection was not dropped")

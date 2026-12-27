@@ -57,7 +57,7 @@ func TestAISearchOutageIsServiceUnavailable(t *testing.T) {
 	p := newProxiedApp(t)
 	token, _ := authToken(t, p.app, "users", "test@example.com")
 
-	p.proxy.DropOnReply("namespace")
+	p.proxy.DropOnReply("", "namespace")
 	p.expect(t, "search", "GET", "/api/ai/knowledge/search?q=a", token, "", http.StatusServiceUnavailable)
 	if !p.proxy.Dropped() {
 		t.Error("the connection was not dropped")
