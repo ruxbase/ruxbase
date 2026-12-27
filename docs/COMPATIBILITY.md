@@ -74,6 +74,52 @@ instead of the SQLite one, for example
 `ERROR: syntax error at or near "CREATE" (SQLSTATE 42601)` instead of
 `SQL logic error: near "CREATE": syntax error (1)`.
 
+## Relations and concurrent deletes
+
+A create or update with validations checks the relations that it adds right before
+it is committed. It can't be saved with a relation to a record that is being
+deleted, and the delete doesn't fail because of it.
+
+- Such a write fails with `validation_missing_rel_records` (`400`) instead of
+  succeeding. In a transaction the error is returned by `RunInTransaction`, not by
+  `Save`.
+- The write waits for a locked related record for up to 3 seconds, or 1 second in
+  a transaction (less when another session waits for the transaction). It fails
+  also if the delete is rolled back later, or if custom SQL holds the row lock.
+- The delete of a referenced record doesn't lock the referencing records while
+  their hooks run. It locks and reads a record right before updating it, and
+  removes it only if it still has no other reference; otherwise that step is
+  undone, its error hooks run and the delete follows the new value. Changes made
+  by the hooks and triggers of the delete itself don't count.
+- A transaction that changed a unique value of a record locks it like a delete
+  does. While it stays open, a new relation to that record waits and is then
+  rejected.
+- PostgreSQL logs an `ERROR` naming `ruxbase_reference_not_locked` when a write
+  outside of a transaction finds a related record locked or missing, and one
+  naming `ruxbase_reference_custom_trigger` for the first such write to a table
+  with a custom `AFTER` trigger. The statement is then retried in a transaction.
+- Custom triggers can run twice for one write, because a statement that is rolled
+  back or changes no row is sent again: statement level triggers and `BEFORE`
+  triggers that skip the row or change the related record.
+- `SaveNoValidate()`, direct SQL and ids in other field types are not checked.
+- Writes to a table with custom `AFTER` triggers use a transaction. Custom
+  deferred triggers run while the related records are locked and can deadlock
+  with a delete.
+- Updates of tenant scoped records don't write unchanged unique values, so custom
+  `UPDATE OF` triggers on those columns don't run.
+- Two crossing cascade deletes can still deadlock.
+
+Existing orphans are not repaired. These queries list them for a single and a
+multiple relation field `rel` of `posts` that points to `authors`:
+
+```sql
+SELECT p.id, p.rel FROM posts p
+WHERE p.rel <> '' AND NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = p.rel);
+
+SELECT p.id, r.value FROM posts p, jsonb_array_elements_text(p.rel) AS r(value)
+WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = r.value);
+```
+
 ## Filters and sorting
 
 The filter syntax is the same. The differences come from the stricter Postgres

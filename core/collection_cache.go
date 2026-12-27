@@ -22,6 +22,9 @@ type collectionsCacheOrder struct {
 type mainTxState struct {
 	info    *TxAppInfo // completes with the physical transaction
 	changed atomic.Bool
+
+	references recordReferences // checked before the commit
+	scopedRole atomic.Bool      // see RunInScopedTransaction
 }
 
 // publishCachedCollections stores the collections loaded with the ticket

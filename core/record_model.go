@@ -49,6 +49,9 @@ type Record struct {
 	exportCustomData      bool
 	ignoreEmailVisibility bool
 	ignoreUnchangedFields bool
+
+	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
+	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
 }
 
 const systemHookIdRecord = "__pbRecordSystemHook__"
@@ -1647,7 +1650,11 @@ func deleteRefRecords(app App, mainRecord *Record, refCollection *Collection, re
 		return errors.New("only RelationField is supported at the moment, got " + field.Type())
 	}
 
-	for _, refId := range refIds {
+	// ruxbase: a referencing record that changed meanwhile is read again
+	attempts := 0
+	for i := 0; i < len(refIds); i++ {
+		refId := refIds[i]
+
 		refRecord, err := app.FindRecordById(refCollection, refId)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
@@ -1657,6 +1664,16 @@ func deleteRefRecords(app App, mainRecord *Record, refCollection *Collection, re
 		}
 
 		ids := refRecord.GetStringSlice(relField.Name)
+		// ruxbase: skip a record from which another transaction removed the id
+		if !slices.Contains(ids, mainRecord.Id) {
+			own, err := writtenByTx(app, refRecord)
+			if err != nil {
+				return err
+			}
+			if !own {
+				continue
+			}
+		}
 
 		// unset the record id
 		for i := len(ids) - 1; i >= 0; i-- {
@@ -1669,9 +1686,18 @@ func deleteRefRecords(app App, mainRecord *Record, refCollection *Collection, re
 		// cascade delete the reference
 		// (only if there are no other active references in case of multiple select)
 		if relField.CascadeDelete && len(ids) == 0 {
-			if err := app.Delete(refRecord); err != nil {
+			err := cascadeDeleteRecord(app, refRecord, relField, mainRecord.Id) // ruxbase
+			if errors.Is(err, errCascadeChanged) {
+				if attempts++; attempts < cascadeAttempts {
+					i--
+					continue
+				}
+				return errCascadeKeepsChanging(refRecord)
+			}
+			if err != nil {
 				return err
 			}
+			attempts = 0
 			// no further actions are needed (the reference is deleted)
 			continue
 		}
@@ -1681,11 +1707,19 @@ func deleteRefRecords(app App, mainRecord *Record, refCollection *Collection, re
 		}
 
 		// save the reference changes
-		// (without validation because it is possible that another relation field to have a reference to a previous deleted record)
 		refRecord.Set(relField.Name, ids)
-		if err := app.SaveNoValidate(refRecord); err != nil {
+		err = cascadeUnsetRecord(app, refRecord, relField, mainRecord.Id) // ruxbase
+		if errors.Is(err, errCascadeChanged) {
+			if attempts++; attempts < cascadeAttempts {
+				i--
+				continue
+			}
+			return errCascadeKeepsChanging(refRecord)
+		}
+		if err != nil {
 			return err
 		}
+		attempts = 0
 	}
 
 	return nil

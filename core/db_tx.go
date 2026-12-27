@@ -144,6 +144,10 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 			if failure := state.failure(); failure != nil {
 				return errors.Join(err, failure)
 			}
+			// ruxbase: see record_references.go
+			if err == nil && !isForAuxDB {
+				err = txApp.checkReferences(ctx)
+			}
 			fnSucceeded = err == nil // ruxbase
 			return err
 		})

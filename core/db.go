@@ -116,6 +116,11 @@ func (app *BaseApp) delete(model Model, isForAuxDB bool) error {
 			}
 
 			return baseLockRetry(func(attempt int) error {
+				// ruxbase: see record_cascade.go
+				if err := lockCascadedRecord(e.App, e.Model); err != nil {
+					return err
+				}
+
 				_, err := db.Delete(e.Model.TableName(), dbx.HashExp{
 					idColumn: pk,
 				}).Execute()
@@ -260,6 +265,11 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 						return errors.New("empty primary key is not allowed when using the DBExporter interface")
 					}
 
+					// ruxbase: see record_references.go
+					if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
+						return app.insertRecordRow(e.App, e.Model.TableName(), record, data)
+					}
+
 					_, err = db.Insert(e.Model.TableName(), data).Execute()
 
 					return err
@@ -348,6 +358,18 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 					// note: for now disallow primary key change for consistency with dbx.ModelQuery.Update()
 					if data[idColumn] != e.Model.LastSavedPK() {
 						return errors.New("primary key change is not allowed")
+					}
+
+					// ruxbase: see record_cascade.go
+					if !isForAuxDB {
+						if err := mergeStoredRecord(e.App, e.Model, data); err != nil {
+							return err
+						}
+					}
+
+					// ruxbase: see record_references.go
+					if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
+						return app.updateRecordRow(e.App, e.Model, record, data)
 					}
 
 					_, err = db.Update(e.Model.TableName(), data, dbx.HashExp{

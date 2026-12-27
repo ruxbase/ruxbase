@@ -196,7 +196,7 @@ func (p *batchProcessor) Process(batch []*core.InternalRequest, timeout time.Dur
 	}
 	p.errCh = make(chan error, 1)
 
-	return p.app.RunInTransaction(func(txApp core.App) error {
+	err := p.app.RunInTransaction(func(txApp core.App) error {
 		// ruxbase: the worker must stop before the rollback callbacks reset
 		// the records that it may still be using
 		done := make(chan struct{})
@@ -252,6 +252,8 @@ func (p *batchProcessor) Process(batch []*core.InternalRequest, timeout time.Dur
 			return errors.New("batch request interrupted")
 		}
 	})
+
+	return p.rejectedReferencesError(err) // ruxbase
 }
 
 func (p *batchProcessor) process(activeApp core.App, batch []*core.InternalRequest, i int) error {

@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 129,
+  "role": "primary",
+  "candidate": {
+    "commit": "1bc099b4868df609f8102d23d5f896c50707b48d",
+    "tree": "97ca067556389fc8618a57f8e4a3d9b372b54134",
+    "base": "049b0f1b929332690dfa2ec43bf7e9d378194577"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "accb6212d350122b0",
+    "invoked_at": "2026-12-27T10:55:53Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "ab1b101f63cc90a96",
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": false,
+    "description": "Relations to records that are deleted concurrently: reference check before the commit, row updates, cascade deletes, session role, batch and sync errors."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/batch.go",
+    "apis/batch_references.go",
+    "apis/realtime_sync.go",
+    "apis/record_relation_lock_test.go",
+    "apis/record_relation_orphans_http_test.go",
+    "apis/record_relation_rejected_test.go",
+    "core/base.go",
+    "core/collection_cache.go",
+    "core/db.go",
+    "core/db_tx.go",
+    "core/field_file.go",
+    "core/record_cascade.go",
+    "core/record_model.go",
+    "core/record_references.go",
+    "core/record_references_check.go",
+    "core/record_references_statement.go",
+    "core/record_relation_commit_test.go",
+    "core/record_relation_hook_results_test.go",
+    "core/record_relation_hooks_test.go",
+    "core/record_relation_lock_test.go",
+    "core/record_relation_orphans_test.go",
+    "core/record_relation_scoped_test.go",
+    "core/record_relation_wait_test.go",
+    "core/record_unique_columns_test.go",
+    "core/record_write_row.go",
+    "core/session_role.go",
+    "core/testdata/relation_hook_results.txt",
+    "core/tx_scope.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json",
+    "plugins/jsvm/relation_hooks_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-129/a11-primary.md",
+      "sha256": "005a1f6b6c56cc3440e4757e1570ecfaf1958673e36635ad75c00a51556e687f"
+    },
+    {
+      "ref": "local file (not committed): perturb.py",
+      "sha256": "093ab252d6301dfa869af560e6ba1c3fec5deffc3a14c5e8fbfeb95c4bd8627e"
+    },
+    {
+      "ref": "local file (not committed): r4-base-hooks17.log",
+      "sha256": "a509c7ff44abc73cfe7d82d824f30b5fdec96d2f3bd7a8c510265743f3ebdb7a"
+    },
+    {
+      "ref": "local file (not committed): r4-base17.log",
+      "sha256": "105c44b1eae8a7bfd03295e73ac8c18e6ff7536ffb203c69de20a7d4ba3ff25a"
+    },
+    {
+      "ref": "local file (not committed): r4-cand17.log",
+      "sha256": "37419784aaf9daf594beed400f31edaf316495ae40c94a7bb69121c6ad83de9b"
+    },
+    {
+      "ref": "local file (not committed): r4-cand18.log",
+      "sha256": "87197a7e7d18be7aa11790bebd7ea1612871c28f58a51edde3c6137e960f9da8"
+    },
+    {
+      "ref": "local file (not committed): r4-own17.log",
+      "sha256": "2579068480c9d5ebf50e24157ef5543684e5b0413de7d68905e75c6035875dfd"
+    },
+    {
+      "ref": "local file (not committed): r4-own18.log",
+      "sha256": "0ead80f5e39297a1675672f9eb291fb13440c5db7faf94bc907c19de1d713098"
+    },
+    {
+      "ref": "local file (not committed): r5-base17.log",
+      "sha256": "60705ec9db80e2a2410fbddc84f23cd54c83fb66c12e248b08b908d636b36caa"
+    },
+    {
+      "ref": "local file (not committed): r5-cand17.log",
+      "sha256": "facb34e466c0f8bd74a758d81086517b16bbeaa582e4d3f38e1e82e577b25230"
+    },
+    {
+      "ref": "local file (not committed): r5-cand18.log",
+      "sha256": "257e11665f11b2bdb3ca67587f5f4331152e15b4cd37ded61674bebf68c8a2f9"
+    },
+    {
+      "ref": "local file (not committed): r5-m1.log",
+      "sha256": "5a572fcffa8d5278689b6fc9923e2e3737187e8defd198c5b4e99cd008ca903e"
+    },
+    {
+      "ref": "local file (not committed): r5-m2.log",
+      "sha256": "73ea0568d0df13c998ce87493b4de66217b12829f8707038e30feca1be765661"
+    },
+    {
+      "ref": "local file (not committed): r5-m3.log",
+      "sha256": "c63d19aabc15a121025420de73f1cf345dfb2f2c2f9c667409f47f056623c851"
+    },
+    {
+      "ref": "local file (not committed): r5-old-base.log",
+      "sha256": "8a4cd4d09595a5c3ce06b175210e484b0cb91421cadcab5c3c3118193f42f417"
+    },
+    {
+      "ref": "local file (not committed): r5-old-c4.log",
+      "sha256": "eebe1ea6464490be22a8587bdedfca3413c5a01655efefff1dde22d9783274e1"
+    },
+    {
+      "ref": "local file (not committed): r5-pert-new-base.log",
+      "sha256": "74708b6dd6b4c69241c2bc08064d8df2c9eaa98c254153668428feda364c918d"
+    },
+    {
+      "ref": "local file (not committed): r5-pert-new-cand.log",
+      "sha256": "9a5d71d6a4ccdd6ec7592e36b4dfebbe17c8f60f547f1d17317a2c2037c10749"
+    },
+    {
+      "ref": "local file (not committed): r5-pert-new-cand18.log",
+      "sha256": "79fc2120c4750841d4d9aa94ea0c0cbab48df3922139b0acc823af2bfdbfb916"
+    },
+    {
+      "ref": "local file (not committed): r5-pert-old-base.log",
+      "sha256": "1d464964843c8682d4722ac17e25ca045ea2fca01c15d12967ca2f0ec0bf4782"
+    },
+    {
+      "ref": "local file (not committed): r5-pert-old-cand.log",
+      "sha256": "cd7504b94bf475e00ce6e0e45b03e1d2969468aac15d9cbd1746c2dcaa747684"
+    },
+    {
+      "ref": "local file (not committed): reorder.py",
+      "sha256": "de89bcd67f9d2de5dc2bab42a6114c3b34fe60893dfdda33a68cd44716e61b89"
+    },
+    {
+      "ref": "local file (not committed): zz_a11_test.go",
+      "sha256": "a34d0440204455048907376a2c6ccdca2b3ca77782a7e670c516bfff2c56a03a"
+    },
+    {
+      "ref": "local file (not committed): zz_b11_test.go",
+      "sha256": "2354d915c6b7894cbef55bad26fefb0272cbf4be4bd3536084877c35707d7bf6"
+    },
+    {
+      "ref": "local file (not committed): zz_c11_test.go",
+      "sha256": "ae4acb8011689f600ce79b1cd8564e4c055eb5b7d008001dfdb9fc96342bca07"
+    },
+    {
+      "ref": "local file (not committed): zz_d11_test.go",
+      "sha256": "1215519c9ee99075a98437eb0239f0d2fe397ea044369be083b25b01b5c306be"
+    },
+    {
+      "ref": "local file (not committed): zz_e11_test.go",
+      "sha256": "9889d74b67946cf9e865424f1934ffb9ebcc63f66e742e6777becb908f08eabe"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -count=2 ./core -run TestRelationCascadeHookResults (PostgreSQL 17 and 18), and once on the merge base (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "the same test with free row slots in front of the records of every case: candidate (PostgreSQL 17 and 18) and merge base (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "the same test against three deliberately wrong versions of the cascade: every one is detected (144, 40 and 192 failing cases)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: go test -race -count=1 ./core -run 'TestRelation|TestRecordLock|TestRecordTenantUpdate|TestUniqueColumns' (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: go test -count=1 ./apis ./plugins/jsvm -run 'TestRelation|TestBatchAddReference|TestRequestReferences|TestRejectedReference' (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: go test -count=1 ./core ./apis ./plugins/jsvm -run <the same tests> (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: TestRelationCascadeHookResults of the candidate on the merge base (PostgreSQL 17)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: own probes of the previous review: delete of a record that its transaction updated before, ordered, under load and with a hook that uses the global app (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: own probes of the previous review: delete hook or trigger that detaches or removes the child in the same transaction (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: own probe of the previous review: new reference while a unique value of the parent is being changed, rejected as documented (PostgreSQL 17 and 18)",
+      "outcome": "fail",
+      "finding": "A11-129-R3-3"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: load probe, 4 write patterns, 8 deletes each (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: own probes: scope of the lock timeout, own changes in savepoints, changes of other transactions, two related collections (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 6f9b546f with identical product code: own probe: age() call before the first write of the deleting transaction (PostgreSQL 17 and 18)",
+      "outcome": "fail",
+      "finding": "A11-129-R4-1"
+    },
+    {
+      "command": "full suites, tests/e2e, linters, benchmarks",
+      "outcome": "not_run",
+      "reason": "left to the required CI on the same commit"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-129-R3-1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "The reference check waits for a delete whose transaction updated the record before",
+      "detail": "The locking reads now have a limit of 100 ms. 0 of 8 ordered deletes and 0 of 10 deletes under load fail, and the write from a delete hook ends after about 3.3 s, on PostgreSQL 17 and 18."
+    },
+    {
+      "id": "A11-129-R3-2",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "A cascade delete fails if a hook or trigger detaches or removes the child in the same transaction",
+      "detail": "Changes of the own transaction don't count anymore. All cases complete like on the merge base, on PostgreSQL 17 and 18."
+    },
+    {
+      "id": "A11-129-R3-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "A changed unique value of the parent also rejects new references",
+      "detail": "The behavior is unchanged and documented now."
+    },
+    {
+      "id": "A11-129-R4-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "The own-change test can be misled by an earlier age() call",
+      "detail": "If custom SQL calls age() on a transaction id before the first write of the transaction, other transactions start in between and a delete hook changes the child, the delete ends with an error. The merge base completes it. Ruxbase has no such call and nothing is stored wrongly."
+    },
+    {
+      "id": "A11-129-R4-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A concurrent change is not kept if a hook writes the same child afterwards",
+      "detail": "The child then counts as changed by the delete itself. The merge base gives the same result and no orphan remains."
+    },
+    {
+      "id": "A11-129-R4-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Some rejections are broader than the documentation says",
+      "detail": "In a transaction the rejection can come after about 100 ms and name all checked relations; an update with a scoped role also checks unchanged relations (by reading); a lock_timeout of the operator applies twice per attempt."
+    }
+  ],
+  "limitations": [
+    "The probes work at the core level; requests are covered by the tests of the PR.",
+    "The merge base ran on PostgreSQL 17 only.",
+    "Transaction id wrap, prepared transactions and a deadlock_timeout below 100 ms were assessed by reading only.",
+    "Reading, probes and test runs of 6f9b546f are reused, because only a test and its result file changed; files identical to cac15523 were read in the first of these reviews.",
+    "The hook result test no longer reports a pure change of the event order in 48 of 504 cases.",
+    "Other work ran on the same machine, times are indicative."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-129/a11-primary.md",
+    "sha256": "005a1f6b6c56cc3440e4757e1570ecfaf1958673e36635ad75c00a51556e687f"
+  }
+}
