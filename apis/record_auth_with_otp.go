@@ -84,25 +84,30 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 		//
 		// note: don't wait for success auth response (it could fail because of MFA) and because we already validated the OTP above
 		if !e.Record.Verified() && otpSentTo != "" && e.Record.Email() == otpSentTo {
-			// ruxbase: a copy, so that a failed save doesn't affect the response
-			verified := e.Record.Clone()
-			verified.SetVerified(true)
+			// ruxbase: see the failed save below
+			putBack := core.KeepRecordValues(e.Record, core.FieldNameVerified, core.FieldNamePassword, core.FieldNameTokenKey)
+
+			e.Record.SetVerified(true)
 
 			// this is technically not required but we enforce password
 			// reset on verified upgrades in case the OTP is used on its own
 			// since this makes it less error prone to pre-hijacking attacks
-			if !verified.Collection().MFA.Enabled {
-				verified.SetRandomPassword()
+			if !e.Record.Collection().MFA.Enabled {
+				e.Record.SetRandomPassword()
 			}
 
-			if err := e.App.Save(verified); err != nil {
+			if err := e.App.Save(e.Record); err != nil {
 				e.App.Logger().Error("Failed to update record verified state after successful OTP validation",
 					"error", err,
 					"otpId", otpId,
 					"recordId", e.Record.Id,
 				)
-			} else {
-				e.Record = verified
+
+				// ruxbase: a save can fail after the write, so the values are
+				// kept as on main, unless it is known that nothing was written
+				if errors.Is(err, core.ErrRecordChanged) {
+					putBack()
+				}
 			}
 		}
 

@@ -140,6 +140,11 @@ others change too, reload it inside a transaction before the change.
 - An update that overlaps a delete of its record still answers `200`.
 - A hook that sets a modified field to another value replaces the modifier. A
   hook that replaces `e.Record` saves as with `app.Save()`.
+- A modifier that a hook applies to a field without a modifier in the request
+  (`e.Record.Set("n+", 1)`) is computed from the value that the request read and
+  stored as a plain value.
+- `field+` is always applied before `field-`. In PocketBase the order of the two
+  in one request is random.
 - A second save by a hook can revert a change that another request made between
   the two saves. Inside one transaction it can also revert a change committed
   just before the first save.

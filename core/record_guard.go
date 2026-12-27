@@ -203,6 +203,28 @@ func (f *FileField) names(value any) any {
 	return f.normalizeValue(files)
 }
 
+// KeepRecordValues remembers the values of the fields, and of the autodate
+// fields, which a save sets also if it fails. The returned function puts them
+// back. Use it only for a save that is known to have written nothing.
+func KeepRecordValues(record *Record, names ...string) (putBack func()) {
+	for _, field := range record.collection.Fields {
+		if _, ok := field.(*AutodateField); ok {
+			names = append(names, field.GetName(), autodateLastKnownPrefix+field.GetName())
+		}
+	}
+
+	values := make([]any, len(names))
+	for i, name := range names {
+		values[i] = record.GetRaw(name)
+	}
+
+	return func() {
+		for i, name := range names {
+			record.SetRaw(name, values[i])
+		}
+	}
+}
+
 // RequireUnchanged makes the armed write of the record fail with
 // [ErrRecordChanged] if the stored value of the column isn't the loaded one.
 func RequireUnchanged(record *Record, column string) {
