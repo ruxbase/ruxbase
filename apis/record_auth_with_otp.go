@@ -53,6 +53,11 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 		return e.BadRequestError("Invalid or expired OTP", fmt.Errorf("missing auth record: %w", err))
 	}
 
+	// ruxbase: keep the concurrent changes of the other fields and don't verify
+	// an email that changed meanwhile
+	core.ArmRecordWrite(event.Record)
+	core.RequireUnchanged(event.Record, core.FieldNameEmail)
+
 	// since otps are usually simple digit numbers, enforce an extra rate limit rule as basic enumeration protection
 	err = checkRateLimit(e, "@pb_otp_"+event.Record.Id, core.RateLimitRule{MaxRequests: 5, Duration: 180})
 	if err != nil {
@@ -79,6 +84,9 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 		//
 		// note: don't wait for success auth response (it could fail because of MFA) and because we already validated the OTP above
 		if !e.Record.Verified() && otpSentTo != "" && e.Record.Email() == otpSentTo {
+			// ruxbase: see the failed save below
+			putBack := core.KeepRecordValues(e.Record, core.FieldNameVerified, core.FieldNamePassword, core.FieldNameTokenKey)
+
 			e.Record.SetVerified(true)
 
 			// this is technically not required but we enforce password
@@ -94,8 +102,16 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 					"otpId", otpId,
 					"recordId", e.Record.Id,
 				)
+
+				// ruxbase: a save can fail after the write, so the values are
+				// kept as on main, unless it is known that nothing was written
+				if errors.Is(err, core.ErrRecordChanged) {
+					putBack()
+				}
 			}
 		}
+
+		core.DisarmRecordWrite(e.Record) // ruxbase: the saves of the login hooks are regular ones
 
 		return RecordAuthResponse(e.RequestEvent, e.Record, core.MFAMethodOTP, nil)
 	})

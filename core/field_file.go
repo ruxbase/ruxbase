@@ -253,6 +253,10 @@ func (f *FileField) ValidateValue(app App, record *Record) error {
 	// (new files must be *filesystem.File)
 	// ---
 	oldExistingStrings := f.toSliceValue(f.getLatestOldValue(app, record))
+	// ruxbase: an armed write may name files that were removed meanwhile (it drops them)
+	if record.isArmed() {
+		oldExistingStrings = append(oldExistingStrings, f.toSliceValue(record.Original().GetRaw(f.Name))...)
+	}
 	existingStrings := list.ToInterfaceSlice(f.extractPlainStrings(files))
 	addedStrings := f.excludeFiles(existingStrings, oldExistingStrings)
 
@@ -344,6 +348,7 @@ func (f *FileField) Intercept(
 	switch actionName {
 	case InterceptorActionCreateExecute, InterceptorActionUpdateExecute:
 		oldValue := f.getLatestOldValue(app, record)
+		uploads := f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))) // ruxbase
 
 		err := f.processFilesToUpload(app.Context(), app, record)
 		if err != nil {
@@ -362,7 +367,11 @@ func (f *FileField) Intercept(
 			return errors.Join(err, f.afterRecordExecuteFailure(context.Background(), app, record))
 		}
 
-		f.rememberFilesToDelete(app, record, oldValue)
+		if record.lastWrite != nil { // ruxbase: an armed write reports what it replaced
+			f.rememberArmedWrite(app, record, uploads)
+		} else {
+			f.rememberFilesToDelete(app, record, oldValue, record.GetRaw(f.Name))
+		}
 
 		f.afterRecordExecuteSuccess(context.Background(), app, record)
 
@@ -561,9 +570,46 @@ func (f *FileField) deleteEmptyRecordDir(app App, record *Record) error {
 	return nil
 }
 
-func (f *FileField) rememberFilesToDelete(app App, record *Record, oldValue any) {
+// ruxbase: rememberArmedWrite marks for deletion the files that an armed
+// write replaced, according to the stored values.
+func (f *FileField) rememberArmedWrite(app App, record *Record, uploads []*filesystem.File) {
+	write := record.lastWrite
+
+	if write.missing {
+		// no record references the uploads
+		err := errors.Join(
+			f.afterRecordExecuteFailure(context.Background(), app, record),
+			f.deleteEmptyRecordDir(app, record),
+		)
+		if err != nil {
+			app.Logger().Warn("Failed to delete the files of a missing record", "error", err, "recordId", record.Id)
+		}
+		return
+	}
+
+	if _, ok := write.columns[f.Name]; !ok {
+		return // no file was replaced
+	}
+
+	stored := f.toSliceValue(write.row.GetRaw(f.Name))
+	replaced := f.toSliceValue(write.replaced[f.Name])
+
+	// the write may have dropped an upload, eg. when the stored value changed
+	pending, _ := record.GetRaw(uploadedFilesPrefix + f.Name).([]*filesystem.File)
+	for _, upload := range uploads {
+		if len(f.excludeFiles([]any{upload}, stored)) > 0 {
+			replaced = append(replaced, upload.Name)
+			pending = append(pending, upload) // also for a rollback
+		}
+	}
+	record.SetRaw(uploadedFilesPrefix+f.Name, pending)
+
+	f.rememberFilesToDelete(app, record, replaced, stored)
+}
+
+func (f *FileField) rememberFilesToDelete(app App, record *Record, oldValue, newValue any) {
 	old := list.ToInterfaceSlice(f.extractPlainStrings(f.toSliceValue(oldValue)))
-	new := list.ToInterfaceSlice(f.extractPlainStrings(f.toSliceValue(record.GetRaw(f.Name))))
+	new := list.ToInterfaceSlice(f.extractPlainStrings(f.toSliceValue(newValue)))
 	diff := f.excludeFiles(old, new)
 
 	toDelete, _ := record.GetRaw(deletedFilesPrefix + f.Name).([]string)

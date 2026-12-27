@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 127,
+  "role": "primary",
+  "candidate": {
+    "commit": "ce2b75eef3c68dfd5ad4e329312f7bf8da28de8f",
+    "tree": "b7ce20a02c7b30e8b0c055739c4e106a756f7d1d",
+    "base": "6dae9c14a4dad6e235b61d7a9ec7e92dc1d70d35"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "accb6212d350122b0",
+    "invoked_at": "2026-12-27T15:09:04Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "a9430072989ebae4c",
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Concurrent record updates: partial and conditional writes, replay on the locked record with repeated checks, rollback, files, relations and auth flows."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/db_unavailable_test.go",
+    "apis/export_test.go",
+    "apis/record_armed_rollback_test.go",
+    "apis/record_armed_save_test.go",
+    "apis/record_auth_confirm_email_test.go",
+    "apis/record_auth_confirm_hooks_test.go",
+    "apis/record_auth_email_change_confirm.go",
+    "apis/record_auth_otp_step_test.go",
+    "apis/record_auth_password_reset_confirm.go",
+    "apis/record_auth_verification_confirm.go",
+    "apis/record_auth_with_oauth2.go",
+    "apis/record_auth_with_otp.go",
+    "apis/record_concurrent_env_test.go",
+    "apis/record_concurrent_file_test.go",
+    "apis/record_crud.go",
+    "apis/record_lost_updates_test.go",
+    "apis/record_modifier_authorization_test.go",
+    "apis/record_relation_armed_http_test.go",
+    "apis/record_update_patch.go",
+    "apis/record_update_queue_test.go",
+    "core/db.go",
+    "core/field_file.go",
+    "core/field_file_outcome_test.go",
+    "core/record_armed_auth_test.go",
+    "core/record_guard.go",
+    "core/record_guard_internal_test.go",
+    "core/record_model.go",
+    "core/record_references.go",
+    "core/record_relation_armed_test.go",
+    "core/record_write.go",
+    "core/record_write_test.go",
+    "core/session_lifecycle.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json",
+    "docs/public/extend-go/data-hooks.md",
+    "internal/dbproxy/proxy.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-127/a11-primary.md",
+      "sha256": "6a0ba33ee95251d06800e6240cda88a5faaca4e88bfe7789e6f9607026faf83e"
+    },
+    {
+      "ref": "local file (not committed): r5-base.log",
+      "sha256": "9dda047179f97b2e84b1bed6315356c65da398183639e06d4b71eea30dc29cbc"
+    },
+    {
+      "ref": "local file (not committed): r5-cand.log",
+      "sha256": "a8689f41e8357a3ad67c85bc6080263dbe485f069607c92fd9dd581e43d30fff"
+    },
+    {
+      "ref": "local file (not committed): zz_a11r4_test.go",
+      "sha256": "956ecf042935d3b1d6c4e2bcc1012e943ee92a5401f1188807594fe54ce29df9"
+    },
+    {
+      "ref": "local file (not committed): zz_a11r4b_test.go",
+      "sha256": "42d3dd1ae24338a9daa7b8cecf0600a5bd7b2905d8fbd8a7bbeb341e7cd496f1"
+    },
+    {
+      "ref": "local file (not committed): zz_a11r4c_test.go",
+      "sha256": "8714e85f7d66f8fbb028b48d330c9786cf39bcb68f877c0e700a39b97f535d03"
+    },
+    {
+      "ref": "local file (not committed): zz_a11r5_test.go",
+      "sha256": "6653ffff037cb3ed53fc30be86d243220ba4fa20c0d71279a904247049a4db06"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -race -count=1 ./apis -run 'TestRecordOTP' (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "the hook and failed save tests of the same file on the merge base (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 ./apis -run 'TestRecordVerifiedOnly|TestRecordAuthConfirmHooks|TestAuthConfirmations|TestRecordOAuth2Hook|TestRecordAuthWithOTP|TestRecordConfirm|TestRecordAuthWithOAuth2' (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probes with -race: reproducer of A11P-10, tenant move, stored values, batch, documentation points (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe with -race: hooks that save the record in five other flows (PostgreSQL 18)",
+      "outcome": "fail",
+      "finding": "A11P-11"
+    },
+    {
+      "command": "go vet and gofmt on core and apis",
+      "outcome": "pass"
+    },
+    {
+      "command": "reused from 11688b4d: go test -race -count=1 ./core ./apis -run <22 and 60 tests of the changed test files> (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "tests on PostgreSQL 17",
+      "outcome": "not_run",
+      "reason": "Left to the CI of the pull request, which had not run on this commit at the time of the review."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-10",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "Regression in one auth flow for server hooks",
+      "detail": "The handler keeps one record instance again. The reproducer passes and regression tests were added."
+    },
+    {
+      "id": "A11P-11",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "One expectation of an own probe is not met on either tree",
+      "detail": "Existing behavior: the result is the same on the merge base and on the candidate."
+    }
+  ],
+  "limitations": [
+    "PostgreSQL 17 was not used here; it is left to the CI of the pull request.",
+    "The reused tests ran on the previous candidate; the code that they cover is unchanged except for the corrected handler, whose tests ran again.",
+    "Full suites, S3 storage, JS hooks, SDK, several nodes and performance were not exercised."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-127/a11-primary.md",
+    "sha256": "6a0ba33ee95251d06800e6240cda88a5faaca4e88bfe7789e6f9607026faf83e"
+  }
+}

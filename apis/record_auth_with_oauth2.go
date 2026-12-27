@@ -145,6 +145,13 @@ func recordAuthWithOAuth2(e *core.RequestEvent) error {
 
 	// ---------------------------------------------------------------
 
+	// ruxbase: keep the concurrent changes of the other fields and don't verify
+	// an email that changed meanwhile
+	if authRecord != nil {
+		core.ArmRecordWrite(authRecord)
+		core.RequireUnchanged(authRecord, core.FieldNameEmail)
+	}
+
 	event := new(core.RecordAuthWithOAuth2RequestEvent)
 	event.RequestEvent = e
 	event.Collection = collection
@@ -159,6 +166,8 @@ func recordAuthWithOAuth2(e *core.RequestEvent) error {
 		if err := oauth2Submit(e, externalAuthRel); err != nil {
 			return firstApiError(err, e.BadRequestError("Failed to authenticate.", err))
 		}
+
+		core.DisarmRecordWrite(e.Record) // ruxbase: the saves of the login hooks are regular ones
 
 		// @todo revert back to struct after removing the custom auth.AuthUser marshalization
 		meta := map[string]any{}

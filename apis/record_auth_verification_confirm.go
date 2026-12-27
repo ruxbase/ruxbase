@@ -36,6 +36,11 @@ func recordConfirmVerification(e *core.RequestEvent) error {
 
 	wasVerified := record.Verified()
 
+	// ruxbase: keep the concurrent changes of the other fields and don't verify
+	// an email that changed meanwhile
+	core.ArmRecordWrite(record)
+	core.RequireUnchanged(record, core.FieldNameEmail)
+
 	event := new(core.RecordConfirmVerificationRequestEvent)
 	event.RequestEvent = e
 	event.Collection = collection

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
@@ -52,6 +53,13 @@ type Record struct {
 
 	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
 	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
+	// ruxbase: see record_write.go
+	arm       *recordArm
+	derived   *atomic.Pointer[derivedWrite] // of an open or rolled back transaction
+	modifiers map[string]fieldModifier      // by field name
+	lastWrite *recordWrite                  // the result of the armed write
+	saved     bool                          // since it was loaded
+	epoch     int                           // counts the saves and the loads
 }
 
 const systemHookIdRecord = "__pbRecordSystemHook__"
@@ -605,6 +613,9 @@ func (m *Record) PostScan() error {
 	}
 
 	m.originalData = m.FieldsData()
+	// ruxbase: loaded again
+	m.arm, m.modifiers, m.saved, m.derived = nil, nil, false, nil
+	m.epoch++
 
 	return nil
 }
@@ -649,12 +660,18 @@ func (m *Record) Original() *Record {
 func (m *Record) Fresh() *Record {
 	newRecord := m.Original()
 
+	m.settle()
+	derived := m.pendingDerived() // ruxbase: before the data
+
 	// note: this will also load the Id field through m.GetRaw
 	var fieldName string
 	for _, field := range m.collection.Fields {
 		fieldName = field.GetName()
 		newRecord.SetRaw(fieldName, m.GetRaw(fieldName))
 	}
+	// ruxbase: after the data, which would drop the modifiers
+	newRecord.arm, newRecord.modifiers, newRecord.saved = m.arm, m.modifiers, m.saved
+	newRecord.setDerived(derived)
 
 	return newRecord
 }
@@ -673,10 +690,17 @@ func (m *Record) Clone() *Record {
 	newRecord.ignoreUnchangedFields = m.ignoreUnchangedFields
 	newRecord.customVisibility.Reset(m.customVisibility.GetAll())
 
+	m.settle()
+	derived := m.pendingDerived() // ruxbase: before the data
+
 	data := m.data.GetAll()
 	for k, v := range data {
 		newRecord.SetRaw(k, v)
 	}
+
+	// ruxbase: after the data, which would drop the modifiers
+	newRecord.arm, newRecord.modifiers, newRecord.saved = m.arm, m.modifiers, m.saved
+	newRecord.setDerived(derived)
 
 	if m.expand != nil {
 		newRecord.SetExpand(m.expand.GetAll())
@@ -868,6 +892,8 @@ func (m *Record) SetRaw(key string, value any) {
 		m.Id = cast.ToString(value)
 	}
 
+	m.settle()                 // ruxbase
+	m.dropModifier(key, value) // ruxbase
 	m.data.Set(key, value)
 }
 
@@ -885,7 +911,7 @@ func (m *Record) SetIfFieldExists(key string, value any) Field {
 		if ok {
 			setter := ff.FindSetter(key)
 			if setter != nil {
-				setter(m, value)
+				m.applySetter(field.GetName(), setter, key, value) // ruxbase
 				return field
 			}
 		}
@@ -923,6 +949,13 @@ func (m *Record) GetRaw(key string) any {
 		return m.Id
 	}
 
+	m.settle() // ruxbase
+
+	return m.rawValue(key)
+}
+
+// rawValue returns the current value of a field as it is stored.
+func (m *Record) rawValue(key string) any {
 	if v, ok := m.data.GetOk(key); ok {
 		return v
 	}
@@ -1435,8 +1468,10 @@ func (m *Record) ReplaceModifiers(data map[string]any) map[string]any {
 	for k := range data {
 		sortedDataKeys = append(sortedDataKeys, k)
 	}
-	sort.SliceStable(sortedDataKeys, func(i int, j int) bool {
-		return len(sortedDataKeys[i]) < len(sortedDataKeys[j])
+	// ruxbase: a fixed order for the keys of the same length, as they may be applied again
+	sort.Slice(sortedDataKeys, func(i int, j int) bool {
+		a, b := sortedDataKeys[i], sortedDataKeys[j]
+		return len(a) < len(b) || (len(a) == len(b) && a < b)
 	})
 
 	for _, k := range sortedDataKeys {
@@ -1498,10 +1533,14 @@ func onRecordSaveExecute(e *RecordEvent) error {
 			}
 
 			// ensure that the token key is regenerated on password change or email change
-			if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
+			if e.Record.isArmed() {
+				e.Record.refreshTokenKeyOnArmedSave(lastSavedRecord) // ruxbase
+			} else if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
 				(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||
 					lastSavedRecord.Email() != e.Record.Email()) {
 				e.Record.RefreshTokenKey()
+			} else if e.Record.needsNewTokenKey(lastSavedRecord) {
+				e.Record.RefreshTokenKey() // ruxbase
 			}
 		}
 

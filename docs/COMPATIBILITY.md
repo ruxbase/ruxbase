@@ -120,6 +120,56 @@ SELECT p.id, r.value FROM posts p, jsonb_array_elements_text(p.rel) AS r(value)
 WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = r.value);
 ```
 
+## Concurrent writes
+
+The first save that an API record update (also in batch and upsert requests)
+makes of its record writes only the columns that the request or its hooks
+changed, and applies the `+` and `-` modifiers on the value stored at the time of
+the write. PocketBase writes all columns from the value that the request read.
+The same applies to the first save of the auth confirmations, OTP and OAuth2 for
+an existing user and to `RevokeUserSession`.
+
+Every later save of the same record instance or of its clones writes all columns,
+as in PocketBase, and so does `app.Save()` in Go and JS. So does every save in a
+transaction with a scoped role. To change a record that
+others change too, reload it inside a transaction before the change.
+
+- A response can include a change committed by another request. In a batch
+  response the other columns show the value that the request read.
+- Two updates that set the same field to a plain value: the last one wins.
+- An update that overlaps a delete of its record still answers `200`.
+- A hook that sets a modified field to another value replaces the modifier. A
+  hook that replaces `e.Record` saves as with `app.Save()`.
+- A modifier that a hook applies to a field without a modifier in the request
+  (`e.Record.Set("n+", 1)`) is computed from the value that the request read and
+  stored as a plain value.
+- `field+` is always applied before `field-`. In PocketBase the order of the two
+  in one request is random.
+- A second save by a hook can revert a change that another request made between
+  the two saves. Inside one transaction it can also revert a change committed
+  just before the first save.
+- If a hook removes a file that the rolled back transaction had already removed,
+  the removal is lost with the rollback: the request answers `200` and the file
+  stays.
+- Rules that span several fields (for example "start before end", or "a status
+  change needs an approval") aren't checked across two updates of different
+  fields that run at the same time. Use a `CHECK` constraint or a transaction.
+- The update rule, the manage rule and the tenant relation check of a
+  non-superuser run again on the locked record when a modifier or file value has
+  to be applied again. A rejection stores nothing and answers `404` for a rule or
+  `400` for a relation or a validator, as if the request had arrived later. The
+  other field validators and `OnRecordValidate` don't run again.
+- Values that hooks compute from a modified field can be older than the stored
+  value when the other writer is another instance, a batch request, `app.Save()`
+  or an update without modifiers. Modifier updates of one record are queued per
+  instance for at most 2 seconds, so a hook that updates its own record with a
+  modifier over HTTP waits that long.
+- Verification, OTP and OAuth2 don't mark as verified an email that changed during
+  the request. Confirm-verification and OAuth2 then fail with `400`.
+- `IgnoreUnchangedFields(true)` limits a save to the columns that differ from the
+  values that the record was loaded with, as in PocketBase.
+- The dashboard edit form sends all fields as they were when it was opened.
+
 ## Filters and sorting
 
 The filter syntax is the same. The differences come from the stricter Postgres

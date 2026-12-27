@@ -282,6 +282,10 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 			}
 
 			e.Model.MarkAsNotNew()
+			// ruxbase: its loaded state is outdated from now on
+			if record := recordOfModel(e.Model); record != nil && !isForAuxDB {
+				record.markSaved()
+			}
 
 			return nil
 		})
@@ -348,7 +352,23 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 				db = e.App.NonconcurrentDB()
 			}
 
-			return baseLockRetry(func(attempt int) error {
+			// ruxbase: see record_write.go
+			var record *Record
+			if !isForAuxDB {
+				record = recordOfModel(e.Model)
+			}
+			var plainClaim bool
+			if record != nil {
+				record.lastWrite = nil
+				if record.claimArm() {
+					if !isRoleScoped(e.App) {
+						return app.updateArmedRecord(e.App, e.Model, record, withValidations)
+					}
+					plainClaim = true // the plain write spends the arm too
+				}
+			}
+
+			err := baseLockRetry(func(attempt int) error {
 				if m, ok := e.Model.(DBExporter); ok {
 					data, err := m.DBExport(e.App)
 					if err != nil {
@@ -381,6 +401,14 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 				return db.Model(e.Model).Update()
 			}, defaultMaxLockRetries)
+			if plainClaim {
+				record.settlePlainClaim(e.App, err)
+			}
+			if err == nil && record != nil {
+				record.markSaved()
+			}
+
+			return err
 		})
 	})
 	if saveErr != nil {

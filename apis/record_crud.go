@@ -310,7 +310,7 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 
 		record := core.NewRecord(collection)
 
-		data, err := recordDataFromRequest(e, record)
+		data, _, err := recordDataFromRequest(e, record)
 		if err != nil {
 			return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
 		}
@@ -557,15 +557,22 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 			return err
 		}
 
+		// ruxbase: see queueRecordUpdate
+		if !e.App.IsTransactional() && hasRelativeModifiers(e, collection, requestInfo.Body) {
+			release := queueRecordUpdate(e.Request.Context(), e.App, collection.Id+"/"+recordId)
+			defer release()
+		}
+
 		// ruxbase: plain JSON updates can resolve their data without the stored
 		// record; modifiers and autodate fields still need it.
-		var record *core.Record
+		var record, resolvedFrom *core.Record
 		var data map[string]any
+		var ops []core.RecordPatchOp
 		needsStoredRecord := strings.HasPrefix(e.Request.Header.Get("content-type"), "multipart/form-data") ||
 			updateDataNeedsStoredRecord(collection, requestInfo.Body)
 
 		if !needsStoredRecord {
-			data, err = recordDataFromRequest(e, core.NewRecord(collection))
+			data, ops, err = recordDataFromRequest(e, core.NewRecord(collection))
 			if err != nil {
 				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
 			}
@@ -584,7 +591,9 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				return writeError(err, e.NotFoundError("", err))
 			}
 
-			data, err = recordDataFromRequest(e, record)
+			resolvedFrom = record // ruxbase: the modifiers depend on its values
+
+			data, ops, err = recordDataFromRequest(e, record)
 			if err != nil {
 				return firstApiError(err, e.BadRequestError("Failed to read the submitted data.", err))
 			}
@@ -607,29 +616,8 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		// available when accessing requestInfo.Body
 		requestInfo.Body = data
 
-		ruleFunc := func(q *dbx.SelectQuery) error {
-			whereTenant(e.App, requestInfo, collection, q) // ruxbase: tenant isolation
-
-			if !hasSuperuserAuth && collection.UpdateRule != nil && *collection.UpdateRule != "" {
-				resolver := core.NewRecordFieldResolver(e.App, collection, requestInfo, true)
-
-				expr, err := search.FilterData(*collection.UpdateRule).BuildExpr(resolver)
-				if err != nil {
-					return err
-				}
-
-				q.AndWhere(expr)
-
-				err = resolver.UpdateQuery(q)
-				if err != nil {
-					return err
-				}
-			}
-			return nil
-		}
-
 		// refetch with access checks
-		record, err = e.App.FindRecordById(collection, recordId, ruleFunc)
+		record, err = e.App.FindRecordById(collection, recordId, updateRuleFunc(e.App, requestInfo, collection))
 		if err != nil {
 			return writeError(err, e.NotFoundError("", err))
 		}
@@ -649,6 +637,13 @@ func recordUpdate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 				form.GrantManagerAccess()
 			}
 		}
+
+		// ruxbase: write only the changes and apply the modifiers to the stored values
+		var writeCheck core.RecordWriteCheck
+		if !hasSuperuserAuth {
+			writeCheck = recordUpdateWriteCheck(requestInfo, ops, record.Original(), form.HasManageAccess())
+		}
+		core.BindRecordPatch(record, resolvedFrom, ops, writeCheck)
 
 		// ruxbase: tenant isolation of the relations
 		if err := checkTenantRelations(e.App, requestInfo, record); err != nil {
@@ -864,10 +859,11 @@ func updateFieldSetIndependently(field core.Field) bool {
 	}
 }
 
-func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[string]any, error) {
+// ruxbase: it also returns the relative modifiers of the request.
+func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[string]any, []core.RecordPatchOp, error) {
 	info, err := e.RequestInfo()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// resolve regular fields
@@ -876,7 +872,7 @@ func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[strin
 	// resolve uploaded files
 	uploadedFiles, err := extractUploadedFiles(e, record.Collection(), "")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(uploadedFiles) > 0 {
 		for k, files := range uploadedFiles {
@@ -905,6 +901,7 @@ func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[strin
 	}
 
 	isAuth := record.Collection().IsAuth()
+	ops := recordPatchOps(record.Collection(), info.Body, uploadedFiles) // ruxbase
 
 	// unset hidden fields for non-superusers
 	if !info.HasSuperuserAuth() {
@@ -916,11 +913,12 @@ func recordDataFromRequest(e *core.RequestEvent, record *core.Record) (map[strin
 				}
 
 				delete(result, f.GetName())
+				ops = removeFieldOps(ops, f.GetName()) // ruxbase
 			}
 		}
 	}
 
-	return result, nil
+	return result, ops, nil
 }
 
 func extractUploadedFiles(re *core.RequestEvent, collection *core.Collection, prefix string) (map[string][]*filesystem.File, error) {
