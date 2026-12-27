@@ -18,6 +18,12 @@
 - **Behaviour change:** a realtime stream is closed when the auth token of its last
   subscribe request expires. Clients reconnect and subscribe with their current token.
   See [stream lifetime](docs/REALTIME.md#stream-lifetime).
+- **Behaviour change:** a realtime stream whose session is revoked (token key or
+  collection token secret change, deletion of the account or its collection, loss of
+  the tenant membership or suspension of the tenant) is closed
+  and its queued messages are dropped. Before, it stayed open as a guest. Clients
+  reconnect and subscribe with a new token. See
+  [revoked sessions](docs/REALTIME.md#revoked-sessions).
 - Realtime: a subscriber that stops reading is disconnected. Each message now has one
   minute to be written, so a very large message over a very slow link (for example 5 MB
   below about 85 KB/s) is cut off and can repeat after each reconnect.

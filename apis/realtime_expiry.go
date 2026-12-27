@@ -21,7 +21,7 @@ const requestEventKeyAuthTokenExpiry = "__pbAuthTokenExpiry"
 
 const realtimeClientAuthExpiryKey = "pbRealtimeAuthExpiry"
 
-var errRealtimeAuthExpired = errors.New("the auth token of the connection expired")
+var errRealtimeClosed = errors.New("the session of the connection expired or was revoked")
 
 // requestTokenExpiry is bound to the record that the token produced, so that a
 // replaced e.Auth doesn't inherit it.
@@ -100,14 +100,22 @@ func (x *realtimeAuthExpiry) stop() {
 // An expiry stays after the auth state is unset, because messages of that
 // session can still be queued. A later auth state gets the earlier of both.
 //
-// It must be called under the per-client lock.
-func realtimeBindClientAuth(client subscriptions.Client, auth *core.Record, expiresAt time.Time) {
+// It reports whether the client wasn't revoked. It must be called under the
+// per-client lock.
+func realtimeBindClientAuth(client subscriptions.Client, auth *core.Record, expiresAt time.Time) bool {
+	realtimeAuthMu.Lock()
+	defer realtimeAuthMu.Unlock()
+
+	if realtimeRevoked(client) {
+		return false
+	}
+
 	var limit time.Time
 	if previous, ok := client.Get(realtimeClientAuthExpiryKey).(*realtimeAuthExpiry); ok {
 		limit = previous.limit
 		if current, _ := client.Get(RealtimeClientAuthKey).(*core.Record); current == nil {
 			if auth == nil {
-				return // the guest keeps the armed expiry
+				return true // the guest keeps the armed expiry
 			}
 			limit = previous.at
 		}
@@ -121,7 +129,7 @@ func realtimeBindClientAuth(client subscriptions.Client, auth *core.Record, expi
 	if auth == nil || expiresAt.IsZero() {
 		client.Set(RealtimeClientAuthKey, auth)
 		client.Unset(realtimeClientAuthExpiryKey)
-		return
+		return true
 	}
 
 	expiry := &realtimeAuthExpiry{collectionId: auth.Collection().Id, recordId: auth.Id, at: expiresAt, limit: limit}
@@ -133,6 +141,8 @@ func realtimeBindClientAuth(client subscriptions.Client, auth *core.Record, expi
 	if client.IsDiscarded() {
 		expiry.stop()
 	}
+
+	return true
 }
 
 // realtimeStopAuthExpiry stops the expiry timer of the client, if any.

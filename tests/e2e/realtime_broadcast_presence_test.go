@@ -1,6 +1,7 @@
 package e2e_test
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/json"
 	"net/http"
@@ -264,8 +265,8 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 		t.Fatal("private owner binding was serialized")
 	}
 
-	// A rotated auth generation must not resurrect the prior presence
-	// state after a valid subscription reauthentication.
+	// A rotated auth generation closes the old connection and a new one must not
+	// resurrect its presence state.
 	rotated, err := a.FindRecordById("users", u.Id)
 	if err != nil {
 		t.Fatal(err)
@@ -274,17 +275,73 @@ func TestRealtime_PresenceTrackingAndSync(t *testing.T) {
 	if err := a.Save(rotated); err != nil {
 		t.Fatal(err)
 	}
-	ephemeralPost(t, ma, "/api/realtime", alpha.Id, rotated, map[string]any{
-		"clientId": c1.Id(), "subscriptions": []string{topic},
-	}, http.StatusNoContent)
+	if !c1.IsDiscarded() {
+		t.Fatal("the revoked client wasn't closed")
+	}
+	subscribe := func(client *subscriptions.DefaultClient, status int) {
+		ephemeralPost(t, ma, "/api/realtime", alpha.Id, rotated, map[string]any{
+			"clientId": client.Id(), "subscriptions": []string{topic},
+		}, status)
+	}
+	subscribe(c1, http.StatusNotFound)
+	c3 := ephemeralClient(t, a, nil, "", topic)
+	subscribe(c3, http.StatusNoContent)
 	rec = post(ma, alpha.Id, v, c2, "track", http.StatusOK)
 	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c2.Id())
-	for _, c := range []*subscriptions.DefaultClient{c1, c2} {
+	for _, c := range []*subscriptions.DefaultClient{c2, c3} {
 		ephemeralPresenceIDs(t, ephemeralReceive(t, c, topic).Data, alpha.Id, c2.Id())
 	}
-	// The reauthenticated client can explicitly track a new state.
-	rec = post(ma, alpha.Id, rotated, c1, "track", http.StatusOK)
-	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c1.Id(), c2.Id())
+	// The new client can explicitly track a new state.
+	rec = post(ma, alpha.Id, rotated, c3, "track", http.StatusOK)
+	ephemeralPresenceIDs(t, rec.Body.Bytes(), alpha.Id, c2.Id(), c3.Id())
+}
+
+// The presence of a revoked client disappears for the others when its stream is closed.
+func TestRealtime_RevokedStreamLeavesPresence(t *testing.T) {
+	nodes, muxes := ephemeralNodes(t)
+	a := nodes[0]
+	tenant, err := a.CreateTenant("Revoked Presence", "revoked-presence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := ephemeralUser(t, a, "presence-revoked@example.test", tenant.Id)
+	v := ephemeralUser(t, a, "presence-observer@example.test", tenant.Id)
+	const topic = "presence:lobby"
+	observer := ephemeralClient(t, a, v, tenant.Id, topic)
+
+	server := httptest.NewServer(muxes[0])
+	t.Cleanup(server.Close)
+	stream, err := server.Client().Get(server.URL + "/api/realtime")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stream.Body.Close() })
+	var id string
+	for lines := bufio.NewScanner(stream.Body); lines.Scan(); {
+		if value, ok := strings.CutPrefix(lines.Text(), "id:"); ok {
+			id = value
+			break
+		}
+	}
+	if id == "" {
+		t.Fatal("missing client id")
+	}
+	ephemeralPost(t, muxes[0], "/api/realtime", tenant.Id, u, map[string]any{
+		"clientId": id, "subscriptions": []string{topic},
+	}, http.StatusNoContent)
+	ephemeralPost(t, muxes[0], "/api/realtime/presence", tenant.Id, u, map[string]any{
+		"channel": "lobby", "clientId": id, "action": "track", "state": map[string]any{"cursor": 1},
+	}, http.StatusOK)
+	ephemeralPresenceIDs(t, ephemeralReceive(t, observer, topic).Data, tenant.Id, id)
+
+	u.RefreshTokenKey()
+	if err := a.Save(u); err != nil {
+		t.Fatal(err)
+	}
+	ephemeralPresenceIDs(t, ephemeralReceive(t, observer, topic).Data, tenant.Id)
+	if got := a.Presence().ListForTenant(tenant.Id+"\x00lobby", tenant.Id); len(got) != 0 {
+		t.Fatalf("the presence of the revoked client is still stored: %v", got)
+	}
 }
 
 func TestRealtime_BroadcastTenantIsolation(t *testing.T) {
@@ -370,8 +427,26 @@ func TestRealtime_PresenceForwardedWithCurrentOwnership(t *testing.T) {
 	if err := a.Save(rotated); err != nil {
 		t.Fatal(err)
 	}
-	// A new HTTP token cannot operate a connection bound to an older generation.
-	ephemeralPost(t, muxes[0], "/api/realtime/presence", tenant.Id, rotated, body, http.StatusForbidden)
+	// The owner node closes the connection of the older generation, so it is as
+	// missing for a new HTTP token and its presence isn't changed by it.
+	for start := time.Now(); !client.IsDiscarded(); time.Sleep(10 * time.Millisecond) {
+		if time.Since(start) > 2*time.Second {
+			t.Fatal("the revoked client wasn't closed on the owning node")
+		}
+	}
+	roster := func() string {
+		raw, err := json.Marshal(b.Presence().ListForTenant(tenant.Id+"\x00lobby", tenant.Id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	before := roster()
+	body["state"] = map[string]any{"cursor": 2}
+	ephemeralPost(t, muxes[0], "/api/realtime/presence", tenant.Id, rotated, body, http.StatusNotFound)
+	if after := roster(); after != before {
+		t.Fatalf("the presence of the revoked client changed: %s, then %s", before, after)
+	}
 }
 
 func TestRealtime_EphemeralTenantSuspensionAndCredentialDeletion(t *testing.T) {

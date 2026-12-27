@@ -242,10 +242,17 @@ func TestM07A02_RealtimeSecurityRegressionMatrix(t *testing.T) {
 	if err := testApp.Save(recA2); err != nil {
 		t.Fatalf("save recA2: %v", err)
 	}
+	// cA is closed and nothing is delivered before that
 	select {
-	case leak := <-cA.Channel():
-		t.Fatalf("SECURITY LEAK: revoked cA still received event: %s", string(leak.Data))
-	case <-time.After(150 * time.Millisecond):
+	case leak, open := <-cA.Channel():
+		if open {
+			t.Fatalf("SECURITY LEAK: revoked cA still received event: %s", string(leak.Data))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the channel of the revoked cA wasn't closed")
+	}
+	if !cA.IsDiscarded() {
+		t.Fatal("the revoked cA wasn't discarded")
 	}
 	_ = context.Background()
 }

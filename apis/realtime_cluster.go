@@ -96,7 +96,7 @@ func bindRealtimeClusterEvents(app core.App) {
 
 		parts := strings.Split(msg.Payload, "|")
 		if len(parts) == 2 {
-			if err := realtimeUnsetClientsAuthById(app, parts[0], parts[1]); err != nil {
+			if err := realtimeApplyClusterAuthChange(app, parts[0], parts[1]); err != nil {
 				app.Logger().Warn(
 					"Failed to unset clients auth on cluster revocation",
 					slog.String("collection", parts[0]),
@@ -252,6 +252,21 @@ func realtimeDiscardClients(app core.App) {
 	for _, client := range app.SubscriptionsBroker().Clients() {
 		client.Discard()
 	}
+}
+
+// realtimeApplyClusterAuthChange handles the change of an auth record on another
+// node. The notification is sent for every change, so only the clients whose
+// session isn't the stored one anymore are revoked, and all of them if the
+// record is gone or can't be read.
+func realtimeApplyClusterAuthChange(app core.App, collectionName, recordId string) error {
+	record, err := app.FindRecordById(collectionName, recordId)
+	if err == nil {
+		return realtimeUpdateClientsAuth(app, record)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	return errors.Join(err, realtimeUnsetClientsAuthById(app, collectionName, recordId))
 }
 
 // realtimeNotifyAuthCollectionChange notifies the other nodes (after the

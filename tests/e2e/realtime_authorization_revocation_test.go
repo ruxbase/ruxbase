@@ -14,8 +14,8 @@ import (
 
 func receiveClientMsg(t *testing.T, client subscriptions.Client, timeout time.Duration) (subscriptions.Message, bool) {
 	select {
-	case msg := <-client.Channel():
-		return msg, true
+	case msg, ok := <-client.Channel(): // closed after a revocation
+		return msg, ok
 	case <-time.After(timeout):
 		return subscriptions.Message{}, false
 	}
