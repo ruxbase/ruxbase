@@ -109,7 +109,9 @@ deleted, and the delete doesn't fail because of it.
   `UPDATE OF` triggers on those columns don't run.
 - Two crossing cascade deletes can still deadlock.
 
-Existing orphans are not repaired. These queries list them for a single and a
+Existing orphans are not repaired. A
+[read-only check](OPERATIONS.md#orphaned-relation-values) counts them for all relation
+fields. These queries list them for a single and a
 multiple relation field `rel` of `posts` that points to `authors`:
 
 ```sql

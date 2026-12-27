@@ -32,6 +32,9 @@
 - Realtime: a subscriber that stops reading is disconnected. Each message now has one
   minute to be written, so a very large message over a very slow link (for example 5 MB
   below about 85 KB/s) is cut off and can repeat after each reconnect.
+- Operations: `scripts/check-orphaned-relations.sql` is a read-only check for relation values
+  that hold the id of a record that doesn't exist. It changes and repairs nothing. See
+  [orphaned relation values](docs/OPERATIONS.md#orphaned-relation-values).
 - Docs: the restore steps of the [single VPS guide](docs/public/operations/single-vps.md#8-restore)
   keep the old database and data directory under names with a time, say how to return to them
   from a stopped preparation or restore, and ask for checks and a backup before anything is
