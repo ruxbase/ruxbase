@@ -674,7 +674,7 @@ func TestLostUpdateAuthStateDuringProfileUpdate(t *testing.T) {
 				t.Error("the token key change is lost")
 			}
 			if !s.check(got) {
-				t.Error("the "+s.name+" is lost")
+				t.Error("the " + s.name + " is lost")
 			}
 			if got.GetString("name") != "new name" {
 				t.Error("the name is lost")
