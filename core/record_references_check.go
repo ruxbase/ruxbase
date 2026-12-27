@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strconv"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -34,6 +35,9 @@ func (app *BaseApp) pollReferences(ctx context.Context, refs []recordReference) 
 	for wait := referencePollMin; ; wait = min(wait*2, referencePollMax) {
 		locked, missing, err := lockReferences(ctx, app, refs, app.config.QueryTimeout)
 		switch {
+		case isLockTimeout(err):
+			// the transaction can't continue
+			return newMissingReferences(refs)
 		case err != nil:
 			return err
 		case len(missing) > 0:
@@ -186,14 +190,20 @@ func lockRecords(ctx context.Context, txApp App, collectionId string, ids []stri
 		return columnRows(query.WithContext(ctx).Build())
 	}
 
-	for chunk := range slices.Chunk(ids, referenceChunk) {
-		found, err := selectIds(chunk, "FOR KEY SHARE SKIP LOCKED")
-		if err != nil {
-			return nil, err
+	err = withReferenceLockTimeout(ctx, db, func() error {
+		for chunk := range slices.Chunk(ids, referenceChunk) {
+			found, err := selectIds(chunk, "FOR KEY SHARE SKIP LOCKED")
+			if err != nil {
+				return err
+			}
+			for _, id := range found {
+				delete(rest, id)
+			}
 		}
-		for _, id := range found {
-			delete(rest, id)
-		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	for chunk := range slices.Chunk(slices.Collect(maps.Keys(rest)), referenceChunk) {
@@ -207,6 +217,52 @@ func lockRecords(ctx context.Context, txApp App, collectionId string, ids []stri
 	}
 
 	return rest, nil
+}
+
+const lockNotAvailableState = "55P03"
+
+// lockTimeoutError marks the lock timeout of a locking read, so that it can't be
+// confused with one of a write.
+type lockTimeoutError struct{ err error }
+
+func (e lockTimeoutError) Error() string { return e.err.Error() }
+
+func isLockTimeout(err error) bool {
+	var timeout lockTimeoutError
+	return errors.As(err, &timeout)
+}
+
+// withReferenceLockTimeout runs the locking reads of fn with referenceLockTimeout
+// and then restores the lock_timeout of the transaction, which its commit and
+// deferred triggers run with. After a timeout the transaction is aborted.
+func withReferenceLockTimeout(ctx context.Context, db dbx.Builder, fn func() error) error {
+	var previous string
+	err := db.NewQuery("SELECT current_setting('lock_timeout')").WithContext(ctx).Row(&previous)
+	if err != nil {
+		return err
+	}
+
+	set := func(value string) error {
+		_, err := db.NewQuery("SELECT set_config('lock_timeout', {:value}, true)").
+			Bind(dbx.Params{"value": value}).WithContext(ctx).Execute()
+		return err
+	}
+	if err := set(referenceLockTimeoutSetting()); err != nil {
+		return err
+	}
+
+	if err := fn(); err != nil {
+		if sqlState(err) == lockNotAvailableState {
+			return lockTimeoutError{err}
+		}
+		return err
+	}
+
+	return set(previous)
+}
+
+func referenceLockTimeoutSetting() string {
+	return strconv.FormatInt(referenceLockTimeout.Milliseconds(), 10) + "ms"
 }
 
 // storedReferences returns the references that the referencing records still have.

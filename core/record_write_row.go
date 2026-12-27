@@ -22,6 +22,16 @@ import (
 func (app *BaseApp) updateRecordRow(writeApp App, model Model, record *Record, data map[string]any) error {
 	table := model.TableName()
 	pk := dbx.HashExp{idColumn: model.LastSavedPK()}
+
+	// a scoped role keeps the statement of an update without the check: all
+	// columns, so that its privileges and policies give the same result
+	if holder, ok := writeApp.(interface{ hasScopedRole() bool }); ok && holder.hasScopedRole() {
+		_, err := app.writeWithReferences(writeApp, table, record.references(data, nil), func(db dbx.Builder) *dbx.Query {
+			return db.Update(table, data, pk)
+		})
+		return err
+	}
+
 	guarded := newGuardedUpdate(record, data)
 
 	if guarded.applies() {

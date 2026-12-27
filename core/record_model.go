@@ -50,8 +50,8 @@ type Record struct {
 	ignoreEmailVisibility bool
 	ignoreUnchangedFields bool
 
-	onlyIfMatching dbx.Expression // ruxbase: of a cascade delete, see record_cascade.go
-	cascadeUnset   *cascadeUnset  // ruxbase: see record_cascade.go
+	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
+	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
 }
 
 const systemHookIdRecord = "__pbRecordSystemHook__"
@@ -1664,8 +1664,15 @@ func deleteRefRecords(app App, mainRecord *Record, refCollection *Collection, re
 		}
 
 		ids := refRecord.GetStringSlice(relField.Name)
+		// ruxbase: skip a record from which another transaction removed the id
 		if !slices.Contains(ids, mainRecord.Id) {
-			continue // ruxbase: removed meanwhile
+			own, err := writtenByTx(app, refRecord)
+			if err != nil {
+				return err
+			}
+			if !own {
+				continue
+			}
 		}
 
 		// unset the record id

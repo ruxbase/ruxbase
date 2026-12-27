@@ -3,9 +3,11 @@ package core
 // ruxbase: the cascade delete of a record that can change meanwhile
 //
 // The referencing records aren't locked while their hooks run, a hook may save
-// them with another app. Instead, the delete statement itself requires that the
-// record still has no other reference than the deleted one, and an update locks
-// and reads the record right before writing it.
+// them with another app. Instead, a record is locked and checked right before
+// its delete or update statement.
+//
+// Only the changes of other transactions count. A record that the hooks or
+// triggers of the delete have written is deleted or saved as it was read.
 
 import (
 	"database/sql"
@@ -17,24 +19,43 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 )
 
+// writtenByTxSQL reports whether the visible version of the row was written by
+// the current transaction or one of its savepoints: no other transaction in
+// progress is visible. age() is the distance of xmin from the current
+// transaction id, which gives the 64 bit id of xmin.
+//
+// It must only be used for rows that were changed since they were read, the
+// computed id of a very old row could be one of the future.
+const writtenByTxSQL = "pg_xact_status(CAST(CAST(CAST(CAST(pg_current_xact_id() AS text) AS bigint) - age(xmin) AS text) AS xid8))" +
+	" IS NOT DISTINCT FROM 'in progress'"
+
+// writtenByTx reports whether the current transaction has written the record.
+func writtenByTx(app App, record *Record) (bool, error) {
+	var id string
+	err := runWithSessionRole(app, func() error {
+		return app.NonconcurrentDB().Select(idColumn).From(record.TableName()).
+			Where(dbx.HashExp{idColumn: record.Id}).
+			AndWhere(dbx.NewExp(writtenByTxSQL)).
+			Row(&id)
+	})
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // cascadeAttempts is how often a referencing record that keeps changing is read again.
 const cascadeAttempts = 5
 
 // errCascadeChanged means that the record changed since the cascade read it.
 var errCascadeChanged = errors.New("the referencing record changed during the delete")
 
-// cascadeDeleteRecord deletes record unless it stopped referencing only
-// parentId, in which case it returns errCascadeChanged and changes nothing.
+// cascadeDeleteRecord deletes record unless another transaction changed it so
+// that it no longer references only parentId, in which case it returns
+// errCascadeChanged and changes nothing.
 func cascadeDeleteRecord(app App, record *Record, field *RelationField, parentId string) error {
-	column := "[[" + field.Name + "]]"
-	condition := column + "={:ruxbase_parent}"
-	if field.IsMultiple() {
-		condition = "jsonb_exists(" + column + ", {:ruxbase_parent}) AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(" +
-			column + ") AS ruxbase_v(v) WHERE ruxbase_v.v NOT IN ('', {:ruxbase_parent}))"
-	}
-
-	record.onlyIfMatching = dbx.NewExp(condition, dbx.Params{"ruxbase_parent": parentId})
-	defer func() { record.onlyIfMatching = nil }()
+	record.cascadeDelete = &cascadeRef{field, parentId}
+	defer func() { record.cascadeDelete = nil }()
 
 	// a savepoint, so that the writes of the delete hooks are undone too
 	return app.RunInTransaction(func(txApp App) error {
@@ -42,35 +63,50 @@ func cascadeDeleteRecord(app App, record *Record, field *RelationField, parentId
 	})
 }
 
-// deleteModelRow runs the delete statement of model.
-func deleteModelRow(db dbx.Builder, model Model, pk string) error {
-	where := dbx.Expression(dbx.HashExp{idColumn: pk})
-
-	var condition dbx.Expression
-	if record := recordOfModel(model); record != nil {
-		condition = record.onlyIfMatching
-	}
-	if condition != nil {
-		where = dbx.And(where, condition)
+// changedSQL reports whether the cascade must not delete the row anymore.
+func (r *cascadeRef) changedSQL() string {
+	column := "[[" + r.field.Name + "]]"
+	only := column + "={:ruxbase_parent}"
+	if r.field.IsMultiple() {
+		only = "jsonb_exists(" + column + ", {:ruxbase_parent}) AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements_text(" +
+			column + ") AS ruxbase_v(v) WHERE ruxbase_v.v NOT IN ('', {:ruxbase_parent}))"
 	}
 
-	affected, err := executeAffected(db.Delete(model.TableName(), where))
-	if err != nil || affected > 0 || condition == nil {
+	// CASE, so that writtenByTxSQL is evaluated only for changed rows
+	return "CASE WHEN " + only + " THEN FALSE ELSE NOT (" + writtenByTxSQL + ") END"
+}
+
+// lockCascadedRecord runs right before the delete statement of model. If it is
+// a cascade delete, it locks the record and returns errCascadeChanged if the
+// record must not be deleted anymore.
+func lockCascadedRecord(app App, model Model) error {
+	record := recordOfModel(model)
+	if record == nil || record.cascadeDelete == nil {
+		return nil
+	}
+
+	db := app.NonconcurrentDB()
+	query := db.NewQuery("SELECT " + record.cascadeDelete.changedSQL() +
+		" FROM " + db.QuoteSimpleTableName(record.TableName()) + " WHERE [[id]]={:ruxbase_id} FOR UPDATE").
+		Bind(dbx.Params{"ruxbase_parent": record.cascadeDelete.parentId, "ruxbase_id": record.LastSavedPK()})
+
+	var changed bool
+	err := runWithSessionRole(app, func() error { return query.Row(&changed) })
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil // nothing to delete
+	case err != nil:
 		return err
-	}
-
-	// eg. suppressed by a trigger: the record still matches
-	var found string
-	err = db.Select(idColumn).From(model.TableName()).Where(where).Row(&found)
-	if errors.Is(err, sql.ErrNoRows) {
+	case changed:
 		return errCascadeChanged
 	}
 
-	return err
+	return nil
 }
 
-// cascadeUnset marks the save that removes a deleted record from a relation.
-type cascadeUnset struct {
+// cascadeRef is the reference to the deleted record that a cascade delete or
+// update of a referencing record removes.
+type cascadeRef struct {
 	field    *RelationField
 	parentId string
 }
@@ -79,7 +115,7 @@ type cascadeUnset struct {
 // returns errCascadeChanged and changes nothing if the stored record now needs
 // another action.
 func cascadeUnsetRecord(app App, record *Record, field *RelationField, parentId string) error {
-	record.cascadeUnset = &cascadeUnset{field, parentId}
+	record.cascadeUnset = &cascadeRef{field, parentId}
 	defer func() { record.cascadeUnset = nil }()
 
 	// without validation because it is possible that another relation field to
@@ -90,8 +126,8 @@ func cascadeUnsetRecord(app App, record *Record, field *RelationField, parentId 
 }
 
 // mergeStoredRecord runs right before the update of a cascade unset. It locks
-// the record and keeps the stored value of every column that the save doesn't
-// change, so that changes made since the record was read aren't overwritten.
+// the record and, if another transaction changed it, keeps the stored value of
+// every column that the save doesn't change.
 func mergeStoredRecord(app App, model Model, data map[string]any) error {
 	record := recordOfModel(model)
 	if record == nil || record.cascadeUnset == nil {
@@ -108,7 +144,7 @@ func mergeStoredRecord(app App, model Model, data map[string]any) error {
 		return err
 	})
 	if errors.Is(err, sql.ErrNoRows) {
-		return errCascadeChanged
+		return nil // nothing to update
 	}
 	if err != nil {
 		return err
@@ -127,6 +163,13 @@ func mergeStoredRecord(app App, model Model, data map[string]any) error {
 	}
 	current, err := stored.DBExport(app)
 	if err != nil {
+		return err
+	}
+
+	if reflect.DeepEqual(before, current) {
+		return nil
+	}
+	if own, err := writtenByTx(app, stored); err != nil || own {
 		return err
 	}
 

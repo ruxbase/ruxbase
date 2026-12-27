@@ -32,6 +32,10 @@ func isMarkerError(err error, marker string) bool {
 // written rows is a condition of the locking reads, so the row locks and unique
 // checks of the write, which can wait, always come first.
 //
+// The locking reads set the lock_timeout of the statement (see
+// referenceLockTimeout) once all rows are written, so that the write doesn't run
+// with it. The statement then fails with a lock timeout instead of waiting.
+//
 // AFTER triggers run at the end of the statement, when the records are already
 // locked, so a table with custom ones can't be written this way.
 func executeWithReferences(app App, table string, refs []recordReference, write *dbx.Query) (int64, error) {
@@ -77,8 +81,11 @@ func lockConditions(app App, refs []recordReference, params dbx.Params) (string,
 		}
 
 		conditions = append(conditions, fmt.Sprintf(
-			"(SELECT count(*) FROM (SELECT 1 FROM %s WHERE (SELECT count(*) FROM ruxbase_write) > 0 AND %s IN (%s) FOR KEY SHARE SKIP LOCKED) l) = %d",
-			db.QuoteSimpleTableName(parent.Name), db.QuoteSimpleColumnName(idColumn), strings.Join(names, ", "), len(ids),
+			// CASE, because the order of the conditions of WHERE isn't guaranteed
+			"(SELECT count(*) FROM (SELECT 1 FROM %s WHERE (CASE WHEN (SELECT count(*) FROM ruxbase_write) > 0 "+
+				"THEN set_config('lock_timeout', '%s', true) END) IS NOT NULL AND %s IN (%s) FOR KEY SHARE SKIP LOCKED) l) = %d",
+			db.QuoteSimpleTableName(parent.Name), referenceLockTimeoutSetting(),
+			db.QuoteSimpleColumnName(idColumn), strings.Join(names, ", "), len(ids),
 		))
 	}
 

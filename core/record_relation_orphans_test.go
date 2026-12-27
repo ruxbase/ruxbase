@@ -219,6 +219,13 @@ var orphanKinds = []orphanRel{
 	{name: "optional multiple", multiple: true},
 }
 
+func (f *orphanFixture) save(op string, write *core.Record) error {
+	if !strings.HasSuffix(op, "in a transaction") {
+		return f.app.Save(write)
+	}
+	return f.app.RunInTransaction(func(txApp core.App) error { return txApp.Save(write) })
+}
+
 func TestRelationOrphans(t *testing.T) {
 	for _, kind := range orphanKinds {
 		for _, self := range []bool{false, true} {

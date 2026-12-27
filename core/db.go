@@ -116,7 +116,16 @@ func (app *BaseApp) delete(model Model, isForAuxDB bool) error {
 			}
 
 			return baseLockRetry(func(attempt int) error {
-				return deleteModelRow(db, e.Model, pk) // ruxbase
+				// ruxbase: see record_cascade.go
+				if err := lockCascadedRecord(e.App, e.Model); err != nil {
+					return err
+				}
+
+				_, err := db.Delete(e.Model.TableName(), dbx.HashExp{
+					idColumn: pk,
+				}).Execute()
+
+				return err
 			}, defaultMaxLockRetries)
 		})
 	})

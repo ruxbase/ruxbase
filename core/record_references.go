@@ -4,10 +4,13 @@ package core
 //
 // The new references are collected while the transaction runs and are checked
 // right before its commit: each related record is locked with FOR KEY SHARE SKIP
-// LOCKED. A write therefore never waits for a lock because of a relation, and
-// never holds such a lock while it waits for another one, so the check can't add
-// deadlocks. A record that is locked by a delete is polled for a short time. If
-// it stays locked the write fails and not the delete.
+// LOCKED, so a write never holds such a lock while it waits for another one. A
+// record that is locked by a delete is polled for a short time. If it stays
+// locked the write fails and not the delete.
+//
+// SKIP LOCKED can still wait: if the other transaction updated a record before
+// it deleted it, PostgreSQL follows the newer version and waits there. The
+// locking reads therefore run with a short lock_timeout (see referenceLockTimeout).
 
 import (
 	"errors"
@@ -27,6 +30,10 @@ const (
 	// referenceWaitBlocking is how long a transaction polls although another
 	// session waits for it.
 	referenceWaitBlocking = 100 * time.Millisecond
+
+	// referenceLockTimeout bounds a wait of a locking read. It is below the
+	// default deadlock_timeout so that the read gives up first.
+	referenceLockTimeout = referenceWaitBlocking
 
 	referencePollMin = 5 * time.Millisecond
 	referencePollMax = 100 * time.Millisecond
@@ -149,7 +156,8 @@ func (app *BaseApp) writeWithReferences(
 		switch {
 		case isMarkerError(err, customTriggerMarker):
 			app.singleStatementOff.Store(table, true)
-		case !isMarkerError(err, referenceLockedMarker):
+		// a lock timeout of the write itself fails again in the retry
+		case !isMarkerError(err, referenceLockedMarker) && sqlState(err) != lockNotAvailableState:
 			return affected, err
 		}
 	}
@@ -196,6 +204,9 @@ func (app *BaseApp) writeRetrying(
 				return err
 			}
 			locked, missing, err = lockReferences(app.Context(), txApp, refs, app.config.QueryTimeout)
+			if isLockTimeout(err) {
+				locked, err = refs, errReferenceNotLocked
+			}
 			if err == nil && len(locked)+len(missing) > 0 {
 				err = errReferenceNotLocked
 			}
