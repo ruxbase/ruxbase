@@ -190,9 +190,13 @@ fi
 # the logs at the end.
 admin_marker="$(openssl rand -hex 8)"
 backup_marker="$(openssl rand -hex 8)"
-RUXBASE_ADMIN_PASSWORD="-a \$HOME \"b\" 'c' \\d $admin_marker"
-RUXBASE_BACKUP_PASSWORD="-e \$(id) \"f\" 'g' \\h $backup_marker"
+# shellcheck disable=SC2089 # the quotes are part of the passwords
+{
+  RUXBASE_ADMIN_PASSWORD="-a \$HOME \"b\" 'c' \\d $admin_marker"
+  RUXBASE_BACKUP_PASSWORD="-e \$(id) \"f\" 'g' \\h $backup_marker"
+}
 RUXBASE_BACKUP_DEST=/srv/offsite
+# shellcheck disable=SC2090
 export RUXBASE_ADMIN_PASSWORD RUXBASE_BACKUP_PASSWORD RUXBASE_BACKUP_DEST
 sudo install -d -m 0700 "$RUXBASE_BACKUP_DEST"
 # replaces the placeholder name of the guide
@@ -425,8 +429,7 @@ finish_compose() {
   [[ -n "$(sudo docker volume ls -q -f name=ruxbase-restore_)" ]] || fail "no volumes of the new project"
 
   check "the upgrade replaces the image and the proxy still answers"
-  RUXBASE_VERSION=next
-  RUXBASE_CHECKOUT="$REPO"
+  export RUXBASE_VERSION=next RUXBASE_CHECKOUT="$REPO"
   step compose-upgrade
   wait_ready
   curl -fsS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null "$BASE/api/health?ready"
