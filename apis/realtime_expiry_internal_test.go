@@ -61,6 +61,23 @@ func TestRealtimeClientExpiry(t *testing.T) {
 			c.Unset(RealtimeClientAuthKey)
 			realtimeBindClientAuth(c, user, time.Time{})
 		}, true},
+		{"unset auth, then the same account twice", func(c subscriptions.Client) {
+			stored(c, user)
+			c.Unset(RealtimeClientAuthKey)
+			realtimeBindClientAuth(c, user, future)
+			realtimeBindClientAuth(c, user, future)
+		}, true},
+		{"unset auth, then another account twice", func(c subscriptions.Client) {
+			stored(c, user)
+			c.Unset(RealtimeClientAuthKey)
+			realtimeBindClientAuth(c, expiryTestRecord("user2"), future)
+			realtimeBindClientAuth(c, expiryTestRecord("user2"), future)
+		}, true},
+		{"subscribed twice without unset auth", func(c subscriptions.Client) {
+			stored(c, user)
+			realtimeBindClientAuth(c, user, future)
+			realtimeBindClientAuth(c, user, future)
+		}, false},
 		{"guest that never had auth", func(c subscriptions.Client) {
 			realtimeBindClientAuth(c, nil, time.Time{})
 			if c.Get(realtimeClientAuthExpiryKey) != nil {

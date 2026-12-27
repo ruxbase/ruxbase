@@ -58,6 +58,10 @@ type realtimeAuthExpiry struct {
 	recordId     string
 	at           time.Time
 
+	// limit is the expiry of an earlier, unset auth state of the same client
+	// (zero if none). It can't be extended by a later subscribe.
+	limit time.Time
+
 	mu      sync.Mutex
 	timer   *time.Timer
 	stopped bool
@@ -98,14 +102,18 @@ func (x *realtimeAuthExpiry) stop() {
 //
 // It must be called under the per-client lock.
 func realtimeBindClientAuth(client subscriptions.Client, auth *core.Record, expiresAt time.Time) {
-	current, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-	if previous, ok := client.Get(realtimeClientAuthExpiryKey).(*realtimeAuthExpiry); ok && current == nil {
-		if auth == nil {
-			return // the guest keeps the armed expiry
+	var limit time.Time
+	if previous, ok := client.Get(realtimeClientAuthExpiryKey).(*realtimeAuthExpiry); ok {
+		limit = previous.limit
+		if current, _ := client.Get(RealtimeClientAuthKey).(*core.Record); current == nil {
+			if auth == nil {
+				return // the guest keeps the armed expiry
+			}
+			limit = previous.at
 		}
-		if expiresAt.IsZero() || previous.at.Before(expiresAt) {
-			expiresAt = previous.at
-		}
+	}
+	if !limit.IsZero() && (expiresAt.IsZero() || limit.Before(expiresAt)) {
+		expiresAt = limit
 	}
 
 	realtimeStopAuthExpiry(client)
@@ -116,7 +124,7 @@ func realtimeBindClientAuth(client subscriptions.Client, auth *core.Record, expi
 		return
 	}
 
-	expiry := &realtimeAuthExpiry{collectionId: auth.Collection().Id, recordId: auth.Id, at: expiresAt}
+	expiry := &realtimeAuthExpiry{collectionId: auth.Collection().Id, recordId: auth.Id, at: expiresAt, limit: limit}
 	client.Set(realtimeClientAuthExpiryKey, expiry)
 	client.Set(RealtimeClientAuthKey, auth)
 	expiry.arm(client)
