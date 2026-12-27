@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Realtime, replication source: a create or update event could be missed, or carry the
+  values from before the update, when it was processed right after the commit. Events are
+  now sent after the change is visible to other database sessions.
 - **Behaviour change:** saving the record of a login or auth refresh (for example in a
   hook) no longer writes its unchanged email, password, token key and verified state,
   and an OTP login whose account changed during the request fails with `400`, as does a

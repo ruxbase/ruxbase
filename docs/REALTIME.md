@@ -51,6 +51,10 @@ clients of the `hooks` instances don't receive the changes made through the
   decoded, so a large transaction doesn't need to fit in the leader memory. A
   single transaction sends at most 10 000 events: the changes above it don't
   send events (eg. a bulk delete of a million rows) and a warning is logged.
+- A transaction can be decoded shortly before other sessions see its changes (for
+  example while it waits for a synchronous standby), so the leader publishes a batch
+  only after all of its transactions are visible. After 10 seconds it reconnects
+  without confirming the batch, and the batch is delivered again.
 
 The events of the changes made through the API also come from the replication,
 so they are sent after the transaction commit is decoded (usually a few
