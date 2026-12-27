@@ -1,7 +1,10 @@
 ## Unreleased
 
 - **Action required for `docker-compose.yml`:** it now requires `POSTGRES_PASSWORD` and
-  publishes the application on `127.0.0.1` only.
+  publishes the application on `127.0.0.1` only. An existing database volume keeps the
+  password it was created with: set that one as `POSTGRES_PASSWORD`, or change it in the
+  database. An `.env` of the old installer lacks `RUXBASE_APP_PASSWORD` and
+  `RUXBASE_ORIGINS` and has a key of the wrong length.
 - **Check your installation:** settings are encrypted only when every command gets
   `--encryptionEnv=RUXBASE_ENCRYPTION_KEY` with a 32 character key; setting the variable
   alone is not enough. `ruxbase deploy` and the installer now say and do so.

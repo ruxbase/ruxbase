@@ -19,10 +19,11 @@ The example files are in
 
 Follow steps 1 to 3 for **one** of the two forms, then steps 4 to 10.
 
-The commands of the systemd form are executed from this page by
-[`scripts/test-single-vps.sh`](https://github.com/ruxbase/ruxbase/blob/main/scripts/test-single-vps.sh)
-on Ubuntu 24.04 and 26.04. Run them from the repository checkout, as a user with `sudo`, in one shell:
-later commands use the variables that earlier ones set.
+Commands of both forms are executed from this page by
+[`scripts/test-single-vps.sh`](https://github.com/ruxbase/ruxbase/blob/main/scripts/test-single-vps.sh):
+the systemd form on Ubuntu 24.04 and 26.04, the Compose form on Ubuntu 24.04. Use `bash`, as a user
+with `sudo`, and stay in one shell: later commands use the variables that earlier ones set. Commands
+joined with `&&` stop at the first failure; don't continue with the next block then.
 
 ## 1. Prepare the host
 
@@ -58,13 +59,15 @@ time they are saved.
 
 Needs Docker Engine with the Compose plugin. From a checkout of the version you want:
 
+<!-- vps-test: compose-install -->
 ```sh
 sudo ./scripts/install-selfhosted.sh --dir /opt/ruxbase
 ```
 
 It writes `/opt/ruxbase/.env` (mode 600) with new secrets, copies the example files,
 builds the image `ruxbase:local` and starts PostgreSQL and Ruxbase on
-`127.0.0.1:8090`. It never overwrites an existing file. To do the same by hand, copy
+`127.0.0.1:8090`. It never overwrites an existing file, and it refuses a directory that
+holds another `compose.yaml`, such as the checkout itself. To do the same by hand, copy
 `deploy/single-vps/` to a directory, create `.env` there with the three secrets above and
 `RUXBASE_ORIGINS`, then:
 
@@ -77,15 +80,24 @@ docker compose up -d --wait postgres ruxbase
 that directory, with `sudo` if root owns it. The compose file requires the secrets and publishes the application on
 loopback only.
 
-Set the public address in `.env`, then add the certificate and the proxy (step 4):
+Set the public address (your DNS name) in `.env`:
 
 ```sh
-RUXBASE_ORIGINS=https://api.example.com
+export RUXBASE_DOMAIN=api.example.com
 ```
 
+<!-- vps-test: compose-origins -->
 ```sh
-mkdir -p certs   # put fullchain.pem and privkey.pem here
-docker compose --profile proxy up -d --wait
+cd /opt/ruxbase &&
+  sudo sed -i "s#^RUXBASE_ORIGINS=.*#RUXBASE_ORIGINS=https://$RUXBASE_DOMAIN#" .env &&
+  sudo mkdir -p certs
+```
+
+Put `fullchain.pem` and `privkey.pem` in `certs/` (step 4), then start the proxy:
+
+<!-- vps-test: compose-proxy -->
+```sh
+sudo docker compose --profile proxy up -d --wait
 ```
 
 ## 3b. Binary and systemd
@@ -96,12 +108,12 @@ docker compose --profile proxy up -d --wait
    <!-- vps-test: packages -->
    ```sh
    export PG_MAJOR="${PG_MAJOR:-18}"
-   sudo apt-get update
-   sudo apt-get install -y postgresql-common ca-certificates
-   sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-   sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector" \
-     nginx openssl curl jq unzip rsync cron
-   sudo systemctl enable --now postgresql
+   sudo apt-get update &&
+     sudo apt-get install -y postgresql-common ca-certificates &&
+     sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y &&
+     sudo apt-get install -y "postgresql-$PG_MAJOR" "postgresql-$PG_MAJOR-pgvector" \
+       nginx openssl curl jq unzip rsync cron &&
+     sudo systemctl enable --now postgresql
    ```
 
    `pg_lsclusters` must show the new cluster on port 5432. If it lists none, create it with
@@ -136,16 +148,16 @@ docker compose --profile proxy up -d --wait
 
    <!-- vps-test: install -->
    ```sh
-   sudo install -m 0755 ruxbase /usr/local/bin/ruxbase
-   sudo useradd --system --home-dir /var/lib/ruxbase --shell /usr/sbin/nologin ruxbase
-   sudo install -d -m 0700 /etc/ruxbase
+   sudo install -m 0755 ruxbase /usr/local/bin/ruxbase &&
+     sudo useradd --system --home-dir /var/lib/ruxbase --shell /usr/sbin/nologin ruxbase &&
+     sudo install -d -m 0700 /etc/ruxbase
    ```
 
 5. Write the environment file, readable by root only:
 
    <!-- vps-test: env-file -->
    ```sh
-   sudo install -m 0600 /dev/null /etc/ruxbase/ruxbase.env
+   sudo install -m 0600 /dev/null /etc/ruxbase/ruxbase.env &&
    sudo tee /etc/ruxbase/ruxbase.env >/dev/null <<EOF
    DATABASE_URL=postgres://ruxbase_app:$RUXBASE_APP_PASSWORD@127.0.0.1:5432/ruxbase?sslmode=disable
    RUXBASE_ENCRYPTION_KEY=$RUXBASE_ENCRYPTION_KEY
@@ -162,9 +174,9 @@ docker compose --profile proxy up -d --wait
 
    <!-- vps-test: unit -->
    ```sh
-   sudo install -m 0644 deploy/single-vps/ruxbase.service /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now postgresql ruxbase
+   sudo install -m 0644 deploy/single-vps/ruxbase.service /etc/systemd/system/ &&
+     sudo systemctl daemon-reload &&
+     sudo systemctl enable --now postgresql ruxbase
    ```
 
 ## 4. TLS and reverse proxy
@@ -181,7 +193,7 @@ renewal. **For a rehearsal only**, create a self-signed certificate:
 
 <!-- vps-test: certificate -->
 ```sh
-sudo install -d -m 0700 /etc/ruxbase/tls
+sudo install -d -m 0700 /etc/ruxbase/tls &&
 sudo openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj "/CN=$RUXBASE_DOMAIN" \
   -addext "subjectAltName=DNS:$RUXBASE_DOMAIN" \
   -keyout /etc/ruxbase/tls/privkey.pem -out /etc/ruxbase/tls/fullchain.pem
@@ -194,39 +206,46 @@ distribution's default site:
 ```sh
 sed -e 's/server ruxbase:8090;/server 127.0.0.1:8090;/' \
   -e 's#/etc/nginx/certs/#/etc/ruxbase/tls/#' deploy/single-vps/nginx.conf |
-  sudo tee /etc/nginx/conf.d/ruxbase.conf >/dev/null
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t
-sudo systemctl enable nginx
-sudo systemctl restart nginx
+  sudo tee /etc/nginx/conf.d/ruxbase.conf >/dev/null &&
+  sudo rm -f /etc/nginx/sites-enabled/default &&
+  sudo nginx -t &&
+  sudo systemctl enable nginx &&
+  sudo systemctl restart nginx
 ```
 
 ## 5. First superuser and server settings
 
 The first start prints a one-time installer link in the log
-(`docker compose logs ruxbase` or `journalctl -u ruxbase`). Open it with your public
+(`sudo docker compose logs ruxbase` or `sudo journalctl -u ruxbase`). Open it with your public
 `https://` address in place of the printed one, or create the account from the shell.
-Read the password first (the argument is visible in the process list while the command
-runs):
 
 ```sh
-read -rsp 'Superuser password: ' RUXBASE_ADMIN_PASSWORD && export RUXBASE_ADMIN_PASSWORD
+IFS= read -rsp 'Superuser password: ' RUXBASE_ADMIN_PASSWORD && export RUXBASE_ADMIN_PASSWORD
 ```
+
+The password goes on standard input to a short shell in the container or unit, which passes
+it to `ruxbase`. So `sudo`, systemd and Docker don't record it, but it is in the process list
+while that command runs. Never write a password as an argument of `sudo`, `systemd-run` or
+`docker`: they log their arguments.
 
 Compose:
 
+<!-- vps-test: compose-superuser -->
 ```sh
-docker compose exec ruxbase ruxbase superuser create admin@example.com "$RUXBASE_ADMIN_PASSWORD" \
-  --dir=/app/ruxbase_data --encryptionEnv=RUXBASE_ENCRYPTION_KEY
+printf '%s\n' "$RUXBASE_ADMIN_PASSWORD" |
+  sudo docker compose exec -T ruxbase bash -c 'IFS= read -r password && exec ruxbase superuser create \
+    --dir=/app/ruxbase_data --encryptionEnv=RUXBASE_ENCRYPTION_KEY -- admin@example.com "$password"'
 ```
 
 systemd:
 
 <!-- vps-test: superuser -->
 ```sh
-sudo systemd-run --pipe --wait -p User=ruxbase -p EnvironmentFile=/etc/ruxbase/ruxbase.env \
-  /usr/local/bin/ruxbase superuser create admin@example.com "$RUXBASE_ADMIN_PASSWORD" \
-  --dir=/var/lib/ruxbase --encryptionEnv=RUXBASE_ENCRYPTION_KEY
+printf '%s\n' "$RUXBASE_ADMIN_PASSWORD" |
+  sudo systemd-run --pipe --wait --expand-environment=no \
+    -p User=ruxbase -p EnvironmentFile=/etc/ruxbase/ruxbase.env \
+    /bin/bash -c 'IFS= read -r password && exec /usr/local/bin/ruxbase superuser create \
+      --dir=/var/lib/ruxbase --encryptionEnv=RUXBASE_ENCRYPTION_KEY -- admin@example.com "$password"'
 ```
 
 Then set, in the dashboard settings or with the API:
@@ -239,11 +258,12 @@ Then set, in the dashboard settings or with the API:
 
 <!-- vps-test: settings -->
 ```sh
-SUPERUSER_TOKEN="$(jq -n --arg p "$RUXBASE_ADMIN_PASSWORD" '{identity:"admin@example.com",password:$p}' |
+SUPERUSER_TOKEN="$(jq -n '{identity:"admin@example.com",password:env.RUXBASE_ADMIN_PASSWORD}' |
   curl -fsS -H "Content-Type: application/json" --data-binary @- \
-    "https://$RUXBASE_DOMAIN/api/collections/_superusers/auth-with-password" | jq -er .token)"
+    "https://$RUXBASE_DOMAIN/api/collections/_superusers/auth-with-password" | jq -er .token)" &&
+printf 'Authorization: %s\n' "$SUPERUSER_TOKEN" |
 curl -fsS -o /dev/null -X PATCH "https://$RUXBASE_DOMAIN/api/settings" \
-  -H "Authorization: $SUPERUSER_TOKEN" -H "Content-Type: application/json" \
+  -H @- -H "Content-Type: application/json" \
   -d "{\"meta\":{\"appURL\":\"https://$RUXBASE_DOMAIN\"},\"trustedProxy\":{\"headers\":[\"X-Real-IP\"]},\"rateLimits\":{\"enabled\":true}}"
 ```
 
@@ -265,51 +285,77 @@ to another machine. `backup.sh` creates a backup through the backup API, downloa
 checks the archive, copies it with `rsync` to a mounted off-host directory or
 `user@host:dir`, then applies retention. It needs `curl`, `jq`, `unzip` and `rsync`.
 
+A local destination must already exist; the script never creates it. Use a directory
+**inside** the mount, not the mount point itself: with the storage mounted at `/mnt/offsite`,
+create `/mnt/offsite/ruxbase` once. When the mount is missing, so is that directory, and the
+script ends with code 5. `mountpoint /mnt/offsite` shows whether it is mounted. Give each host
+its own destination directory: retention removes the oldest `cron_*.zip` files in it,
+whichever host wrote them.
+
 1. Create a superuser used only for backups, without multi-factor authentication. Choose
    its password, and the off-host destination:
 
    ```sh
-   read -rsp 'Backup password: ' RUXBASE_BACKUP_PASSWORD && export RUXBASE_BACKUP_PASSWORD
+   IFS= read -rsp 'Backup password: ' RUXBASE_BACKUP_PASSWORD && export RUXBASE_BACKUP_PASSWORD
    read -rp 'Off-host destination: ' RUXBASE_BACKUP_DEST && export RUXBASE_BACKUP_DEST
    ```
 
-   Create the account as in step 5, or on systemd:
+   Create the account as in step 5. Compose:
+
+   <!-- vps-test: compose-backup-user -->
+   ```sh
+   printf '%s\n' "$RUXBASE_BACKUP_PASSWORD" |
+     sudo docker compose exec -T ruxbase bash -c 'IFS= read -r password && exec ruxbase superuser create \
+       --dir=/app/ruxbase_data --encryptionEnv=RUXBASE_ENCRYPTION_KEY -- backup@example.com "$password"'
+   ```
+
+   systemd:
 
    <!-- vps-test: backup-user -->
    ```sh
-   sudo systemd-run --pipe --wait -p User=ruxbase -p EnvironmentFile=/etc/ruxbase/ruxbase.env \
-     /usr/local/bin/ruxbase superuser create backup@example.com "$RUXBASE_BACKUP_PASSWORD" \
-     --dir=/var/lib/ruxbase --encryptionEnv=RUXBASE_ENCRYPTION_KEY
+   printf '%s\n' "$RUXBASE_BACKUP_PASSWORD" |
+     sudo systemd-run --pipe --wait --expand-environment=no \
+       -p User=ruxbase -p EnvironmentFile=/etc/ruxbase/ruxbase.env \
+       /bin/bash -c 'IFS= read -r password && exec /usr/local/bin/ruxbase superuser create \
+         --dir=/var/lib/ruxbase --encryptionEnv=RUXBASE_ENCRYPTION_KEY -- backup@example.com "$password"'
    ```
 
 2. Write the configuration, readable by root only:
 
    <!-- vps-test: backup-config -->
    ```sh
-   sudo install -d -m 0700 /etc/ruxbase
-   sudo install -m 0600 /dev/null /etc/ruxbase/backup.conf
+   sudo install -d -m 0700 /etc/ruxbase &&
+   sudo install -m 0600 /dev/null /etc/ruxbase/backup.conf &&
    sudo tee /etc/ruxbase/backup.conf >/dev/null <<EOF
    RUXBASE_URL=http://127.0.0.1:8090
    RUXBASE_BACKUP_EMAIL=backup@example.com
-   RUXBASE_BACKUP_PASSWORD='$RUXBASE_BACKUP_PASSWORD'
+   RUXBASE_BACKUP_PASSWORD=$(printf '%q' "$RUXBASE_BACKUP_PASSWORD")
    RUXBASE_BACKUP_DIR=/var/backups/ruxbase
-   RUXBASE_BACKUP_DEST='$RUXBASE_BACKUP_DEST'
+   RUXBASE_BACKUP_DEST=$(printf '%q' "$RUXBASE_BACKUP_DEST")
    RUXBASE_BACKUP_KEEP=14
    EOF
    ```
 
-3. Install the script, run it once by hand, then schedule it. With Compose, take the
-   script from the installation directory:
+3. Install the script, run it once by hand, then schedule it. Compose, in the installation
+   directory:
+
+   <!-- vps-test: compose-backup-run -->
+   ```sh
+   sudo install -m 0700 backup.sh /usr/local/sbin/ruxbase-backup &&
+     sudo /usr/local/sbin/ruxbase-backup /etc/ruxbase/backup.conf
+   ```
+
+   systemd, in the checkout:
 
    <!-- vps-test: backup-run -->
    ```sh
-   sudo install -m 0700 deploy/single-vps/backup.sh /usr/local/sbin/ruxbase-backup
-   sudo /usr/local/sbin/ruxbase-backup /etc/ruxbase/backup.conf
+   sudo install -m 0700 deploy/single-vps/backup.sh /usr/local/sbin/ruxbase-backup &&
+     sudo /usr/local/sbin/ruxbase-backup /etc/ruxbase/backup.conf
    ```
 
    <!-- vps-test: cron -->
    ```sh
-   sudo tee /etc/cron.d/ruxbase-backup >/dev/null <<'EOF'
+   sudo tee /etc/cron.d/ruxbase-backup >/dev/null <<'EOF' &&
    MAILTO=ops@example.com
    17 2 * * * root /usr/local/sbin/ruxbase-backup /etc/ruxbase/backup.conf >/var/log/ruxbase-backup.log 2>&1 || cat /var/log/ruxbase-backup.log
    EOF
@@ -320,6 +366,10 @@ Exit codes: 0 success, 1 configuration, 2 sign in, 3 creation, 4 download or
 verification, 5 off-host copy (the local copy is kept and nothing is removed). Cron mails
 errors only if the host can send mail; also alert when the newest off-host file is older
 than your interval.
+
+After code 4 or 5 the backup stays on the server, inside its data directory, and after code 5
+also in the staging directory. If the failure lasts, remove old ones (dashboard: Settings,
+Backups) before they fill the disk.
 
 Retention keeps the newest `RUXBASE_BACKUP_KEEP` files in the local directory, and in the
 destination when it is a local mount. For `user@host:dir`, prune on the backup host. The
@@ -338,56 +388,63 @@ dashboard restore does not restore the database. You need the archive **and** th
 disk space for the extracted archive, and with the same or a newer Ruxbase version than
 the one that made the backup. Practise this every month.
 
-**Compose** (on a new host: step 3a first, with the old `.env` secrets, but start only
-`postgres`):
-
-```sh
-docker compose up -d --wait postgres
-sudo install -m 0400 -o 10001 -g 10001 cron_20260101020000.zip /root/restore.zip
-docker compose run --rm --no-deps -v /root/restore.zip:/restore/backup.zip:ro ruxbase \
-  restore /restore/backup.zip --yes \
-  --dir=/app/ruxbase_data --encryptionEnv=RUXBASE_ENCRYPTION_KEY
-docker compose --profile proxy up -d --wait
-sudo rm /root/restore.zip
-```
-
-To keep the old data while you restore on the same host, stop the old stack
-(`docker compose --profile proxy stop`) and run the commands above with
-`docker compose -p ruxbase-restore`: a new project name gives new empty volumes. Keep
-using that name afterwards, for example with `COMPOSE_PROJECT_NAME` in `.env`.
-
-**systemd** (on a new host: steps 3b.1 to 3b.6 first, with the old encryption key).
 Choose the archive:
 
 ```sh
 read -rp 'Backup archive: ' RUXBASE_BACKUP_FILE && export RUXBASE_BACKUP_FILE
 ```
 
-Keep the old data aside and create an empty database and data directory:
+**Compose**, in the installation directory (on a new host: step 3a first, with the old `.env`
+secrets, but start only `postgres`). To keep the old data while you restore on the same host,
+first stop the old stack and give the restore a new project name, which gives new empty
+volumes. The name stays in `.env`:
+
+<!-- vps-test: compose-new-project -->
+```sh
+sudo docker compose --profile proxy stop &&
+  echo 'COMPOSE_PROJECT_NAME=ruxbase-restore' | sudo tee -a .env >/dev/null
+```
+
+Then restore and start:
+
+<!-- vps-test: compose-restore -->
+```sh
+sudo docker compose up -d --wait postgres &&
+  sudo install -m 0400 -o 10001 -g 10001 "$RUXBASE_BACKUP_FILE" /root/restore.zip &&
+  sudo docker compose run --rm --no-deps -v /root/restore.zip:/restore/backup.zip:ro ruxbase \
+    restore /restore/backup.zip --yes \
+    --dir=/app/ruxbase_data --encryptionEnv=RUXBASE_ENCRYPTION_KEY &&
+  sudo docker compose --profile proxy up -d --wait &&
+  sudo docker compose --profile proxy restart proxy &&
+  sudo rm /root/restore.zip
+```
+
+**systemd**, in the checkout (on a new host: steps 3b.1 to 3b.6 first, with the old encryption
+key). Keep the old data aside and create an empty database and data directory:
 
 <!-- vps-test: restore-prepare -->
 ```sh
-sudo systemctl stop ruxbase
-sudo mv /var/lib/ruxbase /var/lib/ruxbase.old
-sudo install -d -m 0750 -o ruxbase -g ruxbase /var/lib/ruxbase
-sudo -u postgres psql -v ON_ERROR_STOP=1 \
-  -c 'ALTER DATABASE ruxbase RENAME TO ruxbase_old' \
-  -c 'CREATE DATABASE ruxbase OWNER ruxbase_app' \
-  -c 'REVOKE CONNECT ON DATABASE ruxbase FROM PUBLIC'
-sudo -u postgres psql -v ON_ERROR_STOP=1 -d ruxbase \
-  -c 'CREATE EXTENSION vector' -c 'CREATE EXTENSION pgcrypto'
+sudo systemctl stop ruxbase &&
+  sudo mv -T /var/lib/ruxbase /var/lib/ruxbase.old &&
+  sudo install -d -m 0750 -o ruxbase -g ruxbase /var/lib/ruxbase &&
+  sudo -u postgres psql -v ON_ERROR_STOP=1 \
+    -c 'ALTER DATABASE ruxbase RENAME TO ruxbase_old' \
+    -c 'CREATE DATABASE ruxbase OWNER ruxbase_app' \
+    -c 'REVOKE CONNECT ON DATABASE ruxbase FROM PUBLIC' &&
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -d ruxbase \
+    -c 'CREATE EXTENSION vector' -c 'CREATE EXTENSION pgcrypto'
 ```
 
 Then restore and start:
 
 <!-- vps-test: restore -->
 ```sh
-sudo install -m 0400 -o ruxbase "$RUXBASE_BACKUP_FILE" /var/lib/restore.zip
-sudo systemd-run --pipe --wait -p User=ruxbase -p EnvironmentFile=/etc/ruxbase/ruxbase.env \
-  /usr/local/bin/ruxbase restore /var/lib/restore.zip --yes \
-  --dir=/var/lib/ruxbase --encryptionEnv=RUXBASE_ENCRYPTION_KEY
-sudo systemctl start ruxbase
-sudo rm /var/lib/restore.zip
+sudo install -m 0400 -o ruxbase "$RUXBASE_BACKUP_FILE" /var/lib/restore.zip &&
+  sudo systemd-run --pipe --wait -p User=ruxbase -p EnvironmentFile=/etc/ruxbase/ruxbase.env \
+    /usr/local/bin/ruxbase restore /var/lib/restore.zip --yes \
+    --dir=/var/lib/ruxbase --encryptionEnv=RUXBASE_ENCRYPTION_KEY &&
+  sudo systemctl start ruxbase &&
+  sudo rm /var/lib/restore.zip
 ```
 
 **If a restore fails or is interrupted, do not start the application.** Fix the cause
@@ -408,11 +465,27 @@ the read-only
 before and after upgrading from a version without this change.
 
 1. Run the backup script and confirm the off-host copy. Rehearse on a copy first.
-2. Compose: `docker build -t ruxbase:<version> .` in the new checkout, keep the previous
-   image, set `RUXBASE_IMAGE=ruxbase:<version>` in `.env`, then
-   `docker compose --profile proxy up -d --wait`.
-   systemd: `sudo cp -p /usr/local/bin/ruxbase /usr/local/bin/ruxbase.previous`, stop,
-   install the new binary, start.
+2. Compose: keep the previous image. Name the new version and the path of its checkout,
+   for example `export RUXBASE_VERSION=next RUXBASE_CHECKOUT="$HOME/ruxbase"`, then run in
+   the installation directory. The proxy is restarted because it keeps the address of the
+   replaced container:
+
+   <!-- vps-test: compose-upgrade -->
+   ```sh
+   sudo docker build -t "ruxbase:$RUXBASE_VERSION" "$RUXBASE_CHECKOUT" &&
+     echo "RUXBASE_IMAGE=ruxbase:$RUXBASE_VERSION" | sudo tee -a .env >/dev/null &&
+     sudo docker compose --profile proxy up -d --wait &&
+     sudo docker compose --profile proxy restart proxy
+   ```
+
+   systemd, in the new checkout after building the binary:
+
+   ```sh
+   sudo cp -p /usr/local/bin/ruxbase /usr/local/bin/ruxbase.previous &&
+     sudo systemctl stop ruxbase &&
+     sudo install -m 0755 ruxbase /usr/local/bin/ruxbase &&
+     sudo systemctl start ruxbase
+   ```
 3. Check `?ready`, sign in, and read a restricted collection.
 
 **Rollback** is the previous version plus the backup from step 1, restored into an empty
@@ -436,12 +509,14 @@ monitoring agent only.
 
 <!-- vps-test: metrics-token -->
 ```sh
-SUPERUSER_ID="$(curl -fsS -G "https://$RUXBASE_DOMAIN/api/collections/_superusers/records" \
-  --data-urlencode "filter=email='admin@example.com'" \
-  -H "Authorization: $SUPERUSER_TOKEN" | jq -er '.items[0].id')"
-sudo install -m 0600 /dev/null /etc/ruxbase/metrics.token
+SUPERUSER_ID="$(printf 'Authorization: %s\n' "$SUPERUSER_TOKEN" |
+  curl -fsS -G "https://$RUXBASE_DOMAIN/api/collections/_superusers/records" \
+    --data-urlencode "filter=email='admin@example.com'" -H @- | jq -er '.items[0].id')" &&
+sudo install -d -m 0700 /etc/ruxbase &&
+sudo install -m 0600 /dev/null /etc/ruxbase/metrics.token &&
+printf 'Authorization: %s\n' "$SUPERUSER_TOKEN" |
 curl -fsS -X POST "https://$RUXBASE_DOMAIN/api/collections/_superusers/impersonate/$SUPERUSER_ID" \
-  -H "Authorization: $SUPERUSER_TOKEN" -H "Content-Type: application/json" \
+  -H @- -H "Content-Type: application/json" \
   -d '{"duration": 2592000}' | jq -jer .token | sudo tee /etc/ruxbase/metrics.token >/dev/null
 ```
 

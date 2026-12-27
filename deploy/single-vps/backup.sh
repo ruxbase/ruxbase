@@ -7,7 +7,8 @@
 #   RUXBASE_BACKUP_EMAIL=backup@example.com   # a superuser used only for backups
 #   RUXBASE_BACKUP_PASSWORD=...
 #   RUXBASE_BACKUP_DIR=/var/backups/ruxbase   # local staging directory
-#   RUXBASE_BACKUP_DEST=/mnt/offsite/ruxbase  # mounted directory or user@host:dir
+#   RUXBASE_BACKUP_DEST=/mnt/offsite/ruxbase  # user@host:dir, or a directory that
+#                                             # exists inside a mount; one per host
 #   RUXBASE_BACKUP_KEEP=14                    # copies kept in the staging directory
 #
 # Exit codes: 0 ok, 1 configuration, 2 sign in, 3 create, 4 download or verify,
@@ -41,7 +42,8 @@ work="$(mktemp -d "$RUXBASE_BACKUP_DIR/.work.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
 # Secrets go through files and stdin, not through process arguments.
-token="$(jq -n --arg i "$RUXBASE_BACKUP_EMAIL" --arg p "$RUXBASE_BACKUP_PASSWORD" '{identity:$i,password:$p}' |
+token="$(RUXBASE_BACKUP_EMAIL="$RUXBASE_BACKUP_EMAIL" RUXBASE_BACKUP_PASSWORD="$RUXBASE_BACKUP_PASSWORD" \
+  jq -n '{identity:env.RUXBASE_BACKUP_EMAIL,password:env.RUXBASE_BACKUP_PASSWORD}' |
   curl -fsS --max-time 30 -H 'Content-Type: application/json' --data-binary @- \
     "$RUXBASE_URL/api/collections/_superusers/auth-with-password" |
   jq -er .token)" || fail 2 "sign in failed"
@@ -59,6 +61,11 @@ printf 'url = "%s/api/backups/%s?token=%s"\n' "$RUXBASE_URL" "$name" "$file_toke
 unzip -tqq "$work/$name" >/dev/null || fail 4 "$name is not a readable archive"
 mv "$work/$name" "$RUXBASE_BACKUP_DIR/$name"
 
+# A destination without a host must exist: rsync would create it on the local disk
+# when the off-host storage is not mounted.
+if [[ ! "$RUXBASE_BACKUP_DEST" =~ ^[^/]*: && ! -d "$RUXBASE_BACKUP_DEST" ]]; then
+  fail 5 "the destination $RUXBASE_BACKUP_DEST does not exist: is the storage mounted? (the local copy is kept)"
+fi
 rsync -t "$RUXBASE_BACKUP_DIR/$name" "$RUXBASE_BACKUP_DEST/" ||
   fail 5 "off-host copy of $name failed (the local copy is kept)"
 

@@ -41,6 +41,14 @@ generate_secret() {
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEPLOY_SOURCE="$REPO_ROOT/deploy/single-vps"
 
+# Another compose file, such as the quickstart of the repository root, would be
+# started instead of the production stack.
+if [[ -e "$TARGET_DIR/compose.yaml" ]] && ! cmp -s "$TARGET_DIR/compose.yaml" "$DEPLOY_SOURCE/compose.yaml"; then
+  echo "Error: $TARGET_DIR holds a different compose.yaml. Nothing was written." >&2
+  echo "Use an empty directory: $0 --dir /opt/ruxbase" >&2
+  exit 1
+fi
+
 mkdir -p "$TARGET_DIR"
 ENV_FILE="$TARGET_DIR/.env"
 

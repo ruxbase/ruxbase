@@ -6,6 +6,7 @@ on:
       - deploy/single-vps/**
       - docs/public/operations/single-vps.md
       - scripts/test-single-vps.sh
+      - scripts/install-selfhosted.sh
       - .github/workflows/single-vps-guide.yml
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
       - deploy/single-vps/**
       - docs/public/operations/single-vps.md
       - scripts/test-single-vps.sh
+      - scripts/install-selfhosted.sh
       - .github/workflows/single-vps-guide.yml
   workflow_dispatch:
 permissions:
@@ -38,3 +40,14 @@ jobs:
         env:
           RUXBASE_VPS_TEST: '1'
         run: scripts/test-single-vps.sh
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Follow the guide
+        env:
+          RUXBASE_VPS_TEST: '1'
+        run: scripts/test-single-vps.sh compose

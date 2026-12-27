@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Follows the systemd form of docs/public/operations/single-vps.md on an empty
-# Ubuntu machine and checks the result. The commands are read from the guide
-# (the blocks marked "vps-test"), which in turn use the files of deploy/single-vps.
+# Follows docs/public/operations/single-vps.md on an empty Ubuntu machine and
+# checks the result. The commands are read from the guide (the blocks marked
+# "vps-test"), which in turn use the files of deploy/single-vps.
 #
 #   scripts/test-single-vps.sh --check   # any machine: the blocks exist and parse
-#   RUXBASE_VPS_TEST=1 scripts/test-single-vps.sh
+#   RUXBASE_VPS_TEST=1 scripts/test-single-vps.sh           # systemd form
+#   RUXBASE_VPS_TEST=1 scripts/test-single-vps.sh compose   # Docker Compose form
 #
-# The second form CHANGES THE MACHINE (packages, users, services, databases).
-# Run it only on a disposable one, as a user with passwordless sudo and Go.
+# The last two CHANGE THE MACHINE (packages, users, services, databases).
+# Run them only on a disposable one, as a user with passwordless sudo, with Go
+# (systemd) or Docker (compose).
 #
 # The blocks run in this shell and set the variables used below.
 # shellcheck disable=SC2024,SC2154
@@ -17,7 +19,9 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUIDE="$REPO/docs/public/operations/single-vps.md"
 BLOCKS="packages values database build install env-file unit certificate proxy \
 superuser settings backup-user backup-config backup-run cron metrics-token \
-restore-prepare restore"
+restore-prepare restore compose-install compose-origins compose-proxy \
+compose-superuser compose-backup-user compose-backup-run compose-new-project \
+compose-restore compose-upgrade"
 
 fail() {
   echo "test-single-vps: $*" >&2
@@ -55,7 +59,10 @@ fi
 
 [[ "${RUXBASE_VPS_TEST:-}" == "1" ]] || fail "set RUXBASE_VPS_TEST=1 on a disposable machine"
 [[ "$(uname -s)" == "Linux" ]] || fail "Linux is required"
-[[ ! -e /etc/ruxbase ]] || fail "/etc/ruxbase exists: this is not an empty machine"
+FORM="${1:-systemd}"
+[[ "$FORM" == "systemd" || "$FORM" == "compose" ]] || fail "unknown form: $FORM"
+[[ ! -e /etc/ruxbase && ! -e /opt/ruxbase ]] ||
+  fail "/etc/ruxbase or /opt/ruxbase exists: this is not an empty machine"
 
 cd "$REPO"
 work="$(mktemp -d)"
@@ -68,9 +75,14 @@ cleanup() {
   fi
   if [[ $status -ne 0 ]]; then
     echo "--- ruxbase log" >&2
-    sudo journalctl -u ruxbase -n 60 --no-pager 2>/dev/null | grep -v pbinstall >&2 || true
-    echo "--- nginx log" >&2
-    sudo tail -n 20 /var/log/nginx/error.log >&2 2>/dev/null || true
+    if [[ "$FORM" == "compose" ]]; then
+      (cd /opt/ruxbase && sudo docker compose --profile proxy logs --tail 40 2>&1) |
+        grep -v pbinstall >&2 || true
+    else
+      sudo journalctl -u ruxbase -n 60 --no-pager 2>/dev/null | grep -v pbinstall >&2 || true
+      echo "--- nginx log" >&2
+      sudo tail -n 20 /var/log/nginx/error.log >&2 2>/dev/null || true
+    fi
     echo "--- listening ports" >&2
     sudo ss -ltnp >&2 2>/dev/null || true
   fi
@@ -83,6 +95,17 @@ step() {
   local commands
   commands="$(block "$1")"
   eval "$commands"
+  # a failure inside a chain of && doesn't stop the shell by itself
+  local status=$?
+  [[ $status -eq 0 ]] || fail "step $1 failed with status $status"
+}
+
+# pasted runs a block as an interactive shell does: it goes on after a failure.
+pasted() {
+  (
+    set +eu +o pipefail
+    eval "$(block "$1")"
+  )
 }
 
 check() {
@@ -100,7 +123,12 @@ wait_ready() {
 }
 
 sql() {
-  sudo -u postgres psql -X -qAt -v ON_ERROR_STOP=1 -d ruxbase -c "$1" </dev/null
+  if [[ "$FORM" == "compose" ]]; then
+    sudo docker compose exec -T postgres \
+      psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d ruxbase -c "$1" </dev/null
+  else
+    sudo -u postgres psql -X -qAt -v ON_ERROR_STOP=1 -d ruxbase -c "$1" </dev/null
+  fi
 }
 
 # listeners prints what listens on a TCP port, with the program.
@@ -131,7 +159,7 @@ free_port() {
 
 # A hosted runner ships PostgreSQL and nginx; a new server has neither. Purge them
 # there, so that the guide's installation creates them as on an empty machine.
-if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
+if [[ "${GITHUB_ACTIONS:-}" == "true" && "$FORM" == "systemd" ]]; then
   preinstalled="$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' 'postgresql*' 'nginx*' 2>/dev/null |
     awk '$1 !~ /^un/ {print $2}' || true)"
   if [[ -n "$preinstalled" ]]; then
@@ -139,6 +167,8 @@ if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
     sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 purge -y $preinstalled
   fi
   sudo rm -rf /etc/postgresql /var/lib/postgresql /etc/nginx
+fi
+if [[ "${GITHUB_ACTIONS:-}" == "true" ]]; then
   for port in 80 443 5432 8090; do
     free_port "$port"
   done
@@ -155,59 +185,86 @@ else
   done
 fi
 
-step packages
-step values
-# replace the placeholder name of the guide
+# what an operator types at the prompts of the guide. The passwords hold the
+# characters that a shell or systemd could expand; the markers are searched in
+# the logs at the end.
+admin_marker="$(openssl rand -hex 8)"
+backup_marker="$(openssl rand -hex 8)"
+RUXBASE_ADMIN_PASSWORD="-a \$HOME \"b\" 'c' \\d $admin_marker"
+RUXBASE_BACKUP_PASSWORD="-e \$(id) \"f\" 'g' \\h $backup_marker"
+RUXBASE_BACKUP_DEST=/srv/offsite
+export RUXBASE_ADMIN_PASSWORD RUXBASE_BACKUP_PASSWORD RUXBASE_BACKUP_DEST
+sudo install -d -m 0700 "$RUXBASE_BACKUP_DEST"
+# replaces the placeholder name of the guide
 export RUXBASE_DOMAIN=vps.test
 echo "127.0.0.1 $RUXBASE_DOMAIN" | sudo tee -a /etc/hosts >/dev/null
 BASE="https://$RUXBASE_DOMAIN"
 
-# what an operator types at the prompts of the guide
-RUXBASE_ADMIN_PASSWORD="$(openssl rand -hex 16)"
-RUXBASE_BACKUP_PASSWORD="$(openssl rand -hex 16)"
-RUXBASE_BACKUP_DEST=/srv/offsite
-export RUXBASE_ADMIN_PASSWORD RUXBASE_BACKUP_PASSWORD RUXBASE_BACKUP_DEST
-sudo install -d -m 0700 "$RUXBASE_BACKUP_DEST"
+trust_certificate() {
+  sudo cat "$1" >"$work/ca.pem"
+  export CURL_CA_BUNDLE="$work/ca.pem"
+}
 
-step database
-step build
-step install
-step env-file
-step unit
-wait_ready
-check "the server printed the installer link"
-link=""
-for _ in $(seq 1 20); do
-  # the link is printed after the server starts to answer
-  if sudo journalctl -u ruxbase --no-pager | grep -c pbinstall >/dev/null; then
-    link=1
-    break
-  fi
-  sleep 1
-done
-[[ -n "$link" ]] || fail "no installer link in the log"
+start_systemd() {
+  step packages
+  step values
+  export RUXBASE_DOMAIN=vps.test # the block sets the placeholder
+  step database
+  step build
+  step install
+  step env-file
+  step unit
+  wait_ready
+  check "the server printed the installer link"
+  local link=""
+  for _ in $(seq 1 20); do
+    # the link is printed after the server starts to answer
+    if sudo journalctl -u ruxbase --no-pager | grep -c pbinstall >/dev/null; then
+      link=1
+      break
+    fi
+    sleep 1
+  done
+  [[ -n "$link" ]] || fail "no installer link in the log"
+  step certificate
+  trust_certificate /etc/ruxbase/tls/fullchain.pem
+  step proxy
+}
 
-step certificate
-sudo cat /etc/ruxbase/tls/fullchain.pem >"$work/ca.pem"
-export CURL_CA_BUNDLE="$work/ca.pem"
-step proxy
+start_compose() {
+  step compose-install
+  step compose-origins
+  # the operator puts the certificate in certs/
+  sudo openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj "/CN=$RUXBASE_DOMAIN" \
+    -addext "subjectAltName=DNS:$RUXBASE_DOMAIN" \
+    -keyout certs/privkey.pem -out certs/fullchain.pem
+  trust_certificate certs/fullchain.pem
+  step compose-proxy
+  wait_ready
+}
+
+"start_$FORM"
 
 check "HTTPS, HSTS and the HTTP redirect"
-headers="$(curl -fsS -D - -o /dev/null "$BASE/api/health?ready")"
+headers="$(curl -fsS --retry 10 --retry-all-errors --retry-delay 1 -D - -o /dev/null "$BASE/api/health?ready")"
 grep -qi '^strict-transport-security:' <<<"$headers" || fail "no HSTS header"
 [[ "$(curl -sS -o /dev/null -w '%{http_code}' "http://$RUXBASE_DOMAIN/api/health")" == "301" ]] ||
   fail "HTTP is not redirected"
 
-step superuser
+if [[ "$FORM" == "compose" ]]; then
+  step compose-superuser
+else
+  step superuser
+fi
 step settings
 
 api() {
-  curl -fsS -H "Authorization: $SUPERUSER_TOKEN" "$@"
+  curl -fsS -H @<(printf 'Authorization: %s\n' "$SUPERUSER_TOKEN") "$@"
 }
 
 login() {
   sleep 4 # the authentication rate limit is enabled
-  SUPERUSER_TOKEN="$(jq -n --arg p "$RUXBASE_ADMIN_PASSWORD" '{identity:"admin@example.com",password:$p}' |
+  SUPERUSER_TOKEN="$(jq -n '{identity:"admin@example.com",password:env.RUXBASE_ADMIN_PASSWORD}' |
     curl -fsS -H "Content-Type: application/json" --data-binary @- \
       "$BASE/api/collections/_superusers/auth-with-password" | jq -er .token)"
 }
@@ -231,13 +288,18 @@ attributes="$(sql "SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, ro
 [[ "$(sql "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = 'ruxbase' AND usename IS NOT NULL AND usename <> 'postgres'")" == "ruxbase_app" ]] ||
   fail "the server does not connect as ruxbase_app"
 
-check "the application and database ports listen on loopback only"
+check "the application and database ports are not reachable from outside"
 address="$(hostname -I | awk '{print $1}')"
 [[ -n "$address" && "$address" != 127.* ]] || fail "no external address to test from"
 for port in 8090 5432; do
-  listeners="$(sudo ss -ltnH "sport = :$port" | awk '{print $4}')"
-  [[ -n "$listeners" ]] || fail "nothing listens on port $port"
-  if grep -Ev '^(127\.|\[::1\])' <<<"$listeners"; then
+  bound="$(sudo ss -ltnH "sport = :$port" | awk '{print $4}')"
+  # Compose publishes no database port
+  if [[ "$FORM" == "compose" && "$port" == 5432 ]]; then
+    [[ -z "$bound" ]] || fail "the database port is published: $bound"
+    continue
+  fi
+  [[ -n "$bound" ]] || fail "nothing listens on port $port"
+  if grep -Ev '^(127\.|\[::1\])' <<<"$bound"; then
     fail "port $port listens outside loopback"
   fi
   if timeout 3 bash -c "</dev/tcp/$address/$port" 2>/dev/null; then
@@ -303,65 +365,151 @@ backups() {
   sudo find "$RUXBASE_BACKUP_DEST" -type f -name 'cron_*.zip' | sort
 }
 
-step backup-user
-step backup-config
-step backup-run
+if [[ "$FORM" == "compose" ]]; then
+  step compose-backup-user
+  step backup-config
+  step compose-backup-run
+else
+  step backup-user
+  step backup-config
+  step backup-run
+fi
 [[ "$(backups | wc -l)" -eq 1 ]] || fail "no off-host copy of the backup"
 
-step cron
-check "cron runs the backup"
-# run the installed line now instead of at night
-sudo sed -i 's/^17 2 \* \* \* /* * * * * /' /etc/cron.d/ruxbase-backup
-for _ in $(seq 1 75); do
-  [[ "$(backups | wc -l)" -ge 2 ]] && break
+check "a missing destination is not created"
+sleep 4 # the authentication rate limit
+sudo cp -p /etc/ruxbase/backup.conf /etc/ruxbase/backup-missing.conf
+echo 'RUXBASE_BACKUP_DEST=/srv/not-mounted/ruxbase' |
+  sudo tee -a /etc/ruxbase/backup-missing.conf >/dev/null
+status=0
+sudo /usr/local/sbin/ruxbase-backup /etc/ruxbase/backup-missing.conf || status=$?
+[[ "$status" -eq 5 ]] || fail "expected exit code 5, got $status"
+[[ ! -e /srv/not-mounted ]] || fail "the missing destination was created"
+
+verify_restored() {
+  wait_ready
+  check "the restored installation has the same data"
+  login
+  [[ "$(records)" == "$expected_records" ]] || fail "the record count differs after the restore"
+  [[ "$(file_checksum)" == "$checksum" ]] || fail "the file differs after the restore"
+  [[ "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/api/collections/docs/records")" == "403" ]] ||
+    fail "the restricted collection is open after the restore"
+  settings_are_encrypted || fail "the settings are not encrypted after the restore"
+  api -H "Content-Type: application/json" -d '{"title":"after restore"}' -o /dev/null "$BASE/api/collections/docs/records"
+  expected_records="$(records)"
+}
+
+# The guide reads no password back from any log of the host.
+no_password_in_logs() {
+  check "no password is in the logs"
+  local file
+  printf '%s\n' "$admin_marker" "$backup_marker" >"$work/markers"
+  sudo journalctl --no-pager -o verbose >"$work/logs"
+  for file in /var/log/auth.log /var/log/syslog /var/log/ruxbase-backup.log; do
+    if sudo test -f "$file"; then
+      sudo cat "$file" >>"$work/logs"
+    fi
+  done
+  grep -aq 'superuser create' "$work/logs" || fail "the logs don't hold the commands that were run"
+  if grep -aqF -f "$work/markers" "$work/logs"; then
+    fail "a password is in the logs"
+  fi
+}
+
+finish_compose() {
+  RUXBASE_BACKUP_FILE="$(backups | tail -n 1)"
+  export RUXBASE_BACKUP_FILE
+  step compose-new-project
+  step compose-restore
+  verify_restored
+  [[ -n "$(sudo docker volume ls -q -f name=ruxbase-restore_)" ]] || fail "no volumes of the new project"
+
+  check "the upgrade replaces the image and the proxy still answers"
+  RUXBASE_VERSION=next
+  RUXBASE_CHECKOUT="$REPO"
+  step compose-upgrade
+  wait_ready
+  curl -fsS --retry 10 --retry-all-errors --retry-delay 1 -o /dev/null "$BASE/api/health?ready"
+  local container
+  container="$(sudo docker compose ps -q ruxbase)"
+  [[ "$(sudo docker inspect -f '{{.Config.Image}}' "$container")" == "ruxbase:next" ]] ||
+    fail "the application does not run the new image"
+  login
+  [[ "$(records)" == "$expected_records" ]] || fail "records are missing after the upgrade"
+}
+
+finish_systemd() {
+  step cron
+  check "cron runs the backup"
+  # run the installed line now instead of at night
+  sudo sed -i 's/^17 2 \* \* \* /* * * * * /' /etc/cron.d/ruxbase-backup
+  for _ in $(seq 1 75); do
+    [[ "$(backups | wc -l)" -ge 2 ]] && break
+    sleep 2
+  done
+  if [[ "$(backups | wc -l)" -lt 2 ]]; then
+    sudo cat /var/log/ruxbase-backup.log >&2 || true
+    fail "cron did not create a backup"
+  fi
+  sleep 5
+  sudo rm /etc/cron.d/ruxbase-backup
+
+  step metrics-token
+  check "the metrics token reads the documented series"
+  metrics="$(printf 'Authorization: Bearer %s\n' "$(sudo cat /etc/ruxbase/metrics.token)" |
+    curl -fsS -H @- "$BASE/api/ops/metrics?format=prometheus")"
+  for series in ruxbase_db_size_bytes ruxbase_db_pool_wait_count; do
+    grep -q "^$series" <<<"$metrics" || fail "no $series metric"
+  done
+
+  RUXBASE_BACKUP_FILE="$(backups | tail -n 1)"
+  export RUXBASE_BACKUP_FILE
+
+  check "a failed rename of the old data changes nothing else"
+  sudo mkdir -p /var/lib/ruxbase.old/occupied
+  status=0
+  pasted restore-prepare || status=$?
+  [[ "$status" -ne 0 ]] || fail "the preparation succeeded although the rename failed"
+  [[ -z "$(sudo -u postgres psql -X -qAt -c "SELECT 1 FROM pg_database WHERE datname = 'ruxbase_old'" </dev/null)" ]] ||
+    fail "the database was renamed after the failed rename of the data directory"
+  sudo rmdir /var/lib/ruxbase.old/occupied /var/lib/ruxbase.old
+
+  step restore-prepare
+
+  check "a failed restore leaves the application stopped and the archive in place"
+  good_archive="$RUXBASE_BACKUP_FILE"
+  sudo head -c 1000 "$good_archive" >"$work/damaged.zip"
+  RUXBASE_BACKUP_FILE="$work/damaged.zip"
+  status=0
+  pasted restore || status=$?
+  [[ "$status" -ne 0 ]] || fail "the restore of a damaged archive succeeded"
+  if systemctl is-active --quiet ruxbase; then
+    fail "the application was started after the failed restore"
+  fi
+  sudo test -f /var/lib/restore.zip || fail "the archive was removed after the failed restore"
+  RUXBASE_BACKUP_FILE="$good_archive"
+
+  step restore
+  verify_restored
+
+  check "the server restarts after being killed"
+  sudo systemctl kill --kill-whom=main -s KILL ruxbase
   sleep 2
-done
-if [[ "$(backups | wc -l)" -lt 2 ]]; then
-  sudo cat /var/log/ruxbase-backup.log >&2 || true
-  fail "cron did not create a backup"
-fi
-sleep 5
-sudo rm /etc/cron.d/ruxbase-backup
+  wait_ready
+  [[ "$(systemctl show -p NRestarts --value ruxbase)" -ge 1 ]] || fail "systemd did not restart the server"
+  [[ "$(records)" == "$expected_records" ]] || fail "records are missing after the restart"
 
-step metrics-token
-check "the metrics token reads the documented series"
-metrics="$(printf 'Authorization: Bearer %s\n' "$(sudo cat /etc/ruxbase/metrics.token)" |
-  curl -fsS -H @- "$BASE/api/ops/metrics?format=prometheus")"
-for series in ruxbase_db_size_bytes ruxbase_db_pool_wait_count; do
-  grep -q "^$series" <<<"$metrics" || fail "no $series metric"
-done
+  check "a stop is clean and the services start on boot"
+  sudo systemctl stop ruxbase
+  [[ "$(systemctl show -p Result --value ruxbase)" == "success" ]] || fail "the stop was not clean"
+  sudo systemctl start ruxbase
+  wait_ready
+  for unit in ruxbase nginx postgresql cron; do
+    [[ "$(systemctl is-enabled "$unit")" == "enabled" ]] || fail "$unit is not enabled"
+  done
+  sudo systemd-analyze verify --recursive-errors=no /etc/systemd/system/ruxbase.service
+}
 
-RUXBASE_BACKUP_FILE="$(backups | tail -n 1)"
-export RUXBASE_BACKUP_FILE
-step restore-prepare
-step restore
-wait_ready
-
-check "the restored installation has the same data"
-login
-[[ "$(records)" == "$expected_records" ]] || fail "the record count differs after the restore"
-[[ "$(file_checksum)" == "$checksum" ]] || fail "the file differs after the restore"
-[[ "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/api/collections/docs/records")" == "403" ]] ||
-  fail "the restricted collection is open after the restore"
-settings_are_encrypted || fail "the settings are not encrypted after the restore"
-api -H "Content-Type: application/json" -d '{"title":"after restore"}' -o /dev/null "$BASE/api/collections/docs/records"
-expected_records="$(records)"
-
-check "the server restarts after being killed"
-sudo systemctl kill --kill-whom=main -s KILL ruxbase
-sleep 2
-wait_ready
-[[ "$(systemctl show -p NRestarts --value ruxbase)" -ge 1 ]] || fail "systemd did not restart the server"
-[[ "$(records)" == "$expected_records" ]] || fail "records are missing after the restart"
-
-check "a stop is clean and the services start on boot"
-sudo systemctl stop ruxbase
-[[ "$(systemctl show -p Result --value ruxbase)" == "success" ]] || fail "the stop was not clean"
-sudo systemctl start ruxbase
-wait_ready
-for unit in ruxbase nginx postgresql cron; do
-  [[ "$(systemctl is-enabled "$unit")" == "enabled" ]] || fail "$unit is not enabled"
-done
-sudo systemd-analyze verify --recursive-errors=no /etc/systemd/system/ruxbase.service
-
-echo "test-single-vps: PASS"
+"finish_$FORM"
+no_password_in_logs
+echo "test-single-vps: PASS ($FORM)"

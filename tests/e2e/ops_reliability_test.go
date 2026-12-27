@@ -311,3 +311,29 @@ func TestOps_PrivateSelfHostedInstallerDryRun(t *testing.T) {
 		t.Fatal("Installer overwrote existing .env secrets on second invocation!")
 	}
 }
+
+// the installer must not start the stack of another compose file
+func TestOps_PrivateSelfHostedInstallerRefusesOtherCompose(t *testing.T) {
+	tmpDir := t.TempDir()
+	other, err := os.ReadFile(filepath.Join("..", "..", "compose.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmpDir, "compose.yaml"), other, 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	scriptPath := filepath.Join("..", "..", "scripts", "install-selfhosted.sh")
+	out, err := exec.Command("bash", scriptPath, "--dir", tmpDir, "--dry-run").CombinedOutput()
+	if err == nil {
+		t.Fatalf("Expected the installer to refuse the directory:\n%s", out)
+	}
+
+	entries, err := os.ReadDir(tmpDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("Expected nothing to be written, got %d entries", len(entries))
+	}
+}
