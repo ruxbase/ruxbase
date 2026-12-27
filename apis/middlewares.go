@@ -245,6 +245,7 @@ func loadAuthToken() *hook.Handler[*core.RequestEvent] {
 				rememberAuthLookupFailure(e, err) // ruxbase
 			} else if record != nil {
 				e.Auth = record
+				rememberAuthTokenExpiry(e, token, record) // ruxbase
 			}
 
 			return e.Next()

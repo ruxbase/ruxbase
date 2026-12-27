@@ -15,6 +15,9 @@
   or storage data of an earlier account is still stored (a superuser still can). A new
   migration indexes the storage tables by owner. Collections that keep a user id as plain
   text aren't checked: use relation fields, or don't let sign-up choose ids.
+- **Behaviour change:** a realtime stream is closed when the auth token of its last
+  subscribe request expires. Clients reconnect and subscribe with their current token.
+  See [stream lifetime](docs/REALTIME.md#stream-lifetime).
 - Realtime: a subscriber that stops reading is disconnected. Each message now has one
   minute to be written, so a very large message over a very slow link (for example 5 MB
   below about 85 KB/s) is cut off and can repeat after each reconnect.

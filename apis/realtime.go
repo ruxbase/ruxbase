@@ -120,6 +120,7 @@ func realtimeConnect(e *core.RequestEvent) error {
 		writer := &realtimeWriter{timeout: realtimeWriteTimeout} // ruxbase: every message write has a deadline
 		defer func() {
 			e.App.SubscriptionsBroker().Unregister(ce.Client.Id())
+			realtimeStopAuthExpiry(ce.Client) // ruxbase: after the client is discarded
 			realtimeCleanupClientPresence(e.App, ce.Client.Id())
 			realtimeClientLocks.Delete(ce.Client.Id())
 			// ruxbase: bound also the final flush of the response
@@ -195,11 +196,21 @@ func realtimeConnect(e *core.RequestEvent) error {
 					return nil
 				}
 
+				// ruxbase: nothing is written after the token expired, also
+				// not the messages that are already queued
+				if realtimeExpireClient(ce.Client) {
+					return nil
+				}
+
 				msgEvent := new(core.RealtimeMessageEvent)
 				msgEvent.RequestEvent = ce.RequestEvent
 				msgEvent.Client = ce.Client
 				msgEvent.Message = &msg
 				msgErr := ce.App.OnRealtimeMessageSend().Trigger(msgEvent, func(me *core.RealtimeMessageEvent) error {
+					// ruxbase: checked again because the hooks could have waited
+					if realtimeExpireClient(me.Client) {
+						return errRealtimeAuthExpired
+					}
 					return writer.write(me.Response, me.Client, me.Message) // ruxbase
 				})
 				if msgErr != nil {
@@ -306,8 +317,14 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 			return e.ForbiddenError("Invalid or unauthorized tenant context.", nil)
 		}
 
+		// ruxbase: an expired connection is closing and can't be extended: the
+		// client has to reconnect so that the events it didn't get are replayed
+		if realtimeExpireClient(e.Client) {
+			return e.NotFoundError("Missing or invalid client id.", nil)
+		}
+
 		// update auth state
-		e.Client.Set(RealtimeClientAuthKey, e.Auth)
+		realtimeBindClientAuth(e.Client, e.Auth, authTokenExpiry(e.RequestEvent)) // ruxbase
 		e.Client.Set(RealtimeClientTenantKey, activeTenant)
 
 		// unsubscribe from any previous existing subscriptions
@@ -1490,7 +1507,7 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 // message (including post-commit delete messages). This is not an atomic
 // database-revocation/SSE-write fence; already queued bytes cannot be recalled.
 func realtimeDeliveryAuthorized(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string) bool {
-	if client.IsDiscarded() || !client.HasSubscription(sub) {
+	if client.IsDiscarded() || !client.HasSubscription(sub) || realtimeExpireClient(client) {
 		return false
 	}
 	current, authorized := realtimeRefreshClientAuthForTenant(app, client, tenant)

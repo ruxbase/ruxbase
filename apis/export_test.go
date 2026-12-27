@@ -8,6 +8,7 @@ import (
 
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/core/cluster"
+	"github.com/AbdullahZaher/ruxbase/tools/subscriptions"
 )
 
 // RealtimeJournalHorizons exports realtimeJournalHorizons for the tests.
@@ -134,4 +135,16 @@ func SetRealtimeWriteTimeoutForTest(timeout time.Duration) func() {
 	previous := realtimeWriteTimeout
 	realtimeWriteTimeout = timeout
 	return func() { realtimeWriteTimeout = previous }
+}
+
+// RealtimeExpiryTimerPendingForTest reports whether the auth expiry timer of
+// the client is still pending. It stops the timer.
+func RealtimeExpiryTimerPendingForTest(client subscriptions.Client) bool {
+	expiry, ok := client.Get(realtimeClientAuthExpiryKey).(*realtimeAuthExpiry)
+	if !ok {
+		return false
+	}
+	expiry.mu.Lock()
+	defer expiry.mu.Unlock()
+	return expiry.timer != nil && expiry.timer.Stop()
 }

@@ -110,6 +110,30 @@ SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots
 WHERE database = current_database() AND slot_name LIKE 'ruxbase\_rt\_%';
 ```
 
+## Stream lifetime
+
+The server closes a stream after 30 minutes, after 5 minutes without a message,
+and when the auth token of its last `POST /api/realtime` expires. An
+`OnRealtimeConnectRequest` hook can change the first two.
+
+- At the token expiry the connection is closed, not downgraded to a guest one,
+  and nothing more is written to it, also not messages that were already queued.
+  Events that weren't written are replayed after a reconnect with
+  `Last-Event-ID`, within the limits below.
+- A later `POST /api/realtime` of the same account replaces the expiry with the
+  one of its token. Refreshing a token without subscribing again changes nothing:
+  the stream closes at the expiry of the old token.
+- Reconnect and subscribe with a valid token. A request with an expired token is
+  a guest request, so it receives only what guests can see. The PocketBase
+  JavaScript SDK reconnects by itself with its current token, but without
+  `Last-Event-ID`: reload on `PB_CONNECT` (see below).
+- Auth state that wasn't loaded from the request token, for example set by a
+  custom middleware or hook, has no known expiry and isn't closed because of it.
+  The same applies to service account keys, which don't set an auth record.
+- Each message has one minute to be written, otherwise the stream is closed. An
+  `OnRealtimeMessageSend` hook that writes to the response itself, without calling
+  `e.Next()`, has no such deadline and must set its own.
+
 ## Reconnect, Cursor Replay & Authorization
 
 For the hooks source, the ordered release loop can process independent clients
