@@ -32,6 +32,11 @@
 - Realtime: a subscriber that stops reading is disconnected. Each message now has one
   minute to be written, so a very large message over a very slow link (for example 5 MB
   below about 85 KB/s) is cut off and can repeat after each reconnect.
+- Docs: the restore steps of the [single VPS guide](docs/public/operations/single-vps.md#8-restore)
+  keep the old database and data directory under names with a time, say how to return to them
+  from a stopped preparation or restore, and ask for checks and a backup before anything is
+  removed. The systemd form keeps the service disabled until a restore succeeded. If you followed the earlier steps and have `ruxbase_old` or
+  `/var/lib/ruxbase.old`, see what they hold before you remove them.
 - **Action required for `docker-compose.yml`:** it now requires `POSTGRES_PASSWORD` and
   publishes the application on `127.0.0.1` only. An existing database volume keeps the
   password it was created with: set that one as `POSTGRES_PASSWORD`, or change it in the

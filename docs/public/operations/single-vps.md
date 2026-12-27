@@ -394,22 +394,33 @@ dashboard restore does not restore the database. You need the archive **and** th
 disk space for the extracted archive, and with the same or a newer Ruxbase version than
 the one that made the backup. Practise this every month.
 
+The old data is kept aside under its own name. **No command before "Clean up" deletes
+it.** After an interrupted preparation or restore, the old copy can be the only valid copy of
+your data: read [if it stopped](#if-the-preparation-or-restore-stopped) before you remove
+anything.
+
 Choose the archive:
 
 ```sh
 read -rp 'Backup archive: ' RUXBASE_BACKUP_FILE && export RUXBASE_BACKUP_FILE
 ```
 
-**Compose**, in the installation directory (on a new host: step 3a first, with the old `.env`
-secrets, but start only `postgres`). To keep the old data while you restore on the same host,
-first stop the old stack and give the restore a project name that was never used, which gives
-new empty volumes. The last `COMPOSE_PROJECT_NAME` line in `.env` names the installation from
-then on; `backup.conf` and the other commands need no change. Run this block once for each
-restore, not again to repeat a failed one:
+### Compose restore
+
+In the installation directory (on a new host: step 3a first, with the old `.env` secrets, but
+start only `postgres`). To keep the old data while you restore on the same host, first stop
+the old stack and give the restore a project name that was never used, which gives new empty
+volumes. The last `COMPOSE_PROJECT_NAME` line in `.env` names the installation from then on;
+`backup.conf` and the other commands need no change. Run this block once for each restore,
+not again to repeat a failed one. **Write down the project name it prints:** it is the old
+installation.
 
 <!-- vps-test: compose-new-project -->
 ```sh
-sudo docker compose --profile proxy stop &&
+RUXBASE_OLD_PROJECT="$(sudo docker compose config --format json | jq -er .name)" &&
+  export RUXBASE_OLD_PROJECT &&
+  echo "Old project, kept: $RUXBASE_OLD_PROJECT" &&
+  sudo docker compose --profile proxy stop &&
   printf '\nCOMPOSE_PROJECT_NAME=ruxbase-restore-%s\n' "$(date -u +%Y%m%d%H%M%S)" |
   sudo tee -a .env >/dev/null
 ```
@@ -418,7 +429,8 @@ Then restore and start:
 
 <!-- vps-test: compose-restore -->
 ```sh
-sudo docker compose up -d --wait postgres &&
+sudo docker compose --profile proxy stop &&
+  sudo docker compose up -d --wait postgres &&
   sudo install -m 0400 -o 10001 -g 10001 "$RUXBASE_BACKUP_FILE" /root/restore.zip &&
   sudo docker compose run --rm --no-deps -v /root/restore.zip:/restore/backup.zip:ro ruxbase \
     restore /restore/backup.zip --yes \
@@ -428,50 +440,246 @@ sudo docker compose up -d --wait postgres &&
   sudo rm /root/restore.zip
 ```
 
-The volumes of earlier projects keep their data and use disk space. `sudo docker volume ls`
-lists them by project name (the first installation is `ruxbase-prod`). After you have checked
-the restored data, you can delete an old project with its data:
-`sudo docker compose -p OLD_NAME --profile proxy down --volumes`. Never give it the current name.
+### systemd restore
 
-**systemd**, in the checkout (on a new host: steps 3b.1 to 3b.6 first, with the old encryption
-key). Keep the old data aside and create an empty database and data directory:
+In the checkout (on a new host: steps 3b.1 to 3b.6 first, with the old encryption key). The
+preparation checks first and changes nothing if an earlier copy is in the way. Then it
+renames the database and the data directory with the current UTC time in their names,
+`ruxbase_old_TIME` and `/var/lib/ruxbase.old-TIME`, and creates empty ones. **Write down the
+names it prints.**
 
 <!-- vps-test: restore-prepare -->
 ```sh
-sudo systemctl stop ruxbase &&
-  sudo mv -T /var/lib/ruxbase /var/lib/ruxbase.old &&
+export RUXBASE_OLD="$(date -u +%Y%m%d%H%M%S)"
+RUXBASE_STATE="$(sudo -u postgres psql -X -qAt -v ON_ERROR_STOP=1 -d ruxbase -c \
+  "SELECT CASE WHEN to_regclass('public._collections') IS NULL THEN 'ruxbase holds no installation'
+   WHEN EXISTS (SELECT FROM pg_database WHERE datname IN ('ruxbase_old', 'ruxbase_old_$RUXBASE_OLD'))
+   THEN 'an old database is in the way' ELSE 'ok' END")" &&
+  { [ "$RUXBASE_STATE" = ok ] || { echo "$RUXBASE_STATE" >&2; false; }; } &&
+  sudo test -d /var/lib/ruxbase &&
+  sudo test ! -e /var/lib/ruxbase.old &&
+  sudo test ! -e "/var/lib/ruxbase.old-$RUXBASE_OLD" &&
+  echo "Old copies: database ruxbase_old_$RUXBASE_OLD, directory /var/lib/ruxbase.old-$RUXBASE_OLD" &&
+  sudo rm -f /etc/ruxbase/restored &&
+  sudo systemctl disable --now ruxbase &&
+  sudo -u postgres psql -v ON_ERROR_STOP=1 \
+    -c "ALTER DATABASE ruxbase RENAME TO ruxbase_old_$RUXBASE_OLD" &&
+  sudo mv -T /var/lib/ruxbase "/var/lib/ruxbase.old-$RUXBASE_OLD" &&
   sudo install -d -m 0750 -o ruxbase -g ruxbase /var/lib/ruxbase &&
   sudo -u postgres psql -v ON_ERROR_STOP=1 \
-    -c 'ALTER DATABASE ruxbase RENAME TO ruxbase_old' \
     -c 'CREATE DATABASE ruxbase OWNER ruxbase_app' \
     -c 'REVOKE CONNECT ON DATABASE ruxbase FROM PUBLIC' &&
   sudo -u postgres psql -v ON_ERROR_STOP=1 -d ruxbase \
-    -c 'CREATE EXTENSION vector' -c 'CREATE EXTENSION pgcrypto'
+    -c 'CREATE EXTENSION vector' -c 'CREATE EXTENSION pgcrypto' &&
+  echo "Prepared: ruxbase is empty" ||
+  { echo "STOPPED: don't restore, see 'If the preparation or restore stopped'" >&2; false; }
 ```
 
-Then restore and start:
+The preparation also disables the service, so that a reboot can't start the application on the
+empty or half restored database. The restore and return blocks enable it again.
+
+Only after it ended with `Prepared`, restore and start:
 
 <!-- vps-test: restore -->
 ```sh
-sudo install -m 0400 -o ruxbase "$RUXBASE_BACKUP_FILE" /var/lib/restore.zip &&
+sudo rm -f /etc/ruxbase/restored &&
+  sudo systemctl disable --now ruxbase &&
+  sudo install -m 0400 -o ruxbase "$RUXBASE_BACKUP_FILE" /var/lib/restore.zip &&
   sudo systemd-run --pipe --wait -p User=ruxbase -p EnvironmentFile=/etc/ruxbase/ruxbase.env \
     /usr/local/bin/ruxbase restore /var/lib/restore.zip --yes \
     --dir=/var/lib/ruxbase --encryptionEnv=RUXBASE_ENCRYPTION_KEY &&
-  sudo systemctl start ruxbase &&
+  sudo touch /etc/ruxbase/restored &&
+  sudo systemctl enable --now ruxbase &&
   sudo rm /var/lib/restore.zip
 ```
 
-**If a restore fails or is interrupted, do not start the application.** Fix the cause
-(disk space, permissions, key) and run the same command with the same archive again. After
-a killed process or a host crash, first check that no `pg_restore` is still running; see
-[interrupted restore](/ruxbase/operations/overview/#interrupted-restore). After a restore,
-check record counts, a few files, signing in and that the collections you expect to be
-restricted still are. Remove `ruxbase_old` and `/var/lib/ruxbase.old` only after that.
-
 `ruxbase restore` does not refuse a database that holds data: never run a restore block
-without the step before it that gives an empty target. On systemd, remove both old copies
-before the next restore (`sudo -u postgres dropdb ruxbase_old` and
-`sudo rm -rf /var/lib/ruxbase.old`); the preparation stops while they exist.
+without the step before it that gives an empty target.
+
+### If the preparation or restore stopped
+
+**If a restore fails or is interrupted, do not start the application.** Fix the cause
+(disk space, permissions, key) and run the same restore block with the same archive again.
+After a killed process or a host crash, first check that no `pg_restore` is still running; see
+[interrupted restore](/ruxbase/operations/overview/#interrupted-restore).
+
+To see the state, with commands that change nothing. Compose:
+
+<!-- vps-test: compose-state -->
+```sh
+sudo sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env | tail -n 1
+sudo docker compose ls -a
+sudo docker volume ls
+```
+
+No line from the first command means the project is `ruxbase-prod`. systemd:
+
+<!-- vps-test: restore-state -->
+```sh
+sudo -u postgres psql -X -c "SELECT datname FROM pg_database WHERE datname LIKE 'ruxbase%' ORDER BY 1"
+sudo find /var/lib -maxdepth 1 -name 'ruxbase*'
+systemctl is-active ruxbase || true
+```
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| Compose: the last project name is still the old one | No new project was made | Return to the old project (below) |
+| Compose: the last project name is `ruxbase-restore-…` | The old volumes are unchanged; the new ones can be incomplete | Run the restore block again, or return |
+| systemd: no `ruxbase_old_TIME` and no `ruxbase.old-TIME` | Nothing was renamed | `sudo systemctl enable --now ruxbase` |
+| systemd: `ruxbase_old_TIME` or `ruxbase.old-TIME` exists, and the preparation did not end with `Prepared` | The old data is in the names with `TIME`; where one of the two is missing, that part is still `ruxbase` or `/var/lib/ruxbase` | Return to the old installation, then run the preparation again |
+| systemd: both exist, the preparation ended with `Prepared`, the restore failed | The old data is complete under the names with `TIME` | Run the restore block again, or return |
+
+**Return to the old installation, Compose.** Enter the old project name. The block refuses a
+name that has no volumes:
+
+```sh
+read -rp 'Old project: ' RUXBASE_OLD_PROJECT && export RUXBASE_OLD_PROJECT
+```
+
+<!-- vps-test: compose-return -->
+```sh
+sudo docker volume inspect "${RUXBASE_OLD_PROJECT:?}_postgres_data" \
+    "${RUXBASE_OLD_PROJECT}_ruxbase_data" >/dev/null &&
+  sudo docker compose --profile proxy stop &&
+  printf '\nCOMPOSE_PROJECT_NAME=%s\n' "$RUXBASE_OLD_PROJECT" | sudo tee -a .env >/dev/null &&
+  sudo docker compose --profile proxy up -d --wait &&
+  sudo docker compose --profile proxy restart proxy
+```
+
+**Return to the old installation, systemd.** Enter the time from the names of the old copies:
+
+```sh
+read -rp 'Time in the names of the old copies: ' RUXBASE_OLD && export RUXBASE_OLD
+```
+
+The block works from every state above and can be repeated. It deletes nothing: a new
+database or directory that is in the way is renamed to `ruxbase_unused_TIME` or
+`/var/lib/ruxbase.unused-TIME`.
+
+<!-- vps-test: restore-return -->
+```sh
+{ sudo test -d "/var/lib/ruxbase.old-${RUXBASE_OLD:?}" ||
+    [ "$(sudo -u postgres psql -X -qAt -c \
+      "SELECT 1 FROM pg_database WHERE datname = 'ruxbase_old_$RUXBASE_OLD'")" = 1 ] ||
+    { echo "No old copy with the time $RUXBASE_OLD: nothing was changed" >&2; false; }; } &&
+  sudo rm -f /etc/ruxbase/restored &&
+  sudo systemctl disable --now ruxbase &&
+  sudo -u postgres psql -X -v ON_ERROR_STOP=1 <<SQL &&
+SELECT 'ALTER DATABASE ruxbase RENAME TO ruxbase_unused_$RUXBASE_OLD'
+WHERE EXISTS (SELECT FROM pg_database WHERE datname = 'ruxbase')
+  AND EXISTS (SELECT FROM pg_database WHERE datname = 'ruxbase_old_$RUXBASE_OLD') \gexec
+SELECT 'ALTER DATABASE ruxbase_old_$RUXBASE_OLD RENAME TO ruxbase'
+WHERE EXISTS (SELECT FROM pg_database WHERE datname = 'ruxbase_old_$RUXBASE_OLD') \gexec
+SQL
+  { sudo test ! -d "/var/lib/ruxbase.old-$RUXBASE_OLD" ||
+    { { sudo test ! -e /var/lib/ruxbase ||
+          sudo mv -T /var/lib/ruxbase "/var/lib/ruxbase.unused-$RUXBASE_OLD"; } &&
+        sudo mv -T "/var/lib/ruxbase.old-$RUXBASE_OLD" /var/lib/ruxbase; }; } &&
+  sudo systemctl enable --now ruxbase
+```
+
+An earlier version of this page used the names `ruxbase_old` and `/var/lib/ruxbase.old`, and the
+preparation refuses to run while one of them exists. **Do not remove them before you know
+what they hold:** after an interrupted preparation, `/var/lib/ruxbase.old` can hold the only copy
+of your files. Look at them with the commands above. To keep them and go on, rename them
+(`ALTER DATABASE ruxbase_old RENAME TO ruxbase_old_earlier`, `sudo mv -T
+/var/lib/ruxbase.old /var/lib/ruxbase.old-earlier`).
+
+### Verify before cleanup
+
+Until these checks pass, **the old copy may be your only valid data.** Check all of them:
+
+1. The application runs on the new database and data directory, and nothing uses the old copy
+   (the block below).
+2. The record counts and the number of files are what you expect. The old copy can hold newer
+   data than the backup.
+3. Open some files in the application.
+4. Sign in as a superuser and as an ordinary user.
+5. Request a restricted collection without signing in
+   (`curl -i https://YOUR_DOMAIN/api/collections/NAME/records`): it must be refused or
+   return no records.
+
+Compose, with `RUXBASE_OLD_PROJECT` set to the old project. The block prints the volumes that
+the running application uses, then the counts of the current and of the old project:
+
+<!-- vps-test: compose-verify -->
+```sh
+RUXBASE_PROJECT="$(sudo docker compose config --format json | jq -er .name)" &&
+  [ "${RUXBASE_OLD_PROJECT:?}" != "$RUXBASE_PROJECT" ] &&
+  sudo docker compose ps -q ruxbase |
+    xargs sudo docker inspect -f '{{range .Mounts}}{{println .Name}}{{end}}' &&
+  sudo docker volume inspect "${RUXBASE_OLD_PROJECT}_postgres_data" \
+    "${RUXBASE_OLD_PROJECT}_ruxbase_data" >/dev/null &&
+  sudo docker compose -p "$RUXBASE_OLD_PROJECT" up -d --wait postgres &&
+  for project in "$RUXBASE_PROJECT" "$RUXBASE_OLD_PROJECT"; do
+    echo "== $project"
+    sudo docker compose -p "$project" exec -T postgres \
+      psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d ruxbase <<'SQL'
+SELECT format('SELECT %L, count(*) FROM %I', name, name)
+FROM _collections WHERE type <> 'view' ORDER BY name \gexec
+SQL
+    volume="$(sudo docker volume inspect -f '{{.Mountpoint}}' "${project}_ruxbase_data")"
+    echo "files: $(sudo find "$volume" -path '*/storage/*' -type f | wc -l)"
+  done &&
+  sudo docker compose -p "$RUXBASE_OLD_PROJECT" stop
+```
+
+systemd, with `RUXBASE_OLD` set to the time of the old copy:
+
+<!-- vps-test: restore-verify -->
+```sh
+systemctl is-active ruxbase &&
+  sudo -u postgres psql -X -c "SELECT datname, usename, count(*) AS sessions FROM pg_stat_activity
+    WHERE datname LIKE 'ruxbase%' GROUP BY 1, 2 ORDER BY 1" &&
+  [ "$(sudo -u postgres psql -X -qAt -c \
+    "SELECT count(*) FROM pg_stat_activity WHERE datname = 'ruxbase_old_${RUXBASE_OLD:?}'")" = 0 ] &&
+  [ -z "$(sudo find /proc/[0-9]*/fd -lname "/var/lib/ruxbase.old-$RUXBASE_OLD*" 2>/dev/null)" ] &&
+  echo "The old copy is not in use" &&
+  for database in ruxbase "ruxbase_old_$RUXBASE_OLD"; do
+    echo "== $database"
+    sudo -u postgres psql -X -qAt -v ON_ERROR_STOP=1 -d "$database" <<'SQL'
+SELECT format('SELECT %L, count(*) FROM %I', name, name)
+FROM _collections WHERE type <> 'view' ORDER BY name \gexec
+SQL
+  done &&
+  for directory in /var/lib/ruxbase "/var/lib/ruxbase.old-$RUXBASE_OLD"; do
+    echo "$directory: $(sudo find "$directory" -path '*/storage/*' -type f | wc -l) files"
+  done
+```
+
+### Clean up
+
+The old copies use disk space. Delete one only after the checks above. Both blocks first make a
+fresh backup of the restored system and copy it off the host (step 7), and delete nothing if
+that fails. Set the old project or time again if you use another shell.
+
+Compose. `sudo docker volume ls` lists the volumes of all projects by project name (the first
+installation is `ruxbase-prod`). The block refuses the project in use:
+
+<!-- vps-test: compose-cleanup -->
+```sh
+RUXBASE_PROJECT="$(sudo docker compose config --format json | jq -er .name)" &&
+  [ "${RUXBASE_OLD_PROJECT:?}" != "$RUXBASE_PROJECT" ] &&
+  [ -n "$(sudo docker compose ps -q --status running ruxbase)" ] &&
+  sudo /usr/local/sbin/ruxbase-backup /etc/ruxbase/backup.conf &&
+  sudo docker compose -p "$RUXBASE_OLD_PROJECT" --profile proxy down --volumes
+```
+
+systemd. The block refuses unless the service is enabled and running and the last restore
+succeeded (it leaves `/etc/ruxbase/restored`):
+
+<!-- vps-test: restore-cleanup -->
+```sh
+systemctl is-active --quiet ruxbase &&
+  systemctl is-enabled --quiet ruxbase &&
+  sudo test -f /etc/ruxbase/restored &&
+  sudo /usr/local/sbin/ruxbase-backup /etc/ruxbase/backup.conf &&
+  sudo -u postgres dropdb "ruxbase_old_${RUXBASE_OLD:?}" &&
+  sudo rm -rf "/var/lib/ruxbase.old-${RUXBASE_OLD:?}"
+```
+
+Copies named `unused` come from a return to the old installation and hold what was in the new
+one. Remove them the same way, by their full names, when you know you don't need them.
 
 ## 9. Upgrade and rollback
 
@@ -578,7 +786,7 @@ There is no readiness or HTTP error metric: probe `?ready` and watch the proxy l
 | Start fails with a settings error without any key change | `--encryptionEnv` is missing on an encrypted database |
 | Migration or permission error on start | extensions and RLS roles from `init-db.sql` exist; `ruxbase_app` owns the database |
 | Backup fails | free space on the data volume and in the staging directory; `pg_dump` version |
-| Restore fails or was interrupted | step 8: keep the app stopped and repeat with the same archive |
+| Restore fails or was interrupted | step 8, "If the preparation or restore stopped": keep the app stopped; delete nothing |
 | Realtime disconnects or arrives in bursts | proxy buffering and timeouts, and the expiry of the auth token ([stream lifetime](https://github.com/ruxbase/ruxbase/blob/main/docs/REALTIME.md#stream-lifetime)); clients must reconnect and reload |
 | All clients hit rate limits together | the trusted proxy header is not set |
 | `db_pool_wait` alert | requests waited for a connection since the previous check; look for slow queries before raising `RUXBASE_DB_MAX_CONNS` |
