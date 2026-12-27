@@ -1,0 +1,218 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 131,
+  "role": "secondary",
+  "candidate": {
+    "commit": "af78ac0962bac339d9587504c1c0e3277be2f355",
+    "tree": "9a3a4e830dee7f342abcf484fd1cc389aaa4a468",
+    "base": "5145e47c4d2d2ce3bd5ec313310f1beb2b41ff2b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "a57285c2170ecb201",
+    "invoked_at": "2026-12-27T20:46:26Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930",
+      "a1fd3105a335bec80",
+      "abd9a42c9bc26bc7d"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Realtime token expiry and revoked sessions, login record saves, owner ids at sign-up, storage index migration, error texts and log redaction, restore steps of the single VPS guide, read-only orphan check."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/ai_platform.go",
+    "apis/ai_platform_error_test.go",
+    "apis/export_test.go",
+    "apis/log_redact.go",
+    "apis/log_redact_test.go",
+    "apis/middlewares.go",
+    "apis/middlewares_log_redact_test.go",
+    "apis/realtime.go",
+    "apis/realtime_blockers_test.go",
+    "apis/realtime_broadcast_presence.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_cluster_test.go",
+    "apis/realtime_expiry.go",
+    "apis/realtime_expiry_internal_test.go",
+    "apis/realtime_m07a_security_test.go",
+    "apis/realtime_revocation_test.go",
+    "apis/realtime_revoke.go",
+    "apis/realtime_tenant_join_error_test.go",
+    "apis/realtime_token_expiry_test.go",
+    "apis/realtime_write_deadline.go",
+    "apis/realtime_write_deadline_internal_test.go",
+    "apis/realtime_write_deadline_test.go",
+    "apis/record_auth_confirm_email_test.go",
+    "apis/record_auth_login_identity_test.go",
+    "apis/record_auth_otp_step_test.go",
+    "apis/record_auth_refresh.go",
+    "apis/record_auth_with_oauth2.go",
+    "apis/record_auth_with_otp.go",
+    "apis/record_auth_with_password.go",
+    "apis/record_crud.go",
+    "apis/record_crud_owner_id_test.go",
+    "apis/sql_error.go",
+    "apis/sql_error_text_test.go",
+    "apis/sql_rpc.go",
+    "apis/sql_table_gateway.go",
+    "core/client_error.go",
+    "core/db.go",
+    "core/external_auth_model.go",
+    "core/log_fallback.go",
+    "core/log_fallback_test.go",
+    "core/owned_data.go",
+    "core/record_guard.go",
+    "core/record_login_key.go",
+    "core/record_model.go",
+    "core/record_write.go",
+    "core/sql_query_gateway.go",
+    "core/sql_rpc.go",
+    "docs/COMPATIBILITY.md",
+    "docs/OPERATIONS.md",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "docs/public/operations/single-vps.md",
+    "migrations/1763300000_ruxbase_storage_owner_index.go",
+    "migrations/realtime_capture_pending_index_test.go",
+    "migrations/realtime_hooks_lookup_index_test.go",
+    "scripts/check-orphaned-relations.sql",
+    "scripts/test-single-vps.sh",
+    "tests/e2e/orphaned_relations_check_test.go",
+    "tests/e2e/realtime_authorization_revocation_test.go",
+    "tests/e2e/realtime_broadcast_presence_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-131/a11-secondary.md",
+      "sha256": "d1b7b749e3f6a9550221119b93566c1bb74512407e3a50d4a72b7b2494e62524"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "required CI on this commit, results read: test on PostgreSQL 17 and 18, build, lint, preflight, compose, containment, sdk, secret scan and release snapshot",
+      "outcome": "pass"
+    },
+    {
+      "command": "workflow single-vps-guide, run 52169071489 on this commit: Compose on Ubuntu 24.04, systemd on 24.04 and 26.04; job results and check lines read",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race ./apis, 56 selected tests: token expiry, revoked sessions, write deadline, cluster, tenant join errors, login identity, OTP steps, owner ids, error texts, log redaction (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race ./core, 35 selected tests: armed and guarded writes, clones, external auths, transactions, log fallback (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race ./tests/e2e, 42 selected tests: orphan check, realtime authorization across nodes, broadcast, presence and other realtime tests (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race ./migrations, both realtime index migration tests (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, login record for all four login kinds: saves after a rolled back savepoint, a released savepoint in a rolled back transaction, and saves of clones and of the original state; the response token is valid and the earlier one is not",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, clones of one login record saved at the same time in own transactions: at least one save is stored, the others fail as changed",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, an open transaction holds the changed account while a login hook saves: after a commit the save fails and no valid token is issued, after a rollback the login succeeds",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, 15 rounds of six concurrent logins of one account whose hooks change it: at most one valid token, no server error, no deadlock",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, verification by OTP and OAuth2 with an earlier linked provider: link, password and earlier session are removed, also when hooks save the record",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, subscribe with a cursor while the password, the collection secret, the account or the tenant membership changes: nothing is replayed to the ended session",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, two nodes: an idle stream on the other node closes after a password change, a secret change and the deletion of the account or collection, and stays open after a rolled back secret change",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, concurrent writers during a password change, 8 rounds with 6 streams: every stream closes and no record saved after the change is received",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, migration: down, up with an open writer and two concurrent runners, up again with existing indexes; applied once, reads continue, writes wait",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, orphan check: row versions, transaction counter and catalog are unchanged, a write in its transaction is refused, and a role limited by row level security gets an error instead of a partial result",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet of the changed Go packages, gofmt, and the source hashes in docs/contracts/reference.json",
+      "outcome": "pass"
+    },
+    {
+      "command": "restore blocks of the guide in Docker Compose, run locally",
+      "outcome": "not_run",
+      "reason": "no container engine was used on the review machine; covered by the workflow on this commit"
+    },
+    {
+      "command": "restore blocks of the guide with systemd, run locally",
+      "outcome": "not_run",
+      "reason": "it changes the machine and needs Linux; covered by the workflow on this commit"
+    }
+  ],
+  "findings": [
+    {
+      "id": "S-131-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "The upgrade notes do not say that writes to the storage tables wait while the two indexes are built",
+      "detail": "Migration 1763300000 creates the indexes inside the migration transaction. Reads continue and writes to _storage_objects and _storage_uploads wait until it commits. The pull request text says so, the changelog does not. One sentence for installations with many stored objects would help."
+    },
+    {
+      "id": "S-131-2",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "The Compose clean-up has no record of a successful restore",
+      "detail": "The systemd clean-up requires a file that only a successful restore writes. The Compose clean-up requires that the application runs, that the named project is not the current one and that a new backup succeeds. An operator who starts the application by hand after a failed restore, against the guide, and skips the checks would not be stopped. A marker as in the systemd form would close the difference."
+    },
+    {
+      "id": "S-131-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "The restore blocks do not check that the preparation ended",
+      "detail": "The guide says that a restore block must never run without the step before it, because the restore command does not refuse a database with data. The block itself does not check it. The preparation prints STOPPED or Prepared, and the workflow tests the return from every stopped step."
+    }
+  ],
+  "limitations": [
+    "Own tests and probes ran on macOS with PostgreSQL 18.7 without pgvector and with fsync off. PostgreSQL 17 is covered by CI only.",
+    "The guide's commands were read in full and not run locally.",
+    "A revocation that is made with direct SQL, or whose notification is lost, is observed at the next delivery check, not at once. docs/REALTIME.md says so. Bytes already written cannot be recalled.",
+    "The upgrade from v0.43.4 was tested by reverting and applying the new migration, since the earlier migrations are unchanged from that tag. The old binary was not run.",
+    "The probe with concurrent saves of clones ran without the race detector, because clones share the value object of the password field. That code is unchanged by this pull request.",
+    "The agent certification check of the pull request cannot pass before both records are committed."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-131/a11-secondary.md",
+    "sha256": "d1b7b749e3f6a9550221119b93566c1bb74512407e3a50d4a72b7b2494e62524"
+  }
+}

@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 131,
+  "role": "primary",
+  "candidate": {
+    "commit": "af78ac0962bac339d9587504c1c0e3277be2f355",
+    "tree": "9a3a4e830dee7f342abcf484fd1cc389aaa4a468",
+    "base": "5145e47c4d2d2ce3bd5ec313310f1beb2b41ff2b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "accb6212d350122b0",
+    "invoked_at": "2026-12-27T20:46:26Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930",
+      "a1fd3105a335bec80",
+      "abd9a42c9bc26bc7d"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Realtime stream lifetime, login identity guard, owner id check with index migration, error texts and log redaction, restore guide with its test, read-only relation check, documents."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/ai_platform.go",
+    "apis/ai_platform_error_test.go",
+    "apis/export_test.go",
+    "apis/log_redact.go",
+    "apis/log_redact_test.go",
+    "apis/middlewares.go",
+    "apis/middlewares_log_redact_test.go",
+    "apis/realtime.go",
+    "apis/realtime_blockers_test.go",
+    "apis/realtime_broadcast_presence.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_cluster_test.go",
+    "apis/realtime_expiry.go",
+    "apis/realtime_expiry_internal_test.go",
+    "apis/realtime_m07a_security_test.go",
+    "apis/realtime_revocation_test.go",
+    "apis/realtime_revoke.go",
+    "apis/realtime_tenant_join_error_test.go",
+    "apis/realtime_token_expiry_test.go",
+    "apis/realtime_write_deadline.go",
+    "apis/realtime_write_deadline_internal_test.go",
+    "apis/realtime_write_deadline_test.go",
+    "apis/record_auth_confirm_email_test.go",
+    "apis/record_auth_login_identity_test.go",
+    "apis/record_auth_otp_step_test.go",
+    "apis/record_auth_refresh.go",
+    "apis/record_auth_with_oauth2.go",
+    "apis/record_auth_with_otp.go",
+    "apis/record_auth_with_password.go",
+    "apis/record_crud.go",
+    "apis/record_crud_owner_id_test.go",
+    "apis/sql_error.go",
+    "apis/sql_error_text_test.go",
+    "apis/sql_rpc.go",
+    "apis/sql_table_gateway.go",
+    "core/client_error.go",
+    "core/db.go",
+    "core/external_auth_model.go",
+    "core/log_fallback.go",
+    "core/log_fallback_test.go",
+    "core/owned_data.go",
+    "core/record_guard.go",
+    "core/record_login_key.go",
+    "core/record_model.go",
+    "core/record_write.go",
+    "core/sql_query_gateway.go",
+    "core/sql_rpc.go",
+    "docs/COMPATIBILITY.md",
+    "docs/OPERATIONS.md",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "docs/public/operations/single-vps.md",
+    "migrations/1763300000_ruxbase_storage_owner_index.go",
+    "migrations/realtime_capture_pending_index_test.go",
+    "migrations/realtime_hooks_lookup_index_test.go",
+    "scripts/check-orphaned-relations.sql",
+    "scripts/test-single-vps.sh",
+    "tests/e2e/orphaned_relations_check_test.go",
+    "tests/e2e/realtime_authorization_revocation_test.go",
+    "tests/e2e/realtime_broadcast_presence_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-131/a11-primary.md",
+      "sha256": "b946a742a0fe60bae1eb61d68b00f2cddf445d85139accfef02be9773ba57bc7"
+    },
+    {
+      "ref": "local file (not committed): apis-race.txt",
+      "sha256": "f93c444852e9acaeacb36b034056048334577f2f1a0b358efe3e17f80730a36c"
+    },
+    {
+      "ref": "local file (not committed): checks.txt",
+      "sha256": "7dbd4ea5aaf112e13c379a0578cc485561dfe77a79f57c575991460d2ba89b6a"
+    },
+    {
+      "ref": "local file (not committed): mutations.txt",
+      "sha256": "6c6666ead3742935800f518f4d89b1477aeb061c8194c5d3cea0d65cea578ff9"
+    },
+    {
+      "ref": "local file (not committed): probe-http.go.txt",
+      "sha256": "0eb3c0ff9158165cfa4aec1d3d6c3c97eb85f0fcb5031460462a61e973879833"
+    },
+    {
+      "ref": "local file (not committed): probe-internal.go.txt",
+      "sha256": "17d460fb4fdca1f48426372cfd541508fb5cb4465050bbf4a271bf662c3c2b10"
+    },
+    {
+      "ref": "local file (not committed): relation-check.txt",
+      "sha256": "9b7add0c482c64d4d574145450fc0a7a2b94e1f247409c3ba9bc0cf70119a700"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -race ./apis (realtime, login, OTP, OAuth2, refresh, sign-up, RPC, table gateway, AI, logs), PostgreSQL 18: all tests of the candidate",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./core (guards, record writes, external auth, log fallback), ./migrations, PostgreSQL 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./tests/e2e (relation check, realtime, installer), PostgreSQL 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "own tests: expired token on subscribe, 40 logins in parallel with a password change, 29 address forms",
+      "outcome": "pass"
+    },
+    {
+      "command": "relation check as a role without superuser rights, also with forced row level security",
+      "outcome": "pass"
+    },
+    {
+      "command": "nine single changes that disable one correction each: all detected",
+      "outcome": "pass"
+    },
+    {
+      "command": "workflow single-vps-guide run 52169071489 on this commit: systemd 24.04, systemd 26.04, compose (logs read)",
+      "outcome": "pass"
+    },
+    {
+      "command": "required CI on this commit, including the suites on PostgreSQL 17 and 18",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-1",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "Second account query for streams without a tenant",
+      "detail": "A failed tenant check of such a stream reads the account again; the result is correct, the cost was not measured."
+    },
+    {
+      "id": "A11P-2",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Description of the verified state is broader than the code",
+      "detail": "The token key is compared only when the state is set to verified."
+    },
+    {
+      "id": "A11P-3",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Compose cleanup has no marker of a successful restore",
+      "detail": "It requires a running application and a successful backup; the systemd form also requires the marker."
+    }
+  ],
+  "limitations": [
+    "PostgreSQL 17 and the complete suites were covered by CI only.",
+    "One own test was corrected after a wrong setup and then passed.",
+    "No load test; the index build time on large tables was not measured."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-131/a11-primary.md",
+    "sha256": "b946a742a0fe60bae1eb61d68b00f2cddf445d85139accfef02be9773ba57bc7"
+  }
+}
