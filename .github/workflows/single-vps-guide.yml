@@ -1,0 +1,36 @@
+name: single-vps-guide
+# Not a required check: it follows the single VPS guide on a clean runner.
+on:
+  pull_request:
+    paths:
+      - deploy/single-vps/**
+      - docs/public/operations/single-vps.md
+      - scripts/test-single-vps.sh
+      - .github/workflows/single-vps-guide.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/single-vps/**
+      - docs/public/operations/single-vps.md
+      - scripts/test-single-vps.sh
+      - .github/workflows/single-vps-guide.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  systemd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+      - name: Check the scripts
+        run: shellcheck -S warning scripts/test-single-vps.sh scripts/install-selfhosted.sh deploy/single-vps/backup.sh
+      - name: Follow the guide
+        env:
+          RUXBASE_VPS_TEST: '1'
+        run: scripts/test-single-vps.sh

@@ -1,0 +1,312 @@
+#!/usr/bin/env bash
+# Follows the systemd form of docs/public/operations/single-vps.md on an empty
+# Ubuntu machine and checks the result. The commands are read from the guide
+# (the blocks marked "vps-test"), which in turn use the files of deploy/single-vps.
+#
+#   scripts/test-single-vps.sh --check   # any machine: the blocks exist and parse
+#   RUXBASE_VPS_TEST=1 scripts/test-single-vps.sh
+#
+# The second form CHANGES THE MACHINE (packages, users, services, databases).
+# Run it only on a disposable one, as a user with passwordless sudo and Go.
+#
+# The blocks run in this shell and set the variables used below.
+# shellcheck disable=SC2024,SC2154
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+GUIDE="$REPO/docs/public/operations/single-vps.md"
+BLOCKS="packages values database build install env-file unit certificate proxy \
+superuser settings backup-user backup-config backup-run cron metrics-token \
+restore-prepare restore"
+
+fail() {
+  echo "test-single-vps: $*" >&2
+  exit 1
+}
+
+# block prints the commands of one marked block of the guide.
+block() {
+  awk -v want="<!-- vps-test: $1 -->" '
+    { line = $0; sub(/^[ \t]+/, "", line) }
+    state == 0 && line == want { state = 1; next }
+    state == 1 { if (line != "```sh") exit 2; indent = length($0) - length(line); state = 2; next }
+    state == 2 { if (line == "```") { found = 1; exit } print substr($0, indent + 1) }
+    END { if (!found) exit 3 }
+  ' "$GUIDE"
+}
+
+check_blocks() {
+  local name commands marked expected
+  for name in $BLOCKS; do
+    commands="$(block "$name")" || fail "block $name is missing or malformed in the guide"
+    printf '%s\n' "$commands" | bash -n || fail "block $name does not parse"
+  done
+  marked="$(sed -n 's/^[[:space:]]*<!-- vps-test: \(.*\) -->$/\1/p' "$GUIDE" | sort)"
+  # shellcheck disable=SC2086
+  expected="$(printf '%s\n' $BLOCKS | sort)"
+  [[ "$marked" == "$expected" ]] || fail "the marked blocks of the guide and of this script differ"
+}
+
+check_blocks
+if [[ "${1:-}" == "--check" ]]; then
+  echo "test-single-vps: the blocks of the guide are complete"
+  exit 0
+fi
+
+[[ "${RUXBASE_VPS_TEST:-}" == "1" ]] || fail "set RUXBASE_VPS_TEST=1 on a disposable machine"
+[[ "$(uname -s)" == "Linux" ]] || fail "Linux is required"
+[[ ! -e /etc/ruxbase ]] || fail "/etc/ruxbase exists: this is not an empty machine"
+
+cd "$REPO"
+work="$(mktemp -d)"
+sse_pid=""
+
+cleanup() {
+  local status=$?
+  if [[ -n "$sse_pid" ]]; then
+    kill "$sse_pid" 2>/dev/null || true
+  fi
+  if [[ $status -ne 0 ]]; then
+    echo "--- ruxbase log" >&2
+    sudo journalctl -u ruxbase -n 60 --no-pager 2>/dev/null | grep -v pbinstall >&2 || true
+    echo "--- nginx log" >&2
+    sudo tail -n 20 /var/log/nginx/error.log >&2 2>/dev/null || true
+  fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+step() {
+  echo "== $1"
+  local commands
+  commands="$(block "$1")"
+  eval "$commands"
+}
+
+check() {
+  echo "-- $1"
+}
+
+wait_ready() {
+  for _ in $(seq 1 60); do
+    if curl -fsS -o /dev/null --max-time 5 "http://127.0.0.1:8090/api/health?ready" 2>/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  fail "the server is not ready"
+}
+
+sql() {
+  sudo -u postgres psql -X -qAt -v ON_ERROR_STOP=1 -d ruxbase -c "$1" </dev/null
+}
+
+# A hosted runner ships a PostgreSQL cluster on port 5432; an empty server doesn't.
+if command -v pg_lsclusters >/dev/null 2>&1 && [[ -n "$(pg_lsclusters -h)" ]]; then
+  [[ "${GITHUB_ACTIONS:-}" == "true" ]] || fail "a PostgreSQL cluster exists: this is not an empty machine"
+  pg_lsclusters -h | while read -r version name _; do
+    sudo pg_dropcluster --stop "$version" "$name"
+  done
+fi
+
+step packages
+step values
+# replace the placeholder name of the guide
+export RUXBASE_DOMAIN=vps.test
+echo "127.0.0.1 $RUXBASE_DOMAIN" | sudo tee -a /etc/hosts >/dev/null
+BASE="https://$RUXBASE_DOMAIN"
+
+# what an operator types at the prompts of the guide
+RUXBASE_ADMIN_PASSWORD="$(openssl rand -hex 16)"
+RUXBASE_BACKUP_PASSWORD="$(openssl rand -hex 16)"
+RUXBASE_BACKUP_DEST=/srv/offsite
+export RUXBASE_ADMIN_PASSWORD RUXBASE_BACKUP_PASSWORD RUXBASE_BACKUP_DEST
+sudo install -d -m 0700 "$RUXBASE_BACKUP_DEST"
+
+step database
+step build
+step install
+step env-file
+step unit
+wait_ready
+check "the server printed the installer link"
+sudo journalctl -u ruxbase --no-pager | grep -c pbinstall >/dev/null || fail "no installer link in the log"
+
+step certificate
+sudo cat /etc/ruxbase/tls/fullchain.pem >"$work/ca.pem"
+export CURL_CA_BUNDLE="$work/ca.pem"
+step proxy
+
+check "HTTPS, HSTS and the HTTP redirect"
+headers="$(curl -fsS -D - -o /dev/null "$BASE/api/health?ready")"
+grep -qi '^strict-transport-security:' <<<"$headers" || fail "no HSTS header"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' "http://$RUXBASE_DOMAIN/api/health")" == "301" ]] ||
+  fail "HTTP is not redirected"
+
+step superuser
+step settings
+
+api() {
+  curl -fsS -H "Authorization: $SUPERUSER_TOKEN" "$@"
+}
+
+login() {
+  sleep 4 # the authentication rate limit is enabled
+  SUPERUSER_TOKEN="$(jq -n --arg p "$RUXBASE_ADMIN_PASSWORD" '{identity:"admin@example.com",password:$p}' |
+    curl -fsS -H "Content-Type: application/json" --data-binary @- \
+      "$BASE/api/collections/_superusers/auth-with-password" | jq -er .token)"
+}
+
+settings_are_encrypted() {
+  local stored
+  stored="$(sql "SELECT value::text FROM _params WHERE id = 'settings'")"
+  [[ -n "$stored" && "$stored" != *smtp* && "$stored" != *vps-smtp-marker* ]]
+}
+
+check "settings are applied and stored encrypted"
+api -X PATCH "$BASE/api/settings" -H "Content-Type: application/json" \
+  -d '{"smtp":{"password":"vps-smtp-marker"}}' -o /dev/null
+api "$BASE/api/settings" | jq -e '.rateLimits.enabled and .trustedProxy.headers == ["X-Real-IP"]' >/dev/null ||
+  fail "the settings were not applied"
+settings_are_encrypted || fail "the settings are not stored encrypted"
+
+check "the application role has no elevated attributes"
+attributes="$(sql "SELECT rolsuper, rolbypassrls, rolcreatedb, rolcreaterole, rolreplication FROM pg_roles WHERE rolname = 'ruxbase_app'")"
+[[ "$attributes" == "f|f|f|f|f" ]] || fail "unexpected role attributes: $attributes"
+[[ "$(sql "SELECT DISTINCT usename FROM pg_stat_activity WHERE datname = 'ruxbase' AND usename IS NOT NULL AND usename <> 'postgres'")" == "ruxbase_app" ]] ||
+  fail "the server does not connect as ruxbase_app"
+
+check "the application and database ports listen on loopback only"
+address="$(hostname -I | awk '{print $1}')"
+[[ -n "$address" && "$address" != 127.* ]] || fail "no external address to test from"
+for port in 8090 5432; do
+  listeners="$(sudo ss -ltnH "sport = :$port" | awk '{print $4}')"
+  [[ -n "$listeners" ]] || fail "nothing listens on port $port"
+  if grep -Ev '^(127\.|\[::1\])' <<<"$listeners"; then
+    fail "port $port listens outside loopback"
+  fi
+  if timeout 3 bash -c "</dev/tcp/$address/$port" 2>/dev/null; then
+    fail "port $port is reachable on $address"
+  fi
+done
+timeout 3 bash -c "</dev/tcp/$address/443" || fail "the proxy is not reachable on $address"
+
+check "record create and upload"
+api -X POST "$BASE/api/collections" -H "Content-Type: application/json" -o /dev/null \
+  -d '{"name":"docs","type":"base","fields":[{"name":"title","type":"text"},{"name":"file","type":"file","maxSelect":1,"maxSize":10000000}]}'
+head -c 2000000 /dev/urandom >"$work/upload.bin"
+record="$(api -F title=first -F "file=@$work/upload.bin" "$BASE/api/collections/docs/records")"
+file_path="/api/files/docs/$(jq -er .id <<<"$record")/$(jq -er .file <<<"$record")"
+checksum="$(sha256sum "$work/upload.bin" | cut -d' ' -f1)"
+file_checksum() {
+  api "$BASE$file_path" | sha256sum | cut -d' ' -f1
+}
+[[ "$(file_checksum)" == "$checksum" ]] || fail "the downloaded file differs"
+
+check "a realtime event arrives through the proxy"
+curl -sS -N --max-time 60 "$BASE/api/realtime" >"$work/sse" &
+sse_pid=$!
+client_id=""
+for _ in $(seq 1 20); do
+  client_id="$(sed -n 's/.*"clientId":"\([^"]*\)".*/\1/p' "$work/sse" | head -n 1)"
+  [[ -n "$client_id" ]] && break
+  sleep 0.5
+done
+[[ -n "$client_id" ]] || fail "no realtime connection through the proxy"
+api -X POST "$BASE/api/realtime" -H "Content-Type: application/json" -o /dev/null \
+  -d "{\"clientId\":\"$client_id\",\"subscriptions\":[\"docs/*\"]}"
+event_id="$(api -H "Content-Type: application/json" -d '{"title":"realtime"}' \
+  "$BASE/api/collections/docs/records" | jq -er .id)"
+received=""
+for _ in $(seq 1 20); do
+  if grep -q "$event_id" "$work/sse"; then
+    received=1
+    break
+  fi
+  sleep 0.5
+done
+[[ -n "$received" ]] || fail "the realtime event did not arrive"
+kill "$sse_pid" 2>/dev/null || true
+sse_pid=""
+
+check "repeated sign-ins are limited"
+codes=""
+for _ in 1 2 3 4 5; do
+  codes+="$(curl -sS -o /dev/null -w '%{http_code} ' -H "Content-Type: application/json" \
+    -d '{"identity":"nobody@example.com","password":"not-the-password"}' \
+    "$BASE/api/collections/_superusers/auth-with-password")"
+done
+[[ "$codes" == *429* ]] || fail "no rate limit: $codes"
+sleep 4
+
+records() {
+  api "$BASE/api/collections/docs/records" | jq -er .totalItems
+}
+expected_records="$(records)"
+
+backups() {
+  sudo find "$RUXBASE_BACKUP_DEST" -type f -name 'cron_*.zip' | sort
+}
+
+step backup-user
+step backup-config
+step backup-run
+[[ "$(backups | wc -l)" -eq 1 ]] || fail "no off-host copy of the backup"
+
+step cron
+check "cron runs the backup"
+# run the installed line now instead of at night
+sudo sed -i 's/^17 2 \* \* \* /* * * * * /' /etc/cron.d/ruxbase-backup
+for _ in $(seq 1 75); do
+  [[ "$(backups | wc -l)" -ge 2 ]] && break
+  sleep 2
+done
+if [[ "$(backups | wc -l)" -lt 2 ]]; then
+  sudo cat /var/log/ruxbase-backup.log >&2 || true
+  fail "cron did not create a backup"
+fi
+sleep 5
+sudo rm /etc/cron.d/ruxbase-backup
+
+step metrics-token
+check "the metrics token reads the documented series"
+metrics="$(printf 'Authorization: Bearer %s\n' "$(sudo cat /etc/ruxbase/metrics.token)" |
+  curl -fsS -H @- "$BASE/api/ops/metrics?format=prometheus")"
+for series in ruxbase_db_size_bytes ruxbase_db_pool_wait_count; do
+  grep -q "^$series" <<<"$metrics" || fail "no $series metric"
+done
+
+RUXBASE_BACKUP_FILE="$(backups | tail -n 1)"
+export RUXBASE_BACKUP_FILE
+step restore-prepare
+step restore
+wait_ready
+
+check "the restored installation has the same data"
+login
+[[ "$(records)" == "$expected_records" ]] || fail "the record count differs after the restore"
+[[ "$(file_checksum)" == "$checksum" ]] || fail "the file differs after the restore"
+[[ "$(curl -sS -o /dev/null -w '%{http_code}' "$BASE/api/collections/docs/records")" == "403" ]] ||
+  fail "the restricted collection is open after the restore"
+settings_are_encrypted || fail "the settings are not encrypted after the restore"
+api -H "Content-Type: application/json" -d '{"title":"after restore"}' -o /dev/null "$BASE/api/collections/docs/records"
+expected_records="$(records)"
+
+check "the server restarts after being killed"
+sudo systemctl kill --kill-whom=main -s KILL ruxbase
+sleep 2
+wait_ready
+[[ "$(systemctl show -p NRestarts --value ruxbase)" -ge 1 ]] || fail "systemd did not restart the server"
+[[ "$(records)" == "$expected_records" ]] || fail "records are missing after the restart"
+
+check "a stop is clean and the services start on boot"
+sudo systemctl stop ruxbase
+[[ "$(systemctl show -p Result --value ruxbase)" == "success" ]] || fail "the stop was not clean"
+sudo systemctl start ruxbase
+wait_ready
+for unit in ruxbase nginx postgresql cron; do
+  [[ "$(systemctl is-enabled "$unit")" == "enabled" ]] || fail "$unit is not enabled"
+done
+sudo systemd-analyze verify /etc/systemd/system/ruxbase.service
+
+echo "test-single-vps: PASS"

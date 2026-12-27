@@ -135,3 +135,11 @@ func TestCLI_DeployGuidanceIsEffective(t *testing.T) {
 		t.Fatal("expected a failure with a wrong encryption key")
 	}
 }
+
+// The clean machine test reads its commands from the single VPS guide.
+func TestCLI_SingleVPSGuideBlocks(t *testing.T) {
+	script := filepath.Join("..", "..", "scripts", "test-single-vps.sh")
+	if out, err := exec.Command("bash", script, "--check").CombinedOutput(); err != nil {
+		t.Fatalf("the guide and the script differ: %v\n%s", err, out)
+	}
+}
