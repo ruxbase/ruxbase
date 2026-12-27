@@ -45,7 +45,9 @@ DEPLOY_SOURCE="$REPO_ROOT/deploy/single-vps"
 # started instead of the production stack.
 if [[ -e "$TARGET_DIR/compose.yaml" ]] && ! cmp -s "$TARGET_DIR/compose.yaml" "$DEPLOY_SOURCE/compose.yaml"; then
   echo "Error: $TARGET_DIR holds a different compose.yaml. Nothing was written." >&2
-  echo "Use an empty directory: $0 --dir /opt/ruxbase" >&2
+  echo "New installation: use an empty directory, $0 --dir /opt/ruxbase" >&2
+  echo "Existing installation: don't run the installer, upgrade as in step 9 of" >&2
+  echo "docs/public/operations/single-vps.md. New secrets would not match its database." >&2
   exit 1
 fi
 

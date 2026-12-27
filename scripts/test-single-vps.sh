@@ -423,10 +423,28 @@ no_password_in_logs() {
 finish_compose() {
   RUXBASE_BACKUP_FILE="$(backups | tail -n 1)"
   export RUXBASE_BACKUP_FILE
+  local backup_records="$expected_records" first_project first_records
   step compose-new-project
   step compose-restore
+  verify_restored # writes a record that is newer than the backup
+  first_project="$(sudo sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env | tail -n 1)"
+  first_records="$expected_records"
+
+  check "a second restore keeps the data of the first"
+  sleep 1 # the project name holds the time in seconds
+  step compose-new-project
+  step compose-restore
+  expected_records="$backup_records"
   verify_restored
-  [[ -n "$(sudo docker volume ls -q -f name=ruxbase-restore_)" ]] || fail "no volumes of the new project"
+  [[ "$(sudo sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env | tail -n 1)" != "$first_project" ]] ||
+    fail "the second restore used the project of the first"
+  [[ "$(sudo docker volume ls -q -f name="${first_project}_" | wc -l)" -eq 2 ]] ||
+    fail "the volumes of the first restored project are gone"
+  sudo docker compose -p "$first_project" up -d --wait postgres
+  [[ "$(sudo docker compose -p "$first_project" exec -T postgres \
+    psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d ruxbase -c 'SELECT count(*) FROM docs' </dev/null)" == "$first_records" ]] ||
+    fail "the first restored project lost its newer record"
+  sudo docker compose -p "$first_project" stop
 
   check "the upgrade replaces the image and the proxy still answers"
   export RUXBASE_VERSION=next RUXBASE_CHECKOUT="$REPO"
@@ -494,6 +512,14 @@ finish_systemd() {
 
   step restore
   verify_restored
+
+  check "the environment file is not written a second time"
+  local env_sum
+  env_sum="$(sudo sha256sum /etc/ruxbase/ruxbase.env)"
+  status=0
+  RUXBASE_ENCRYPTION_KEY="$(openssl rand -hex 16)" pasted env-file || status=$?
+  [[ "$status" -ne 0 && "$(sudo sha256sum /etc/ruxbase/ruxbase.env)" == "$env_sum" ]] ||
+    fail "the environment file was replaced"
 
   check "the server restarts after being killed"
   sudo systemctl kill --kill-whom=main -s KILL ruxbase

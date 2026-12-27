@@ -157,6 +157,7 @@ sudo docker compose --profile proxy up -d --wait
 
    <!-- vps-test: env-file -->
    ```sh
+   sudo test ! -e /etc/ruxbase/ruxbase.env &&
    sudo install -m 0600 /dev/null /etc/ruxbase/ruxbase.env &&
    sudo tee /etc/ruxbase/ruxbase.env >/dev/null <<EOF
    DATABASE_URL=postgres://ruxbase_app:$RUXBASE_APP_PASSWORD@127.0.0.1:5432/ruxbase?sslmode=disable
@@ -166,6 +167,9 @@ sudo docker compose --profile proxy up -d --wait
    RUXBASE_PG_RESTORE=/usr/lib/postgresql/$PG_MAJOR/bin/pg_restore
    EOF
    ```
+
+   The block does nothing if the file exists, because a new encryption key would make the
+   stored settings unreadable: edit the file instead.
 
    `sslmode=disable` is for PostgreSQL on the same host. For a remote database use
    `sslmode=verify-full`.
@@ -200,7 +204,8 @@ sudo openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj "/CN=$RUXBASE_DOMAI
 ```
 
 With the systemd form, point the proxy at loopback and at your certificate, and remove the
-distribution's default site:
+distribution's default site. Running the block again replaces your changes to
+`/etc/nginx/conf.d/ruxbase.conf`:
 
 <!-- vps-test: proxy -->
 ```sh
@@ -218,6 +223,7 @@ sed -e 's/server ruxbase:8090;/server 127.0.0.1:8090;/' \
 The first start prints a one-time installer link in the log
 (`sudo docker compose logs ruxbase` or `sudo journalctl -u ruxbase`). Open it with your public
 `https://` address in place of the printed one, or create the account from the shell.
+The systemd commands for this need systemd 254 or later.
 
 ```sh
 IFS= read -rsp 'Superuser password: ' RUXBASE_ADMIN_PASSWORD && export RUXBASE_ADMIN_PASSWORD
@@ -396,13 +402,16 @@ read -rp 'Backup archive: ' RUXBASE_BACKUP_FILE && export RUXBASE_BACKUP_FILE
 
 **Compose**, in the installation directory (on a new host: step 3a first, with the old `.env`
 secrets, but start only `postgres`). To keep the old data while you restore on the same host,
-first stop the old stack and give the restore a new project name, which gives new empty
-volumes. The name stays in `.env`:
+first stop the old stack and give the restore a project name that was never used, which gives
+new empty volumes. The last `COMPOSE_PROJECT_NAME` line in `.env` names the installation from
+then on; `backup.conf` and the other commands need no change. Run this block once for each
+restore, not again to repeat a failed one:
 
 <!-- vps-test: compose-new-project -->
 ```sh
 sudo docker compose --profile proxy stop &&
-  echo 'COMPOSE_PROJECT_NAME=ruxbase-restore' | sudo tee -a .env >/dev/null
+  printf '\nCOMPOSE_PROJECT_NAME=ruxbase-restore-%s\n' "$(date -u +%Y%m%d%H%M%S)" |
+  sudo tee -a .env >/dev/null
 ```
 
 Then restore and start:
@@ -418,6 +427,11 @@ sudo docker compose up -d --wait postgres &&
   sudo docker compose --profile proxy restart proxy &&
   sudo rm /root/restore.zip
 ```
+
+The volumes of earlier projects keep their data and use disk space. `sudo docker volume ls`
+lists them by project name (the first installation is `ruxbase-prod`). After you have checked
+the restored data, you can delete an old project with its data:
+`sudo docker compose -p OLD_NAME --profile proxy down --volumes`. Never give it the current name.
 
 **systemd**, in the checkout (on a new host: steps 3b.1 to 3b.6 first, with the old encryption
 key). Keep the old data aside and create an empty database and data directory:
@@ -454,6 +468,11 @@ a killed process or a host crash, first check that no `pg_restore` is still runn
 check record counts, a few files, signing in and that the collections you expect to be
 restricted still are. Remove `ruxbase_old` and `/var/lib/ruxbase.old` only after that.
 
+`ruxbase restore` does not refuse a database that holds data: never run a restore block
+without the step before it that gives an empty target. On systemd, remove both old copies
+before the next restore (`sudo -u postgres dropdb ruxbase_old` and
+`sudo rm -rf /var/lib/ruxbase.old`); the preparation stops while they exist.
+
 ## 9. Upgrade and rollback
 
 Read the [changelog](https://github.com/ruxbase/ruxbase/blob/main/CHANGELOG.md) for
@@ -468,17 +487,19 @@ before and after upgrading from a version without this change.
 2. Compose: keep the previous image. Name the new version and the path of its checkout,
    for example `export RUXBASE_VERSION=next RUXBASE_CHECKOUT="$HOME/ruxbase"`, then run in
    the installation directory. The proxy is restarted because it keeps the address of the
-   replaced container:
+   replaced container. Use a new `RUXBASE_VERSION` each time: building an existing tag again
+   replaces that image:
 
    <!-- vps-test: compose-upgrade -->
    ```sh
    sudo docker build -t "ruxbase:$RUXBASE_VERSION" "$RUXBASE_CHECKOUT" &&
-     echo "RUXBASE_IMAGE=ruxbase:$RUXBASE_VERSION" | sudo tee -a .env >/dev/null &&
+     printf '\nRUXBASE_IMAGE=ruxbase:%s\n' "$RUXBASE_VERSION" | sudo tee -a .env >/dev/null &&
      sudo docker compose --profile proxy up -d --wait &&
      sudo docker compose --profile proxy restart proxy
    ```
 
-   systemd, in the new checkout after building the binary:
+   systemd, in the new checkout after building the binary. Run it once for each upgrade: a
+   second run replaces `ruxbase.previous` with the new binary:
 
    ```sh
    sudo cp -p /usr/local/bin/ruxbase /usr/local/bin/ruxbase.previous &&
