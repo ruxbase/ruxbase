@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 133,
+  "role": "primary",
+  "candidate": {
+    "commit": "dfddf4410229382ae3358799d18182624a945dd2",
+    "tree": "15b91b2f2f3a168b1e5d886dc2637137a7878e97",
+    "base": "91795d820a58f89509fa91abef37dc28a3f2ff4f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "a9fd62fe0dde69d6c",
+    "invoked_at": "2026-12-28T09:17:14Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930",
+      "adec19969401b34e4"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Writes of the identity columns of auth records (email, password, token key, verified state), copies, transactions and rollbacks, tests and documents."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/record_identity_save_test.go",
+    "core/db.go",
+    "core/db_retry.go",
+    "core/db_tx.go",
+    "core/record_identity_base.go",
+    "core/record_identity_copy_test.go",
+    "core/record_identity_save_test.go",
+    "core/record_identity_shared.go",
+    "core/record_identity_state_test.go",
+    "core/record_login_key.go",
+    "core/record_model.go",
+    "core/record_references.go",
+    "core/record_write.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-133/a11-primary.md",
+      "sha256": "e20a15964469a1e013a3b4fc7aee00f2f1411583b97d62aa9b7cb1f45a685107"
+    },
+    {
+      "ref": "local file (not committed): base.log",
+      "sha256": "3feb07a17437ee1068a48f9723370e7d3e83134e980e8fb689e13e544a42265c"
+    },
+    {
+      "ref": "local file (not committed): candidate-pg17.log",
+      "sha256": "db62092bc6490c912d68916ee9e9a084f9c7e4964617d15de95f7a735cade20c"
+    },
+    {
+      "ref": "local file (not committed): candidate-pg18.log",
+      "sha256": "ec8ccb3a68a2ef570525b4af650b4429edd782038735a90489f235b9fcfa1eaf"
+    },
+    {
+      "ref": "local file (not committed): mutations.log",
+      "sha256": "eb2b8faacd0dec3ad78b760910e6cac0e8243a5302ea0f3eadb560baa6e12203"
+    },
+    {
+      "ref": "local file (not committed): single-cases.log",
+      "sha256": "5eddbe5695c8fea07ee2a842477df402d6e71fc9331ecdda9073f3b69593ab13"
+    },
+    {
+      "ref": "local file (not committed): zz_a11p_test.go.txt",
+      "sha256": "e429dae87532677a4b60b000d1e4b922347b3b60d45add90c305c92d7cf00453"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "Own test: pair of email and verified state for plain, armed and IgnoreUnchangedFields saves, copies, second and overlapping saves, PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: 130 random sequences per version with loads, copies, armed saves, changes of all identity columns, renewals of the token key, transactions, savepoints and rollbacks; every stored version is logged and checked, PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: 25 rounds of 7 concurrent saves of copies, outdated, armed and independent instances, PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: save by an earlier completion callback, PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: refused and rolled back email change taken back, model with its own export, save after a rolled back savepoint, own transaction followed by a later change, PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: number modifier shared with a copy together with a password change, and no wait for another account, PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: save through an auxiliary transaction that is rolled back, PostgreSQL 17 and 18, also on the base",
+      "outcome": "fail",
+      "finding": "A11P-7"
+    },
+    {
+      "command": "Own test: token issued from a copy that was saved after its original, PostgreSQL 17 and 18; passes on the base",
+      "outcome": "fail",
+      "finding": "A11P-8"
+    },
+    {
+      "command": "New record tests of the change in core (TestRecordSave*, TestRecordCopy*, TestRecordCopies*), PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "Existing core tests selected by name (guard, armed, token key, superuser, external auth, revocation, transaction, savepoint, retry), PostgreSQL 17 and 18, with -race",
+      "outcome": "pass"
+    },
+    {
+      "command": "API tests selected by name (sign-in with password, OTP and OAuth2, refresh, confirmations, new identity requests), PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Six changed copies of the code (verified rule, shared set, unknown commit, key put back, committed base, order of the callbacks), PostgreSQL 17: the new tests fail for each",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet ./core",
+      "outcome": "pass"
+    },
+    {
+      "command": "Required CI on this commit, read from GitHub: complete suites for PostgreSQL 17 and 18, build, lint, sdk, ui, foundation, compose, quickstart, starter integration, release snapshot, secret scan, trace, Linux and Windows development builds",
+      "outcome": "pass"
+    },
+    {
+      "command": "CI development build on macOS",
+      "outcome": "not_run",
+      "reason": "The job was cancelled after 15 minutes without a recorded step, so it says nothing about the candidate"
+    },
+    {
+      "command": "A lost connection during a commit",
+      "outcome": "not_run",
+      "reason": "The unknown commit result is simulated by an error code in the author's test"
+    },
+    {
+      "command": "Load and performance measurement of the additional row lock",
+      "outcome": "not_run",
+      "reason": "Not part of this review; a save without identity changes takes no lock (author's test)"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "The verified state could be stored for another address than the one it was set for",
+      "detail": "In the earlier commit 3732d68d the email and the verified state were left out of a write independently. They are now decided together on the locked row: a new address is written with the state of the instance, and another change of the state is written only if the row has the address of the instance. The own cases pass for plain, armed and IgnoreUnchangedFields saves, a second save and copies. One armed case that also failed on the base is corrected."
+    },
+    {
+      "id": "A11P-2",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "A completion callback could save a record before its own write was noted as stored",
+      "detail": "The state of the records is now updated before all OnComplete callbacks, and a write whose commit has an unknown result counts as written. The own test passes, and it fails on the base."
+    },
+    {
+      "id": "A11P-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "An instance could keep a generated token key that was never stored",
+      "detail": "If a generated key is left out of the write, the instance gets the key back that it knows to be stored. The own test passes."
+    },
+    {
+      "id": "A11P-4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "A token key supplied by a model's own export was ignored",
+      "detail": "A value that a model's DBExport chooses is written as it is. The own test passes."
+    },
+    {
+      "id": "A11P-5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Missing tests",
+      "detail": "Tests for the pair of email and verified state, an own transaction followed by a later change, unknown commit results, earlier callbacks and the number of attempts were added. They fail when the matching part of the code is removed."
+    },
+    {
+      "id": "A11P-6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Outdated values stay visible in an instance after a plain save",
+      "detail": "A column that the save left out keeps its outdated value in the instance, also for the hooks and events that follow. The stored row is correct. An armed save loads the stored values. For the backlog."
+    },
+    {
+      "id": "A11P-7",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "Saves through the app of an auxiliary transaction that is rolled back",
+      "detail": "Such a save writes the main database at once, but the instance takes it as rolled back together with the auxiliary transaction. If another writer changes the account afterwards, a further save of the same instance can overwrite that change; a new token key is stored then. The base overwrites it in every case, also without a rollback. Record saves normally don't use the auxiliary transaction. For the backlog."
+    },
+    {
+      "id": "A11P-8",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A copy that is saved after its original doesn't get the new token key",
+      "detail": "If a record with a password change and its copy are both saved, the copy's save keeps the stored key, so the original's session stays valid. Tokens issued from the copy instance are refused until it is loaded again. On the base the copy replaced the key of the original instead. The result is on the safe side and the record should be loaded again before a token is issued. For the documents or the backlog."
+    }
+  ],
+  "limitations": [
+    "The macOS CI job did not run on this commit and has to be started again.",
+    "The race detector was used for the selected core tests, not for the API tests.",
+    "A11P-6 to A11P-8 describe behaviour that remains in this candidate.",
+    "This record is no release, deployment or production approval."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-133/a11-primary.md",
+    "sha256": "e20a15964469a1e013a3b4fc7aee00f2f1411583b97d62aa9b7cb1f45a685107"
+  }
+}
