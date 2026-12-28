@@ -16,6 +16,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 )
@@ -29,8 +30,9 @@ type identityBase struct {
 
 // pendingIdentity are the values written by a transaction that isn't completed.
 type pendingIdentity struct {
-	tx     *dbx.Tx
-	values map[string]any
+	tx         *dbx.Tx
+	values     map[string]any
+	rolledBack *atomic.Bool
 }
 
 // keepsIdentity reports whether the rules of this file apply to the record.
@@ -109,11 +111,14 @@ func (m *Record) noteStoredIdentity(app App, data map[string]any) {
 		m.identityBase = &identityBase{}
 	}
 	base := m.identityBase
-	p := &pendingIdentity{appTx(app), values}
+	p := &pendingIdentity{appTx(app), values, new(atomic.Bool)}
 	base.pending = append(base.pending, p)
 
 	app.TxInfo().OnComplete(func(txErr error) error {
 		base.pending = slices.DeleteFunc(base.pending, func(other *pendingIdentity) bool { return other == p })
+		if txErr != nil && !isUnknownCommitError(txErr) {
+			p.rolledBack.Store(true)
+		}
 		// the record may have been loaded again meanwhile
 		if txErr == nil && m.identityBase == base {
 			m.setCommittedBase(values)
@@ -179,24 +184,42 @@ func lockCredentials(txApp App, table string, id any) (*storedCredentials, error
 }
 
 // resolveCredentials sets in data the token key to write on top of the locked
-// values. A new key is also set in the record, so that the tokens that it
-// issues are valid.
+// values, and removes the email and password that were replaced since the
+// record or one of its copies stored them. A new key is also set in the record,
+// so that the tokens that it issues are valid.
 func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *storedCredentials) {
-	email, hasEmail := data[FieldNameEmail]
-	password, hasPassword := data[FieldNamePassword]
-	changed := (hasEmail && !areValuesEqual(email, stored.email)) ||
-		(hasPassword && !areValuesEqual(password, stored.password))
+	shared := m.sharedSet()
+	replaced := func(column string, value, stored any) bool {
+		return !areValuesEqual(value, stored) &&
+			!areValuesEqual(m.baseValue(txApp, column), stored) &&
+			shared.wrote(column, value)
+	}
+
+	changed := false
+	for column, current := range map[string]string{FieldNameEmail: stored.email, FieldNamePassword: stored.password} {
+		value, ok := data[column]
+		switch {
+		case !ok:
+		case replaced(column, value, current):
+			delete(data, column)
+		case !areValuesEqual(value, current):
+			changed = true
+		}
+	}
 
 	key := m.TokenKey()
 	base := m.baseValue(txApp, FieldNameTokenKey)
+	generated := key == m.generatedKey
 
-	// a key that the record changed, and that isn't stored yet
-	if !areValuesEqual(key, base) && key != stored.tokenKey {
-		if areValuesEqual(base, stored.tokenKey) {
+	// a key that the record changed, and not one of a copy that was replaced
+	own := !areValuesEqual(key, base) && !replaced(FieldNameTokenKey, key, stored.tokenKey)
+	if own && key != stored.tokenKey {
+		if areValuesEqual(base, stored.tokenKey) && (changed || !generated) {
 			data[FieldNameTokenKey] = key
 			return
 		}
-		changed = true // replaced meanwhile
+		// a key set by the caller, replaced meanwhile
+		changed = changed || !generated
 	}
 
 	if !changed {
@@ -206,11 +229,23 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 
 	m.RefreshTokenKey()
 	data[FieldNameTokenKey] = m.TokenKey()
+	// a key generated only for another change doesn't have to be stored later
+	if !own || generated {
+		m.generatedKey = m.TokenKey()
+	}
 }
 
-// writeCredentialsChecked runs write in a transaction that holds the row, after
-// data was resolved against its stored values.
-func writeCredentialsChecked(app App, record *Record, model Model, data map[string]any, write func(App) error) error {
+// writeCredentialsChecked runs write, in a transaction that holds the row, after
+// data was resolved against its stored values. written returns the values that
+// write has stored.
+func writeCredentialsChecked(
+	app App,
+	record *Record,
+	model Model,
+	data map[string]any,
+	write func(App) error,
+	written func() map[string]any,
+) error {
 	return app.RunInTransaction(func(txApp App) error {
 		stored, err := lockCredentials(txApp, model.TableName(), model.LastSavedPK())
 		if err != nil {
@@ -219,6 +254,10 @@ func writeCredentialsChecked(app App, record *Record, model Model, data map[stri
 		if stored != nil {
 			record.resolveCredentials(txApp, data, stored)
 		}
-		return write(txApp)
+		if err := write(txApp); err != nil {
+			return err
+		}
+		record.markSharedWrite(txApp, written())
+		return nil
 	})
 }

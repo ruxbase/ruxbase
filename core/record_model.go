@@ -55,6 +55,8 @@ type Record struct {
 	changedIdentity *store.Store[string, bool]
 	loginKey        *loginKey     // shared with the copies
 	identityBase    *identityBase // ruxbase: see record_identity_base.go
+	sharedIdentity  atomic.Value  // ruxbase: *sharedWrites, see record_identity_shared.go
+	generatedKey    string        // ruxbase: a token key generated for an email or password change
 
 	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
 	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
@@ -622,7 +624,7 @@ func (m *Record) PostScan() error {
 	m.originalData = m.FieldsData()
 	// ruxbase: loaded again
 	m.arm, m.modifiers, m.saved, m.derived, m.detached = nil, nil, false, nil, nil
-	m.identityBase = nil
+	m.identityBase, m.sharedIdentity, m.generatedKey = nil, atomic.Value{}, ""
 	if m.changedIdentity != nil {
 		m.changedIdentity = store.New[string, bool](nil)
 		m.loginKey = &loginKey{committed: m.TokenKey()}
@@ -701,6 +703,7 @@ func (m *Record) Fresh() *Record {
 	newRecord.setDerived(derived)
 	newRecord.copyIdentityGuard(m)
 	newRecord.copyIdentityBase(m) // ruxbase
+	m.shareIdentityWrites(newRecord)
 
 	return newRecord
 }
@@ -738,6 +741,7 @@ func (m *Record) Clone() *Record {
 
 	newRecord.copyIdentityGuard(m) // ruxbase: after the data
 	newRecord.copyIdentityBase(m)  // ruxbase
+	m.shareIdentityWrites(newRecord)
 
 	return newRecord
 }
@@ -1567,6 +1571,7 @@ func onRecordSaveExecute(e *RecordEvent) error {
 			}
 
 			// ensure that the token key is regenerated on password change or email change
+			key := e.Record.TokenKey() // ruxbase
 			if e.Record.changedIdentity != nil {
 				e.Record.refreshGuardedTokenKey(lastSavedRecord) // ruxbase
 			} else if e.Record.isArmed() {
@@ -1578,6 +1583,11 @@ func onRecordSaveExecute(e *RecordEvent) error {
 				e.Record.RefreshTokenKey()
 			} else if e.Record.needsNewTokenKey(lastSavedRecord) {
 				e.Record.RefreshTokenKey() // ruxbase
+			}
+
+			// ruxbase: see resolveCredentials
+			if e.Record.keepsIdentity() && e.Record.TokenKey() != key {
+				e.Record.generatedKey = e.Record.TokenKey()
 			}
 		}
 

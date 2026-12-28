@@ -122,8 +122,9 @@ func (w *armedWrite) fast(app App) error {
 		return err
 	}
 	if w.record.changesCredentials(data) {
-		return writeCredentialsChecked(app, w.record, w.model, data, func(txApp App) error {
-			return w.conditional(txApp, data)
+		write := func(txApp App) error { return w.conditional(txApp, data) }
+		return writeCredentialsChecked(app, w.record, w.model, data, write, func() map[string]any {
+			return w.result.stored()
 		})
 	}
 
@@ -217,6 +218,9 @@ func driverValueOf(collection *Collection, field Field, raw any) (any, error) {
 // update returns the updated row, or nil if no row matched.
 func (w *armedWrite) update(app App, data map[string]any, conditions ...dbx.Expression) (*Record, error) {
 	data = maps.Clone(data)
+	if len(data) == 0 { // every change was left out, a statement needs a column
+		data[idColumn] = w.model.LastSavedPK()
+	}
 
 	// see updateRecordRow: the id in the SET list would block the new references
 	if w.record.collection.IsTenantScoped() && len(data) > 1 {
@@ -332,6 +336,7 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 		return nil, nil
 	}
 	w.done(data, replaced, derived, updated)
+	w.record.markSharedWrite(txApp, data)
 	if w.shared {
 		if err := w.record.registerOps(txApp, w.model.TableName(), w.model.LastSavedPK(), ops); err != nil {
 			return nil, err
@@ -437,7 +442,7 @@ func (w *armedWrite) done(data, replaced, derived map[string]any, row *Record) {
 
 // stored returns the written values as the row has them.
 func (r *recordWrite) stored() map[string]any {
-	if r.missing {
+	if r == nil || r.missing {
 		return nil
 	}
 	values := maps.Clone(r.columns)

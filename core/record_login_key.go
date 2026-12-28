@@ -108,9 +108,21 @@ func (m *Record) requireLoginKey(txApp App, table string, id any) error {
 // writeLoginChecked runs write, in a transaction that holds the row if data
 // changes the identity of a guarded record or the credentials of another auth
 // record (see record_identity_base.go).
-func writeLoginChecked(app App, record *Record, model Model, data map[string]any, write func(App) error) error {
+func writeLoginChecked(
+	app App,
+	record *Record,
+	model Model,
+	data map[string]any,
+	write func(App) error,
+	affected *int64,
+) error {
 	if record != nil && record.changesCredentials(data) {
-		return writeCredentialsChecked(app, record, model, data, write)
+		return writeCredentialsChecked(app, record, model, data, write, func() map[string]any {
+			if *affected > 0 {
+				return data
+			}
+			return nil
+		})
 	}
 	if record == nil || !record.writesIdentity(data) {
 		return write(app)
