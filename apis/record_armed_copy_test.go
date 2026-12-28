@@ -235,3 +235,40 @@ func TestRecordCopySaveRejectedByRule(t *testing.T) {
 		env.expect(6)
 	})
 }
+
+// A copy that is inserted again with the same id is a new record: its later
+// saves don't apply the modifier once more.
+func TestRecordCopyInsertedAgain(t *testing.T) {
+	for _, inTx := range []bool{false, true} {
+		t.Run(fmt.Sprintf("tx=%v", inTx), func(t *testing.T) {
+			env := newArmEnv(t)
+			_, copied := env.pair(false)
+			stored, err := env.app.FindRecordById("armed", env.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			save := func(app core.App) error {
+				if err := app.Delete(stored); err != nil {
+					return err
+				}
+				copied.MarkAsNew()
+				copied.Set("doc", "")
+				if err := app.Save(copied); err != nil {
+					return err
+				}
+				copied.Set("title", "again")
+				return app.Save(copied)
+			}
+			if inTx {
+				err = env.app.RunInTransaction(save)
+			} else {
+				err = save(env.app)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			env.expect(6)
+		})
+	}
+}

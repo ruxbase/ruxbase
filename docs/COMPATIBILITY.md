@@ -147,7 +147,8 @@ rule of the request is checked again on the locked row only by a save that appli
 a modifier of the request which no save has stored yet, so such a save can be
 rejected, but a later save isn't rejected because of what the request itself
 changed. A copy that is saved as a new record, or as another row, shares nothing
-anymore. Records loaded separately, for example by two requests, share nothing. In a scoped
+anymore. A value that hook code sets back by hand after such a save is kept;
+the modifier isn't applied again. Records loaded separately, for example by two requests, share nothing. In a scoped
 transaction the role must be able to read and lock the modified columns, and the
 access rules aren't checked again.
 

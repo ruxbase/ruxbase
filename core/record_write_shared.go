@@ -188,12 +188,14 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 	var status string
 	err := runWithSessionRole(txApp, func() error {
 		return txApp.NonconcurrentDB().NewQuery(
-			// the status of a future id is an error, hence the CASE
+			// the status of a future id is an error, hence the CASE. Only the
+			// innermost query reads the table, with qualified columns, so that
+			// no name of its collection or fields can collide.
 			"SELECT [[top]]::text, ([[top]] + [[distance]])::text, CASE WHEN [[distance]] < 2147483648"+
 				" THEN coalesce(pg_xact_status(([[top]] + [[distance]])::text::xid8), 'unknown') ELSE 'unknown' END"+
-				" FROM (SELECT [[top]], mod(xmin::text::bigint - mod([[top]], 4294967296) + 4294967296, 4294967296) AS [[distance]]"+
-				" FROM {{"+table+"}}, (SELECT pg_current_xact_id()::text::bigint AS [[top]]) AS [[t]]"+
-				" WHERE [["+idColumn+"]] = {:id}) AS [[w]]").
+				" FROM (SELECT [[top]], mod([[low]] - mod([[top]], 4294967296) + 4294967296, 4294967296) AS [[distance]]"+
+				" FROM (SELECT [[r]].xmin::text::bigint AS [[low]], pg_current_xact_id()::text::bigint AS [[top]]"+
+				" FROM {{"+table+"}} AS [[r]] WHERE [[r."+idColumn+"]] = {:id}) AS [[v]]) AS [[w]]").
 			Bind(dbx.Params{"id": id}).
 			Row(&writer.top, &writer.sub, &status)
 	})
