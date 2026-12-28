@@ -1,5 +1,12 @@
 ## Unreleased
 
+- **Behaviour change:** every save of the record of an API request, and of its clones,
+  writes only the changed columns, so that later saves by hooks keep what others
+  changed. Records that custom code loads itself write all columns as before. See
+  [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
+- Fixed the success and error hooks, and the removal of uploaded files, of a record
+  saved through the app of an auxiliary transaction: they now follow the outcome of the
+  main database.
 - **Behaviour change:** an update of an auth record writes its email, password, token
   key and verified state only if the instance changed them. A token key that was
   replaced since the instance loaded it isn't written again; if the save changes the

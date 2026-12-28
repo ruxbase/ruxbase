@@ -124,18 +124,21 @@ WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = r.value);
 
 ## Concurrent writes
 
-The first save that an API record update (also in batch and upsert requests)
-makes of its record writes only the columns that the request or its hooks
-changed, and applies the `+` and `-` modifiers on the value stored at the time of
-the write. PocketBase writes all columns from the value that the request read.
-The same applies to the first save of the auth confirmations, OTP and OAuth2 for
-an existing user and to `RevokeUserSession`.
+The record that an API request loads (record update, also in batch and upsert
+requests, the auth confirmations, password, OTP and OAuth2 logins, auth refresh
+and `RevokeUserSession`) and its clones keep the changes of others in every save,
+by hooks too. A save writes only the columns that differ from the values that the
+instance knows to be stored: the loaded ones, the ones that it stored itself and
+the ones that it shows after a commit. The `+` and `-` modifiers of the request,
+and the ones that hooks set on such a record, are applied on the value stored at
+the time of the write. A column that has to be set to the value that the instance
+already knows isn't written; reload the record first. PocketBase writes all
+columns from the value that the request read.
 
-Every later save of the same record instance or of its clones writes all columns,
-as in PocketBase, and so does `app.Save()` in Go and JS. So does every save in a
-transaction with a scoped role. To change a record that
-others change too, reload it inside a transaction before the change. The identity
-columns of auth records are an exception.
+A record that custom code loads itself (eg. `FindRecordById` and `app.Save()` in
+Go or JS) writes all columns in every save, as in PocketBase. To change a record
+that others change too, reload it inside a transaction before the change. The
+identity columns of auth records are an exception.
 
 Every update of an auth record, however it is saved, writes `email`, `password`,
 `tokenKey` and `verified` only if the value differs from the one that the instance
@@ -155,37 +158,35 @@ After a record and its copy with the same password or email change were both sav
 tokens issued from the copy that was saved second are refused until it is reloaded.
 PocketBase writes all columns.
 
-A copy of the record made with `Clone()` or `Fresh()` before that save shares its
-`+` and `-` modifiers. The first save of the record and of each copy, in or
-outside a transaction, locks the row and applies to the stored value only the
-modifiers that no committed save among them has stored (and the ones added to
-that copy alone), so each is stored once and the changes of others are kept. If
-the transaction of a save is rolled back, a later one applies them. Setting a
-field to another value drops its modifiers, and that value is written. A value
-that hook code sets back by hand after such a save is kept, the modifier isn't
-applied again. A copy that is saved as a new record, or as another row, shares
+A copy of the record made with `Clone()` or `Fresh()` shares its unsaved changes
+and its `+` and `-` modifiers. Each modifier is stored once by the record and its
+copies, and a shared change that one of them stored and another writer replaced
+since isn't stored again (it is if the writer set back the loaded value). Such
+saves lock the row. If the transaction of a save is rolled back, a later one
+stores its changes. Setting a field to another value drops its modifiers, and that
+value is written. A copy that is saved as a new record, or as another row, shares
 nothing anymore. Records loaded separately, for example by two requests, share
 nothing.
 
 A save that applies a modifier of the request which no save has stored yet checks
-the update rule of the request again on the locked row, and can be rejected. The
-later saves aren't checked. So if a copy without one of the modifiers (its field was
-set to another value) is saved before the record, the rule also sees what that copy
-stored, and can reject the save of the record. In a scoped transaction the role must
-be able to read and lock the modified columns, and the access rules aren't checked
-again.
+the update rule of the request again on the locked row, and can be rejected. Other
+later saves aren't checked. So if a copy without one of the modifiers (its field
+was set to another value) is saved before the record, the rule also sees what that
+copy stored, and can reject the save of the record. In a transaction with a scoped
+role a save writes the same columns with a plain statement: modifiers are applied
+on the stored value only for shared copies, the role must then be able to read and
+lock the modified columns, and the access rules aren't checked again.
 
 The record of a password, OTP or OAuth2 login of an existing account and of an auth
-refresh is an exception for the `email`, `password`, `tokenKey` and `verified`
+refresh has its own rules for the `email`, `password`, `tokenKey` and `verified`
 columns. Every save of it and of its copies during the request writes such a column
-only if the record changed its value, so that a hook that saves `e.Record` doesn't
-restore values that another request changed meanwhile. A save that changes the
-email, password or token key, or sets `verified` to `true`, fails with `400`, and
-writes nothing, if the stored token key was replaced since the record was loaded or
-last saved by the request. Other changes of the verified state don't fail for that
-reason. A response token signed with a replaced token key stays invalid.
-This doesn't cover a record that a hook puts into `e.Record`, nor an account that
-the same OAuth2 request created. PocketBase writes all columns.
+only if the record changed its value. A save that changes the email, password or
+token key, or sets `verified` to `true`, fails with `400`, and writes nothing, if
+the stored token key was replaced since the record was loaded or last saved by the
+request. Other changes of the verified state don't fail for that reason. A response
+token signed with a replaced token key stays invalid. This doesn't cover a record
+that a hook puts into `e.Record`, nor an account that the same OAuth2 request
+created.
 
 - A response can include a change committed by another request. In a batch
   response the other columns show the value that the request read.
@@ -193,14 +194,10 @@ the same OAuth2 request created. PocketBase writes all columns.
 - An update that overlaps a delete of its record still answers `200`.
 - A hook that sets a modified field to another value replaces the modifier. A
   hook that replaces `e.Record` saves as with `app.Save()`.
-- A modifier that a hook applies to a field without a modifier in the request
-  (`e.Record.Set("n+", 1)`) is computed from the value that the request read and
-  stored as a plain value.
+- A modifier that a hook applies to a field that it has set to another value and
+  not saved yet is computed from that value and stored as a plain value.
 - `field+` is always applied before `field-`. In PocketBase the order of the two
   in one request is random.
-- A second save by a hook can revert a change that another request made between
-  the two saves. Inside one transaction it can also revert a change committed
-  just before the first save.
 - If a hook removes a file that the rolled back transaction had already removed,
   the removal is lost with the rollback: the request answers `200` and the file
   stays.
