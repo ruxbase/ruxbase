@@ -102,7 +102,7 @@ func TestRecordLaterSaveSharedChange(t *testing.T) {
 		expected string
 	}{
 		{"replaced", func(f *patchFixture, r, c *core.Record) { f.foreign("title = 'other'") }, "other"},
-		{"set back by hand", func(f *patchFixture, r, c *core.Record) { f.foreign("title = ''") }, "mine"},
+		{"set back by hand", func(f *patchFixture, r, c *core.Record) { f.foreign("title = ''") }, ""},
 		{"another new value", func(f *patchFixture, r, c *core.Record) {
 			f.foreign("title = 'other'")
 			c.Set("title", "new")

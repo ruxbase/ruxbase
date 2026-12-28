@@ -53,10 +53,11 @@ type Record struct {
 
 	// ruxbase: the changed identity columns of a record guarded by a login (else nil)
 	changedIdentity *store.Store[string, bool]
-	loginKey        *loginKey    // shared with the copies
-	base            *recordBase  // ruxbase: see record_base.go
-	sharedIdentity  atomic.Value // ruxbase: *sharedWrites, see record_identity_shared.go
-	generatedKey    string       // ruxbase: a token key generated for an email or password change
+	loginKey        *loginKey      // shared with the copies
+	base            *recordBase    // ruxbase: see record_base.go
+	changes         *recordChanges // ruxbase: of a request record, see record_change.go
+	sharedIdentity  atomic.Value   // ruxbase: *sharedWrites, see record_identity_shared.go
+	generatedKey    string         // ruxbase: a token key generated for an email or password change
 
 	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
 	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
@@ -628,6 +629,10 @@ func (m *Record) PostScan() error {
 		m.changedIdentity = store.New[string, bool](nil)
 		m.loginKey = &loginKey{committed: m.TokenKey()}
 	}
+	m.changes = nil
+	if m.changedIdentity != nil {
+		m.trackChanges()
+	}
 	m.epoch++
 
 	return nil
@@ -702,6 +707,7 @@ func (m *Record) Fresh() *Record {
 	newRecord.setDerived(derived)
 	newRecord.copyIdentityGuard(m)
 	newRecord.copyBase(m) // ruxbase
+	newRecord.copyChanges(m)
 	m.shareWrites(newRecord)
 
 	return newRecord
@@ -740,6 +746,7 @@ func (m *Record) Clone() *Record {
 
 	newRecord.copyIdentityGuard(m) // ruxbase: after the data
 	newRecord.copyBase(m)          // ruxbase
+	newRecord.copyChanges(m)
 	m.shareWrites(newRecord)
 
 	return newRecord
@@ -931,6 +938,7 @@ func (m *Record) SetRaw(key string, value any) {
 	m.settle()                 // ruxbase
 	m.dropModifier(key, value) // ruxbase
 	m.markIdentityChange(key, value)
+	m.noteChange(key, value)
 	m.data.Set(key, value)
 }
 

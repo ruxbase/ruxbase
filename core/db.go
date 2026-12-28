@@ -297,7 +297,7 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 			if record := recordOfModel(e.Model); record != nil && !isForAuxDB {
 				record.markSaved()
 				record.detachArm(e.App) // the inserted row is independent of copies
-				record.noteStored(e.App, inserted, nil, nil)
+				record.noteStored(e.App, &recordWrite{columns: inserted})
 			}
 
 			return nil
@@ -373,7 +373,6 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			// a request record: see record_write.go. A scoped role keeps the plain
 			// statement, with the same columns.
 			var plainClaim, shared, request bool
-			var ops []*patchOpID // stored by the plain write
 			if record != nil {
 				record.lastWrite = nil
 				request = record.isRequestRecord()
@@ -381,12 +380,12 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 					return app.saveRequestRecord(e.App, e.Model, record, withValidations)
 				}
 				if request {
-					shared = record.sharesModifiers(e.App) || record.sharedSet() != nil
+					shared = record.sharesModifiers(e.App) || record.needsLock(e.App)
 					plainClaim = record.claimArm()
 				}
 			}
 
-			var written map[string]any
+			var written *recordWrite // by the plain statement
 			var settleShared func(written int64) error
 			var affected int64 // of a record write
 			var once bool      // ruxbase: see retryUnlessOnce
@@ -405,16 +404,18 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 						if record != nil {
 							record.omitUnchangedIdentity(data) // ruxbase
-							record.omitBaseValues(e.App, data)
-							ops = allOps(record.pendingModifiers(e.App))
-							written = data
+							written = &recordWrite{columns: data, ops: allOps(record.pendingModifiers(e.App))}
+							written.seq = writeSeq.Add(1)
+							if !shared { // else on the locked row, see replaySharedOps
+								written.changes = record.omitBaseValues(e.App, data, nil)
+							}
 							once = e.App.IsTransactional() && record.changesCredentials(data)
 						}
 
 						return writeLoginChecked(e.App, record, e.Model, data, func(writeApp App) error { // ruxbase
 							if shared {
 								var err error
-								if settleShared, err = app.replaySharedOps(writeApp, e.Model, record, data, withValidations); err != nil {
+								if settleShared, err = app.replaySharedOps(writeApp, e.Model, record, written, withValidations); err != nil {
 									return err
 								}
 							}
@@ -481,15 +482,21 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if plainClaim {
 				record.settlePlainClaim(e.App, err)
 			}
+			// a single statement can have been committed
+			if err != nil && request && written != nil && appTx(e.App) == nil && isOutcomeUnknownError(err) {
+				record.shareUnknown(written, opWriter{}, &writeOutcome{})
+			}
 			if err == nil && record != nil {
 				record.markSaved()
-				record.settleIdentity(e.App, written)
-				if request {
-					// the file field removes only the files of written columns
-					record.lastWrite = &recordWrite{columns: written}
-				}
-				if affected > 0 {
-					record.noteStored(e.App, written, nil, ops)
+				if written != nil {
+					record.settleIdentity(e.App, written.columns)
+					if request {
+						// the file field removes only the files of written columns
+						record.lastWrite = written
+					}
+					if affected > 0 {
+						record.noteStored(e.App, written)
+					}
 				}
 				if record.arm != nil && !record.isArmRow() {
 					record.detachArm(e.App)

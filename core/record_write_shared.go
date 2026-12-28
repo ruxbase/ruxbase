@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/spf13/cast"
@@ -37,7 +38,13 @@ func (m *Record) rowKey() string {
 // isArmRow reports whether the record is still the row for which it was armed
 // (eg. not a copy that is saved as a new record).
 func (m *Record) isArmRow() bool {
-	return !m.IsNew() && m.arm.row == m.rowKey()
+	if m.IsNew() {
+		return false
+	}
+	// as rowKey, without building it: this is asked for every column
+	row, ok := strings.CutPrefix(m.arm.row, m.collection.Id)
+	row, separated := strings.CutPrefix(row, "/")
+	return ok && separated && row == m.lastSavedPK
 }
 
 // detachedArm is the armed state that a record had before it was saved as
@@ -106,27 +113,55 @@ func (f fieldModifier) pending(applied map[*patchOpID]bool) ([]RecordPatchOp, []
 // one and the savepoint of it that wrote the row (the same without a savepoint).
 type opWriter struct{ top, sub string }
 
-// appliedOps returns the operations of the record that are stored. txApp must
-// hold the row lock.
-//
-// An operation is stored if the savepoint that wrote it is committed, or if it
-// is in progress in the current transaction. The writers of other transactions
-// held the row lock until their end or until they rolled their savepoint back.
-func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
-	db := txApp.NonconcurrentDB()
+// writerStatus reports which writes the current transaction sees. It must hold
+// the lock of the row that they wrote.
+type writerStatus struct {
+	db      dbx.Builder
+	current string
+	known   map[opWriter]bool
+}
 
-	var current string
-	if err := db.NewQuery("SELECT pg_current_xact_id()::text").Row(&current); err != nil {
-		return nil, err
+// stored reports whether the savepoint that wrote is committed, or is in
+// progress in the current transaction. The writers of other transactions held
+// the row lock until their end or until they rolled their savepoint back.
+func (w *writerStatus) stored(writer opWriter) (bool, error) {
+	if done, ok := w.known[writer]; ok {
+		return done, nil
+	}
+	if w.current == "" {
+		if err := w.db.NewQuery("SELECT pg_current_xact_id()::text").Row(&w.current); err != nil {
+			return false, err
+		}
+		w.known = map[opWriter]bool{}
 	}
 
+	var status string
+	err := w.db.NewQuery("SELECT coalesce(pg_xact_status({:xid}::text::xid8), 'unknown')").
+		Bind(dbx.Params{"xid": writer.sub}).
+		Row(&status)
+	if err != nil {
+		return false, err
+	}
+
+	done := status == "committed" || (status == "in progress" && writer.top == w.current)
+	if !done && status != "aborted" {
+		return false, fmt.Errorf("unexpected status %q of the transaction that wrote the record", status)
+	}
+	w.known[writer] = done
+
+	return done, nil
+}
+
+// appliedOps returns the operations of the record that are stored. txApp must
+// hold the row lock.
+func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
+	writers := &writerStatus{db: txApp.NonconcurrentDB()}
 	row := m.rowKey()
 
 	m.arm.mu.Lock()
 	registered := maps.Clone(m.arm.applied)
 	m.arm.mu.Unlock()
 
-	stored := map[opWriter]bool{}
 	result := map[*patchOpID]bool{}
 
 	for _, modifier := range m.modifiers {
@@ -135,22 +170,9 @@ func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
 			if !ok {
 				continue
 			}
-			done, checked := stored[writer]
-			if !checked {
-				var status string
-				err := db.NewQuery("SELECT coalesce(pg_xact_status({:xid}::text::xid8), 'unknown')").
-					Bind(dbx.Params{"xid": writer.sub}).
-					Row(&status)
-				if err != nil {
-					return nil, err
-				}
-				switch {
-				case status == "committed", status == "in progress" && writer.top == current:
-					done = true
-				case status != "aborted":
-					return nil, fmt.Errorf("unexpected status %q of the transaction that wrote the record", status)
-				}
-				stored[writer] = done
+			done, err := writers.stored(writer)
+			if err != nil {
+				return nil, err
 			}
 			result[id] = done
 		}
@@ -159,19 +181,12 @@ func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
 	return result, nil
 }
 
-// registerOps remembers that the current transaction wrote the operations to the
-// row. It must be called after the write and before the commit.
+// writerOfRow returns the transaction and savepoint that wrote the row version,
+// or false without one of the current transaction (eg. a deleted row).
 //
-// The savepoint that wrote is read from xmin of the row, which has only the low
-// 32 bits of its id: they are added to the top level id (a savepoint is never
-// older). A row without a version of the current transaction (eg. deleted)
-// registers nothing. It must not be called for a write that didn't change the
-// row, eg. one suppressed by a trigger.
-func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) error {
-	if len(ops) == 0 {
-		return nil
-	}
-
+// The savepoint is read from xmin of the row, which has only the low 32 bits of
+// its id: they are added to the top level id (a savepoint is never older).
+func writerOfRow(txApp App, table string, id any) (opWriter, bool, error) {
 	var writer opWriter
 	var status string
 	err := runWithSessionRole(txApp, func() error {
@@ -188,9 +203,25 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 			Row(&writer.top, &writer.sub, &status)
 	})
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && status != "in progress") {
-		return nil
+		return opWriter{}, false, nil
 	}
 	if err != nil {
+		return opWriter{}, false, err
+	}
+
+	return writer, true, nil
+}
+
+// registerOps remembers that the current transaction wrote the operations to the
+// row. It must be called after the write and before the commit, and not for a
+// write that didn't change the row, eg. one suppressed by a trigger.
+func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) error {
+	if len(ops) == 0 {
+		return nil
+	}
+
+	writer, ok, err := writerOfRow(txApp, table, id)
+	if err != nil || !ok {
 		return err
 	}
 
@@ -209,6 +240,29 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 	return nil
 }
 
+// lockSharedRow locks the row and returns the columns that replaySharedOps reads,
+// or nil if there is none.
+func lockSharedRow(txApp App, model Model, record *Record, data map[string]any) (*Record, error) {
+	read := map[string]bool{}
+	for name := range record.pendingModifiers(txApp) {
+		read[name] = true
+	}
+	if record.sharedSet() != nil {
+		for name := range data {
+			if record.tracks(name) && record.changeableField(name) != nil {
+				read[name] = true
+			}
+		}
+	}
+
+	return scanRecord(record.collection, txApp.NonconcurrentDB().
+		Select(append([]string{idColumn}, slices.Sorted(maps.Keys(read))...)...).
+		From(model.TableName()).
+		AndWhere(dbx.HashExp{idColumn: model.LastSavedPK()}).
+		PostFragment("FOR NO KEY UPDATE").
+		Build())
+}
+
 // replaySharedOps locks the row for a plain write of a scoped role, leaves out
 // the changes that another copy has stored and replaces in data the values of
 // the modified columns. The returned func must be called, in the same
@@ -216,29 +270,17 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 //
 // A scoped role reads only those columns and, as for its other writes, the
 // rules aren't checked again.
-func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data map[string]any, validate bool) (func(written int64) error, error) {
-	read := map[string]bool{}
-	for name := range record.pendingModifiers(txApp) {
-		read[name] = true
-	}
-	if record.sharedSet() != nil {
-		for name := range data {
-			if record.sharesColumn(name) && !slices.Contains(loginIdentityFields, name) {
-				read[name] = true
-			}
-		}
-	}
-
-	row, err := scanRecord(record.collection, txApp.NonconcurrentDB().
-		Select(append([]string{idColumn}, slices.Sorted(maps.Keys(read))...)...).
-		From(model.TableName()).
-		AndWhere(dbx.HashExp{idColumn: model.LastSavedPK()}).
-		PostFragment("FOR NO KEY UPDATE").
-		Build())
+func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plain *recordWrite, validate bool) (func(written int64) error, error) {
+	data := plain.columns
+	row, err := lockSharedRow(txApp, model, record, data)
 	if err != nil || row == nil {
 		return nil, err // without a row the write has nothing to do
 	}
-	record.dropReplaced(txApp, data, row)
+	others, err := record.copyStores(txApp, row)
+	if err != nil {
+		return nil, err
+	}
+	plain.changes = record.omitBaseValues(txApp, data, others)
 
 	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: txApp, plain: true}
 	w.shared = record.sharesModifiers(txApp)
@@ -262,23 +304,32 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 		if written == 0 { // eg. suppressed by a trigger
 			return nil
 		}
-		record.markSharedWrite(txApp, data, nil)
-		if w.shared {
-			if err := record.registerOps(txApp, model.TableName(), model.LastSavedPK(), ops); err != nil {
-				return err
-			}
-		}
-
-		write := record.setStored(txApp, derived)
-		if write != nil {
-			mainTxInfo(txApp).onSettle(func(txErr error) {
-				if txErr != nil {
-					write.rolledBack.Store(true)
-				}
-			})
-		}
-		return nil
+		return w.settlePlain(plain, derived, ops)
 	}, nil
+}
+
+// settlePlain registers the plain write of the locked row and shows the derived
+// values in the record.
+func (w *requestSave) settlePlain(plain *recordWrite, derived map[string]any, ops []*patchOpID) error {
+	txApp, record, table, id := w.writeApp, w.record, w.model.TableName(), w.model.LastSavedPK()
+	if err := record.markSharedWrite(txApp, table, id, plain); err != nil {
+		return err
+	}
+	if w.shared {
+		if err := record.registerOps(txApp, table, id, ops); err != nil {
+			return err
+		}
+	}
+
+	if write := record.setStored(txApp, derived); write != nil {
+		mainTxInfo(txApp).onSettle(func(txErr error) {
+			if txErr != nil {
+				write.rolledBack.Store(true)
+			}
+		})
+	}
+
+	return nil
 }
 
 // appliedOps returns the modifier operations that are stored already. txApp must

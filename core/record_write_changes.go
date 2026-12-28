@@ -15,7 +15,7 @@ import (
 )
 
 // export returns the columns that differ from their base.
-func (w *requestSave) export(app App) (map[string]any, error) {
+func (w *requestSave) export(app App, others *copyStores) (map[string]any, error) {
 	data, err := w.model.(DBExporter).DBExport(app)
 	if err != nil {
 		return nil, err
@@ -27,7 +27,7 @@ func (w *requestSave) export(app App) (map[string]any, error) {
 	}
 
 	w.record.omitUnchangedIdentity(data)
-	w.record.omitBaseValues(app, data)
+	w.changes = w.record.omitBaseValues(app, data, others)
 
 	// a modifier is written even if it doesn't change the base value
 	if pending := w.record.pendingModifiers(app); len(pending) > 0 {
@@ -286,7 +286,10 @@ func (w *requestSave) done(data, replaced, derived map[string]any, row *Record, 
 		derived[FieldNameVerified] = row.GetRaw(FieldNameVerified)
 	}
 
-	w.result = &recordWrite{columns: data, replaced: replaced, derived: derived, row: row, ops: ops}
+	w.result = &recordWrite{
+		columns: data, replaced: replaced, derived: derived, row: row, ops: ops,
+		changes: w.changes, seq: writeSeq.Add(1),
+	}
 }
 
 // stored returns the written values as the row has them.

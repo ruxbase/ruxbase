@@ -44,6 +44,7 @@ func (m *Record) setStored(app App, derived map[string]any) *derivedWrite {
 		}
 		ids[name] = m.modifiers[name].ids
 		m.data.Set(name, value) // keeps the modifiers for a rollback
+		m.keepChange(name)
 	}
 
 	if mainTxInfo(app) == nil || len(derived) == 0 {
@@ -94,12 +95,16 @@ func (m *Record) loader(result *recordWrite) func() {
 			stored := result.row.GetRaw(name)
 			if !sameValue(field, value, stored) {
 				m.data.Set(name, stored)
+				m.keepChange(name)
 			}
-			if m.tracks(name) && !slices.Contains(loginIdentityFields, name) {
-				loaded[name] = baseValue{stored, stored}
-			} else if m.tracks(name) {
-				loaded[name] = baseValue{identityValue(stored), identityValue(stored)}
+			if !m.tracks(name) {
+				continue
 			}
+			known := privateValue(stored)
+			if slices.Contains(loginIdentityFields, name) {
+				known = identityValue(stored)
+			}
+			loaded[name] = baseValue{known, known, result.changes[name], result.seq}
 		}
 		m.addCommittedBase(loaded)
 	}
@@ -109,4 +114,12 @@ func (m *Record) loader(result *recordWrite) func() {
 func (m *Record) markSaved() {
 	m.saved = true
 	m.epoch++
+}
+
+// setStoredValue puts a value that was read from the database in the record,
+// which isn't a change of it.
+func (m *Record) setStoredValue(name string, value any) {
+	m.settle()
+	m.data.Set(name, value)
+	m.keepChange(name)
 }

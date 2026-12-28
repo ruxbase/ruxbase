@@ -131,11 +131,11 @@ func writeLoginChecked(
 	affected *int64,
 ) error {
 	if record != nil && record.changesCredentials(data) {
-		return writeCredentialsChecked(app, record, model, data, write, func() map[string]any {
+		return writeCredentialsChecked(app, record, model, data, write, func() *recordWrite {
 			if *affected > 0 {
-				return data
+				return &recordWrite{columns: data}
 			}
-			return nil
+			return &recordWrite{}
 		})
 	}
 	if record == nil || !record.writesIdentity(data) {

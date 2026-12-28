@@ -12,6 +12,8 @@ import (
 	"github.com/AbdullahZaher/ruxbase/apis"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/auth"
+	"golang.org/x/oauth2"
 )
 
 // other patches the record as a second request, without its hooks.
@@ -249,6 +251,27 @@ func TestRecordLaterSaveOfAuthHooks(t *testing.T) {
 				return e.Next()
 			})
 			env.post("auth-with-otp", `{"otpId":"`+otp.Id+`","password":"123456"}`, "")
+		},
+		"oauth2": func(env *hookEnv) {
+			clientID := registerOAuth2Mock(env.t, func() *oauth2MockProvider {
+				return &oauth2MockProvider{
+					AuthUser: &auth.AuthUser{Id: "later_id", Email: env.user.Email()},
+					Token:    &oauth2.Token{AccessToken: "abc"},
+				}
+			})
+			users := env.user.Collection()
+			users.OAuth2.Enabled = true
+			users.OAuth2.Providers = []core.OAuth2ProviderConfig{{Name: "test", ClientId: clientID, ClientSecret: "x"}}
+			if err := env.app.Save(users); err != nil {
+				env.t.Fatal(err)
+			}
+			env.app.OnRecordAuthWithOAuth2Request().BindFunc(func(e *core.RecordAuthWithOAuth2RequestEvent) error {
+				if err := e.Next(); err != nil {
+					return err
+				}
+				return env.hookSave(env.app, e.Record)
+			})
+			env.post("auth-with-oauth2", `{"provider":"test","code":"1","redirectURL":"https://example.com"}`, "")
 		},
 		"verification": func(env *hookEnv) {
 			env.app.OnRecordConfirmVerificationRequest().BindFunc(func(e *core.RecordConfirmVerificationRequestEvent) error {

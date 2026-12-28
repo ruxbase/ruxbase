@@ -33,6 +33,7 @@ func GuardLoginIdentity(record *Record) {
 		}
 	}
 	record.changedIdentity = changed
+	record.trackChanges()
 	record.loginKey = &loginKey{committed: original.TokenKey()}
 }
 
@@ -175,6 +176,7 @@ type fieldModifier struct {
 func ArmRecordWrite(record *Record) {
 	if record.arm == nil && !record.saved && !record.IsNew() && record.Original().Id != "" {
 		record.arm = &recordArm{row: record.rowKey()}
+		record.trackChanges()
 	}
 }
 
@@ -285,6 +287,8 @@ func (m *Record) restoreDerived(name string, derived, previous any, ids []*patch
 	file, isFile := field.(*FileField)
 	modifier, isModified := m.modifiers[name]
 
+	defer m.keepChange(name) // the change isn't stored, its value can be another
+
 	switch {
 	case isModified && !isFile:
 		// on top of the previous value, unless the modifiers were replaced
@@ -346,11 +350,13 @@ func KeepRecordValues(record *Record, names ...string) (putBack func()) {
 	for i, name := range names {
 		values[i] = record.GetRaw(name)
 	}
+	putChanges := record.keepChanges()
 
 	return func() {
 		for i, name := range names {
 			record.SetRaw(name, values[i])
 		}
+		putChanges()
 	}
 }
 

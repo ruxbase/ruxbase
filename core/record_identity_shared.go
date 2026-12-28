@@ -22,10 +22,14 @@ type sharedWrite struct {
 	rolledBack *atomic.Bool // set when its transaction is rolled back
 }
 
-// sharedWrites are the values written by a record and its copies.
+// sharedWrites are the writes of a record and its copies: the values of the
+// identity columns, and the changes of the other ones (see
+// record_change_shared.go).
 type sharedWrites struct {
-	mu    sync.Mutex
-	marks map[sharedValue][]sharedWrite
+	mu      sync.Mutex
+	marks   map[sharedValue][]sharedWrite
+	changes []changeMark
+	held    atomic.Bool // the record was copied with a value that wasn't stored
 }
 
 // valueKey returns a comparable form of a driver value.
@@ -130,17 +134,20 @@ func (m *Record) shareWrites(clone *Record) {
 	clone.generatedKey = m.generatedKey
 
 	s := m.sharedSet()
-	if s == nil {
-		if !m.holdsChange() {
-			return
-		}
-		s = &sharedWrites{}
-		m.addOpenWrites(s)
-		if !m.sharedIdentity.CompareAndSwap(nil, s) {
+	if s == nil || !s.held.Load() {
+		held := m.holdsChange()
+		// the copies of a request record always share what they store
+		if s == nil && (held || m.isRequestRecord()) {
+			m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
 			s = m.sharedSet()
 		}
+		if held && s.held.CompareAndSwap(false, true) {
+			m.addOpenWrites(s)
+		}
 	}
-	clone.sharedIdentity.Store(s)
+	if s != nil {
+		clone.sharedIdentity.Store(s)
+	}
 }
 
 // addOpenWrites adds the writes of an open transaction that were made before
@@ -155,6 +162,9 @@ func (m *Record) addOpenWrites(s *sharedWrites) {
 		}
 		values, stored := map[string]any{}, map[string]any{}
 		for column, value := range w.values {
+			if !slices.Contains(loginIdentityFields, column) {
+				continue // the copy has them in its base
+			}
 			sent, err := m.driverForm(column, value.sent)
 			row, rowErr := m.driverForm(column, value.stored)
 			if err == nil && rowErr == nil {
@@ -165,68 +175,77 @@ func (m *Record) addOpenWrites(s *sharedWrites) {
 	}
 }
 
-// markSharedWrite registers the written values, row is the written row if it is
-// known. It must be called by the transaction that holds the row, so that a copy
-// which waits for it sees them.
-//
-// Without copies they are registered only if the result of the commit is unknown:
-// then the record doesn't take them as stored and doesn't write them again over a
-// later value.
-func (m *Record) markSharedWrite(txApp App, data map[string]any, row *Record) {
-	written := m.ownValues(data)
-	if len(written) == 0 {
-		return
-	}
-	stored := map[string]any{}
-	if row != nil {
-		for column := range written {
-			if value, err := m.driverForm(column, row.GetRaw(column)); err == nil {
+// identityValues returns the written values that are shared by value.
+func (m *Record) identityValues(write *recordWrite) (values, stored map[string]any) {
+	values, stored = m.ownValues(write.stored()), map[string]any{}
+	for column := range values {
+		if !m.collection.IsAuth() || !slices.Contains(loginIdentityFields, column) {
+			delete(values, column)
+			continue
+		}
+		if write.row != nil {
+			if value, err := m.driverForm(column, write.row.GetRaw(column)); err == nil {
 				stored[column] = value
 			}
 		}
 	}
 
-	rolledBack := new(atomic.Bool)
-	s := m.sharedSet()
-	if s != nil {
-		s.add(written, stored, rolledBack)
+	return values, stored
+}
+
+// share adds the write to the set.
+func (m *Record) share(s *sharedWrites, write *recordWrite, writer opWriter, outcome *writeOutcome) {
+	values, stored := m.identityValues(write)
+	if s.held.Load() {
+		s.add(values, stored, &outcome.rolledBack)
 	}
+	s.addChanges(m.changeMarks(write, writer, outcome))
+}
+
+// shareUnknown registers a write whose commit has an unknown result: the record
+// doesn't take it as stored, and doesn't write it again over a later value.
+func (m *Record) shareUnknown(write *recordWrite, writer opWriter, outcome *writeOutcome) {
+	outcome.unknown.Store(true)
+	m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
+	s := m.sharedSet()
+	s.held.Store(true)
+	m.share(s, write, writer, outcome)
+}
+
+// markSharedWrite registers the write of the row for the copies of the record.
+// It must be called by the transaction that holds the row, so that a copy which
+// waits for it sees it.
+//
+// Without copies it is registered only if the result of the commit is unknown.
+func (m *Record) markSharedWrite(txApp App, table string, id any, write *recordWrite) error {
+	outcome := &writeOutcome{}
+	var writer opWriter
 
 	info := mainTxInfo(txApp)
+	s := m.sharedSet()
+	if s != nil {
+		if info != nil {
+			var err error
+			if writer, _, err = writerOfRow(txApp, table, id); err != nil {
+				return err
+			}
+		}
+		m.share(s, write, writer, outcome)
+	}
 	if info == nil {
-		return
+		return nil
 	}
 	info.onSettle(func(txErr error) {
 		switch {
 		case txErr == nil:
 		case !isUnknownCommitError(txErr):
-			rolledBack.Store(true)
+			outcome.rolledBack.Store(true)
 		case s == nil:
-			m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
-			m.sharedSet().add(written, stored, rolledBack)
+			m.shareUnknown(write, writer, outcome)
+		default:
+			outcome.unknown.Store(true)
 		}
 	})
-}
 
-// dropReplaced removes from data the changes that the record or one of its
-// copies has stored and that were replaced since. row is the locked row. The
-// identity columns have their own rules, see resolveCredentials.
-func (m *Record) dropReplaced(app App, data map[string]any, row *Record) {
-	s := m.sharedSet()
-	if s == nil {
-		return
-	}
-	pending := m.pendingModifiers(app)
-	for name, value := range data {
-		if _, ok := pending[name]; ok || !m.tracks(name) || (m.collection.IsAuth() && slices.Contains(loginIdentityFields, name)) {
-			continue
-		}
-		stored, err := m.driverForm(name, row.GetRaw(name))
-		if err != nil || m.chosenByModel(name, value) || m.equalsBase(app, name, stored) {
-			continue
-		}
-		if s.replaced(name, value, stored) {
-			delete(data, name)
-		}
-	}
+	return nil
 }

@@ -29,7 +29,9 @@ type recordBase struct {
 // baseValue is a stored value in the form of the instance that wrote it and in
 // the one of the database. They differ eg. in the order of the keys of a json.
 type baseValue struct {
-	sent, stored any // raw values
+	sent, stored any        // raw values
+	change       *patchOpID // the last change that the write has taken care of
+	seq          uint64     // of the write (0 for a loaded value)
 }
 
 // baseWrite is what a write has stored. It is shared with the copies that are
@@ -100,7 +102,7 @@ func (m *Record) baseOf(app App, column string) (baseValue, bool) {
 }
 
 func (m *Record) loadedValue(column string) baseValue {
-	return baseValue{m.originalData[column], m.originalData[column]}
+	return baseValue{sent: m.originalData[column], stored: m.originalData[column]}
 }
 
 // driverForm returns the database form of a raw value of the column.
@@ -139,20 +141,6 @@ func (m *Record) equalsBase(app App, column string, value any) bool {
 	}
 
 	return false
-}
-
-// omitBaseValues removes from data the columns that have their base value,
-// except the ones with modifiers that the record hasn't stored yet.
-func (m *Record) omitBaseValues(app App, data map[string]any) {
-	pending := m.pendingModifiers(app)
-	for name, value := range data {
-		if _, ok := pending[name]; ok || !m.tracks(name) {
-			continue
-		}
-		if !m.chosenByModel(name, value) && m.equalsBase(app, name, value) {
-			delete(data, name)
-		}
-	}
 }
 
 // ownValues returns the tracked values of data that the record holds, without
@@ -331,20 +319,28 @@ func (m *Record) copyBase(source *Record) {
 	}
 }
 
-// noteStored remembers the values of data, which app has written to the row,
-// and the modifier operations. row is the written row, if it is known.
-func (m *Record) noteStored(app App, data map[string]any, row *Record, ops []*patchOpID) {
+// noteStored remembers the values that app has written to the row, the modifier
+// operations and the changes that the write has taken care of.
+func (m *Record) noteStored(app App, write *recordWrite) {
+	written := write.stored()
 	values := map[string]baseValue{}
-	for name, value := range m.ownValues(data) {
-		sent := copyFieldValue(m.GetRaw(name))
+	for name, value := range m.ownValues(written) {
+		sent := privateValue(m.GetRaw(name))
 		if slices.Contains(loginIdentityFields, name) && m.collection.IsAuth() {
 			sent = value
 		}
 		stored := sent
-		if row != nil {
-			stored = row.GetRaw(name)
+		if write.row != nil {
+			stored = privateValue(write.row.GetRaw(name))
 		}
-		values[name] = baseValue{sent, stored}
+		values[name] = baseValue{sent, stored, write.changes[name], write.seq}
 	}
-	m.addBase(app, values, ops)
+	for name, change := range write.changes {
+		if _, ok := written[name]; !ok && m.tracks(name) {
+			base, _ := m.baseOf(app, name) // left out, the row keeps its value
+			base.change = change
+			values[name] = base
+		}
+	}
+	m.addBase(app, values, write.ops)
 }

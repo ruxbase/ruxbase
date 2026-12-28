@@ -28,6 +28,8 @@ type recordWrite struct {
 	derived  map[string]any // written values that differ from the instance ones
 	row      *Record        // the stored record after the write (nil if unknown)
 	ops      []*patchOpID   // the stored modifier operations
+	changes  map[string]*patchOpID
+	seq      uint64 // see writeSeq
 }
 
 type requestSave struct {
@@ -37,17 +39,18 @@ type requestSave struct {
 	validate bool
 	writeApp App
 	result   *recordWrite
-	claimed  bool // the first write of an armed record
-	once     bool // a credential write in a transaction of the caller
-	shared   bool // the modifiers are shared with copies, see record_write_shared.go
-	stale    bool // a condition of the single statement didn't match
-	plain    bool // a plain write of a scoped role
+	changes  map[string]*patchOpID // of the exported columns
+	claimed  bool                  // the first write of an armed record
+	once     bool                  // a credential write in a transaction of the caller
+	shared   bool                  // the modifiers are shared with copies, see record_write_shared.go
+	stale    bool                  // a condition of the single statement didn't match
+	plain    bool                  // a plain write of a scoped role
 }
 
 func (app *BaseApp) saveRequestRecord(writeApp App, model Model, record *Record, validate bool) error {
 	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: writeApp}
 	w.shared = record.sharesModifiers(writeApp)
-	lock := w.shared || record.sharedSet() != nil
+	lock := w.shared || record.needsLock(writeApp)
 	w.claimed = record.claimArm()
 
 	if err := w.run(lock); err != nil {
@@ -62,7 +65,7 @@ func (app *BaseApp) saveRequestRecord(writeApp App, model Model, record *Record,
 	w.finish(writeApp, w.result)
 	record.settleIdentity(writeApp, w.result.columns)
 	if !w.result.missing {
-		record.noteStored(writeApp, w.result.stored(), w.result.row, w.result.ops)
+		record.noteStored(writeApp, w.result)
 	}
 
 	return nil
@@ -87,23 +90,28 @@ func (w *requestSave) run(lock bool) error {
 // fast writes with a single statement, on condition that the values from
 // which the written ones were derived are still the stored ones.
 func (w *requestSave) fast(app App) error {
-	data, err := w.export(app)
+	data, err := w.export(app, nil)
 	if err != nil {
 		return err
 	}
 	if w.record.changesCredentials(data) {
 		w.once = app.IsTransactional()
 		write := func(txApp App) error { return w.conditional(txApp, data) }
-		return writeCredentialsChecked(app, w.record, w.model, data, write, func() map[string]any {
-			return w.result.stored()
+		return writeCredentialsChecked(app, w.record, w.model, data, write, func() *recordWrite {
+			return w.result
 		})
 	}
 
 	if err := w.conditional(app, data); err != nil {
+		// a single statement can have been committed
+		if appTx(app) == nil && isOutcomeUnknownError(err) {
+			unknown := &recordWrite{columns: data, changes: w.changes, seq: writeSeq.Add(1)}
+			w.record.shareUnknown(unknown, opWriter{}, &writeOutcome{})
+		}
 		return err
 	}
-	if appTx(app) != nil && !w.result.missing {
-		w.record.markSharedWrite(app, w.result.columns, w.result.row)
+	if (appTx(app) != nil || w.record.sharedSet() != nil) && !w.result.missing {
+		return w.record.markSharedWrite(app, w.model.TableName(), w.model.LastSavedPK(), w.result)
 	}
 
 	return nil
@@ -205,7 +213,9 @@ func (w *requestSave) store(txApp App, data, replaced, derived map[string]any, o
 		return false, nil
 	}
 	w.done(data, replaced, derived, updated, ops)
-	w.record.markSharedWrite(txApp, w.result.stored(), updated)
+	if err := w.record.markSharedWrite(txApp, w.model.TableName(), w.model.LastSavedPK(), w.result); err != nil {
+		return false, err
+	}
 	if !w.shared {
 		return true, nil
 	}
@@ -224,7 +234,12 @@ func (w *requestSave) lockedData(txApp App, row *Record) (map[string]any, error)
 		}
 	}
 
-	data, err := w.export(txApp)
+	others, err := w.record.copyStores(txApp, row)
+	if err != nil {
+		return nil, err
+	}
+
+	data, err := w.export(txApp, others)
 	if err != nil {
 		return nil, err
 	}
@@ -237,8 +252,6 @@ func (w *requestSave) lockedData(txApp App, row *Record) (map[string]any, error)
 			row.Email(), row.GetString(FieldNamePassword + ":hash"), row.TokenKey(),
 		})
 	}
-	w.record.dropReplaced(txApp, data, row)
-
 	return data, nil
 }
 

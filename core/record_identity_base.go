@@ -200,7 +200,7 @@ func writeCredentialsChecked(
 	model Model,
 	data map[string]any,
 	write func(App) error,
-	written func() map[string]any,
+	written func() *recordWrite,
 ) error {
 	return app.RunInTransaction(func(txApp App) error {
 		stored, err := lockCredentials(txApp, model.TableName(), model.LastSavedPK())
@@ -213,7 +213,6 @@ func writeCredentialsChecked(
 		if err := write(txApp); err != nil {
 			return err
 		}
-		record.markSharedWrite(txApp, written(), nil)
-		return nil
+		return record.markSharedWrite(txApp, model.TableName(), model.LastSavedPK(), written())
 	})
 }
