@@ -420,3 +420,16 @@ func isOfflineCommand(root *cobra.Command) bool {
 	}
 	return false
 }
+
+// ruxbase: ReadsRecordsAsBaseApp reports whether app is this PocketBase itself
+// over a plain [core.BaseApp], so that its records are read in the standard way.
+// Realtime combines the reads of one event only then: a type that embeds
+// PocketBase can replace those reads and keeps them one by one.
+func (pb *PocketBase) ReadsRecordsAsBaseApp(app core.App) bool {
+	self, ok := app.(*PocketBase)
+	if !ok || self != pb {
+		return false
+	}
+	_, plain := pb.App.(*core.BaseApp)
+	return plain
+}

@@ -187,6 +187,41 @@ this does not guarantee that the client has received the bytes on the network.
 A failed single-row worker discards the affected connection rather than silently
 advancing its delivery cursor. No public protocol or replay limit is changed.
 
+The identity reads and rule checks of the subscribers of one record event that
+wait at the same time are sent to PostgreSQL as one statement (at most 32 reads
+in a statement and two statements per event, one with a pool of five connections
+or fewer). Each subscriber keeps its own complete query, with its own identity,
+request values, rule, tenant and record, and gets only its own answer; nothing is
+cached and nothing is kept after the event. A combined statement must return one
+row for each of its reads. If it returns anything else, or fails, each of its
+reads runs on its own, with the usual error handling.
+
+A read is answered only by a statement that started after it was asked for.
+Identity and membership are checked again right before queueing; the rule and
+the content are not checked again, as before. That recheck keeps its database
+connection slot while it waits for a statement, so it never waits behind another
+subscriber's hook before or after its answer. Because a leader promoted ahead of
+it also holds a slot, its wait ends with running statements. For a single event,
+nothing except the recheck's own statement lies between that check and queueing;
+in a batch of events, prepared messages wait for the other events' preparation
+as before, and the commit now takes a connection slot from the shared budget. A change committed while a
+recheck's statement runs may not be seen. Prepare reads (the first identity read
+and the rule check) give up their slot while waiting and discard a combined
+answer that waits more than 50 ms for a connection.
+
+Rule checks are combined two at a time until a statement of the event showed that
+they are fast. Once a statement takes much longer than a single check (more than
+5 ms, and more than 2 ms for each further check), the remaining checks of the
+event run on their own. An event still pays for its first combined statements,
+and rules that take a few milliseconds each, or are slow for only some
+subscribers, can fan out more slowly than with single reads. A combined statement
+has the query timeout of a single read.
+
+Up to 64 subscribers of an event are served at once within the same database
+connection budget as before. Deletes, replay, subscription filters, enrich and
+expand reads, and reads in a transaction or through an app that wraps another one
+are not combined.
+
 Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header or `?lastEventId=` query parameter:
 
 - **No pre-auth or pre-subscription replay:** During `GET /api/realtime`, the server validates the cursor format and age before sending `PB_CONNECT`, and never replays record events before `POST /api/realtime` completes authentication, tenant binding, and subscription registration.

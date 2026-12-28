@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"maps"
 	"net/http"
-	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -909,6 +908,8 @@ type realtimeClientDelivery struct {
 	commit  func(client subscriptions.Client, frames []realtimeFrame)
 	// collectionID is the collection a failed delivery is recorded against.
 	collectionID string
+	// ruxbase: combines the reads of the subscribers, nil for deletes
+	combine *realtimeCombiner
 }
 
 // realtimeFrame is a message prepared for one client and one subscription.
@@ -942,6 +943,11 @@ func realtimePrepareBudget(app core.App) int {
 // realtimeFanOutPrepareConcurrency bounds the concurrent prepares of one client.
 const realtimeFanOutPrepareConcurrency = 8
 
+// ruxbase: realtimeFanOutClients bounds the clients of one released event that are
+// served at once. A client that waits for a combined read holds no connection, so
+// the bound is not the database budget.
+const realtimeFanOutClients = 64
+
 // realtimeFanOutSequential runs the deliveries one client after another.
 func realtimeFanOutSequential(clients map[string]subscriptions.Client, deliveries []realtimeClientDelivery) error {
 	var failed error
@@ -965,7 +971,7 @@ func realtimeFanOutSequential(clients map[string]subscriptions.Client, deliverie
 // clients are processed in parallel; each client sees the commits in the given
 // order, which is what keeps its stream in journal order.
 //
-// With fine set, the clients are spread over all CPUs instead of being grouped
+// With fine set, the clients are served on their own instead of being grouped
 // in chunks of clientsChunkSize, and the prepare phases of one client's rows run
 // concurrently: the ordered release of the journal delivers one batch at a time,
 // so this is where its throughput comes from. The commit phase (the final
@@ -990,10 +996,15 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 		// Bound full per-client prepare+commit work by the existing database
 		// budget, and wait for every client before advancing the journal.
 		// Never share authorization or prepared frames between clients.
+		// ruxbase: a client waiting for a prepare read gives up its slot; a recheck keeps it
+		budget := make(chan struct{}, realtimePrepareBudget(app))
+		deliveries[0].combine.enable(budget)
 		group := new(errgroup.Group)
-		group.SetLimit(realtimePrepareBudget(app))
+		group.SetLimit(realtimeFanOutClients)
 		for _, client := range broker.Clients() {
 			group.Go(func() error {
+				budget <- struct{}{}
+				defer func() { <-budget }()
 				err := routine.SafeWrap(func() error {
 					deliveries[0].run(client)
 					return nil
@@ -1009,13 +1020,21 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 		return group.Wait()
 	}
 	size := clientsChunkSize
-	if per := (total + runtime.GOMAXPROCS(0) - 1) / runtime.GOMAXPROCS(0); fine && per < size {
-		size = max(per, 1)
-	}
 	// The prepare phases share a budget of half the database pool so that a
 	// burst of concurrent prepares cannot starve the writers and the commits.
+	// ruxbase: with fine, the rechecks of the commits (holding their slots) and
+	// the combined statements of all events of the batch use the same budget.
 	budget := make(chan struct{}, realtimePrepareBudget(app))
 	group := new(errgroup.Group)
+	if fine {
+		// ruxbase: every client on its own, so that the reads of an event that wait
+		// at the same time are combined
+		size = 1
+		group.SetLimit(realtimeFanOutClients)
+		for _, d := range deliveries {
+			d.combine.enable(budget)
+		}
+	}
 	for _, chunk := range broker.ChunkedClients(size) {
 		group.Go(routine.SafeWrap(func() error {
 			var clientErrors error
@@ -1067,7 +1086,17 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 				}
 				err := routine.SafeWrap(func() error {
 					for i, d := range deliveries {
-						d.commit(client, frames[i])
+						if fine {
+							budget <- struct{}{} // ruxbase: the recheck reads the database
+						}
+						func() {
+							defer func() {
+								if fine {
+									<-budget
+								}
+							}()
+							d.commit(client, frames[i])
+						}()
 					}
 					return nil
 				})()
@@ -1158,6 +1187,11 @@ func realtimeBoundRecordDeliverer(
 	canAccess = memoizeRealtimeGuestAccessCheck(canAccess)
 
 	prefixes := realtimeSubscriptionPrefixes(subscriptionRuleMap)
+	// ruxbase: the reads of a delete belong to its transaction
+	var combine *realtimeCombiner
+	if action != "delete" {
+		combine = newRealtimeCombiner(app, collection)
+	}
 	prepare := func(client subscriptions.Client) []realtimeFrame {
 		// ruxbase: filter by in-memory subscriptions FIRST to avoid O(total_clients) DB queries.
 		// One union lookup is empty exactly when every per-prefix lookup is, with one lock and one map.
@@ -1200,7 +1234,7 @@ func realtimeBoundRecordDeliverer(
 				var clientAuth *core.Record
 				var authorized bool
 				reads.on(app, func(readApp core.App) {
-					clientAuth, authorized = realtimeRefreshClientAuthForTenant(readApp, client, recordTenant)
+					clientAuth, authorized = realtimeRefreshClientAuth(readApp, client, recordTenant, combine, false)
 				})
 				if !authorized {
 					continue
@@ -1210,7 +1244,7 @@ func realtimeBoundRecordDeliverer(
 				if eventId == "" {
 					eventId = realtimeUnbackedCursor()
 				}
-				msg, ok, accessErr := realtimeBuildRecordMessage(
+				msg, ok, accessErr := realtimeBuildCombinedMessage(
 					app,
 					collection,
 					record,
@@ -1223,6 +1257,7 @@ func realtimeBoundRecordDeliverer(
 					canAccess,
 					reads,
 					snapshot,
+					combine,
 				)
 				// ruxbase: the access to a deleted record can't be established: tell the client
 				// instead of delivering it or dropping it silently
@@ -1257,13 +1292,17 @@ func realtimeBoundRecordDeliverer(
 			fr := &frames[i]
 			if dryCache {
 				realtimeAppendDryCache(client, dryCacheKey, realtimePendingDelivery{message: fr.msg, auth: fr.auth, tenant: fr.tenant, sub: fr.sub, resync: fr.resync})
-			} else if realtimeDeliveryAuthorized(app, client, fr.auth, fr.tenant, fr.sub) &&
-				(fr.resync == "" || !realtimeResyncSent(client, fr.resync, fr.sub, transaction)) {
-				realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant, fr.sub)
+			} else {
+				// ruxbase: the recheck keeps its connection slot, so nothing that can
+				// block on another subscriber's hook lies between it and queueing
+				if realtimeDeliveryAuthorizedCombined(app, client, fr.auth, fr.tenant, fr.sub, combine) &&
+					(fr.resync == "" || !realtimeResyncSent(client, fr.resync, fr.sub, transaction)) {
+					realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant, fr.sub)
+				}
 			}
 		}
 	}
-	return realtimeClientDelivery{prepare: prepare, commit: commit, collectionID: collection.Id}, nil
+	return realtimeClientDelivery{prepare: prepare, commit: commit, collectionID: collection.Id, combine: combine}, nil
 }
 
 // realtimeCurrentCollection returns the current definition of the collection.
@@ -1471,6 +1510,19 @@ func realtimeRevokeObserved(app core.App, client subscriptions.Client, expected 
 // Read the current identity for each delivery. Do not write a fetched record
 // back into the client store: a concurrent revoke or rebind may have cleared it.
 func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Client, tenant string) (*core.Record, bool) {
+	return realtimeRefreshClientAuth(app, client, tenant, nil, false)
+}
+
+// ruxbase: realtimeRefreshClientAuth is realtimeRefreshClientAuthForTenant whose
+// first read can be combined with those of the other subscribers of an event. For
+// queueing, see realtimeCombiner.do.
+func realtimeRefreshClientAuth(
+	app core.App,
+	client subscriptions.Client,
+	tenant string,
+	combine *realtimeCombiner,
+	queueing bool,
+) (*core.Record, bool) {
 	stored, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 	if stored == nil {
 		return nil, tenant == ""
@@ -1485,11 +1537,15 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 		// An authoritative membership and tenant-status predicate in the
 		// same statement as the auth row. Missing IAM tables deny access.
 		filters = append(filters, func(q *dbx.SelectQuery) error {
-			q.AndWhere(dbx.NewExp("EXISTS (SELECT 1 FROM public._tenant_memberships m JOIN public._tenants t ON t.id = m.tenant_id WHERE m.tenant_id = {:tenant} AND m.user_id = {:user} AND m.status = 'active' AND t.status = 'active')", dbx.Params{"tenant": tenant, "user": expected.id}))
+			q.AndWhere(dbx.NewExp(realtimeMemberPredicate("{:user}"), dbx.Params{"tenant": tenant, "user": expected.id}))
 			return nil
 		})
 	}
-	current, err := app.FindRecordById(expected.collection, expected.id, filters...)
+	filtered := ""
+	if len(filters) > 0 {
+		filtered = tenant
+	}
+	current, err := combine.findAuth(app, expected.collection, expected.id, filtered, filters, queueing)
 	// A transient database error (pool pressure, a dropped connection) is retried briefly before
 	// the connection is closed, so a short blip does not turn into a reconnect storm.
 	// ruxbase: a canceled check can't succeed, and its delete may still hold locks.
@@ -1507,10 +1563,6 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 	if err != nil || current == nil || realtimeSessionStamp(current) != expected {
 		// ruxbase: a transaction could see changes that are not committed
 		if !app.IsTransactional() {
-			filtered := ""
-			if len(filters) > 0 {
-				filtered = tenant
-			}
 			realtimeRevokeObserved(app, client, expected, current, err, filtered)
 		}
 		return nil, false
@@ -1532,11 +1584,17 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 // message (including post-commit delete messages). This is not an atomic
 // database-revocation/SSE-write fence; already queued bytes cannot be recalled.
 func realtimeDeliveryAuthorized(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string) bool {
+	return realtimeDeliveryAuthorizedCombined(app, client, expected, tenant, sub, nil)
+}
+
+// ruxbase: realtimeDeliveryAuthorizedCombined is realtimeDeliveryAuthorized with
+// a combined read.
+func realtimeDeliveryAuthorizedCombined(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string, combine *realtimeCombiner) bool {
 	if client.IsDiscarded() || !client.HasSubscription(sub) || realtimeExpireClient(client) {
 		return false
 	}
-	current, authorized := realtimeRefreshClientAuthForTenant(app, client, tenant)
-	if !authorized || realtimeSessionStamp(current) != expected {
+	current, ok := realtimeRefreshClientAuth(app, client, tenant, combine, true)
+	if !ok || realtimeSessionStamp(current) != expected {
 		return false
 	}
 	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
@@ -1557,8 +1615,29 @@ func realtimeBuildRecordMessage(
 	reads realtimeReads,
 	snapshot string,
 ) (subscriptions.Message, bool, error) {
+	return realtimeBuildCombinedMessage(app, collection, record, clientAuth, sub, options, rule, action, eventId, canAccess, reads, snapshot, nil)
+}
+
+// ruxbase: realtimeBuildCombinedMessage is realtimeBuildRecordMessage whose rule
+// check can be combined with those of the other subscribers of the event.
+func realtimeBuildCombinedMessage(
+	app core.App,
+	collection *core.Collection,
+	record *core.Record,
+	clientAuth *core.Record,
+	sub string,
+	options subscriptions.SubscriptionOptions,
+	rule *string,
+	action string,
+	eventId string,
+	canAccess realtimeAccessCheck,
+	reads realtimeReads,
+	snapshot string,
+	combine *realtimeCombiner,
+) (subscriptions.Message, bool, error) {
 	requestInfo := realtimeRequestInfo(record, clientAuth, options)
-	if allowed, err := canAccess(record, requestInfo, rule); err != nil || !allowed {
+	allowed, err := realtimeCombinedAccess(canAccess, record, requestInfo, rule, combine)
+	if err != nil || !allowed {
 		return subscriptions.Message{}, false, err
 	}
 
@@ -1567,7 +1646,6 @@ func realtimeBuildRecordMessage(
 	}
 
 	var cleanRecord *core.Record
-	var err error
 	// ruxbase: the enrich hooks and the email check judge the current state, so
 	// they must not be applied to a replaced or deleted version
 	if action != "delete" && realtimeSendsCurrentContent(app, collection) {
@@ -1580,6 +1658,16 @@ func realtimeBuildRecordMessage(
 	}
 
 	return realtimeEncodeMessage(app, cleanRecord, cleanRecord, action, sub, options, eventId)
+}
+
+// ruxbase: realtimeCombinedAccess is canAccess with a rule query that can be
+// combined. Only this check is, not those of the enrich and the expand, which get
+// the same request.
+func realtimeCombinedAccess(canAccess realtimeAccessCheck, record *core.Record, requestInfo *core.RequestInfo, rule *string, combine *realtimeCombiner) (bool, error) {
+	requestInfo.RuleQueryRunner = combine.ruleRunner()
+	defer func() { requestInfo.RuleQueryRunner = nil }()
+
+	return canAccess(record, requestInfo, rule)
 }
 
 // ruxbase: realtimeRequestInfo is the request of one subscription for the record.

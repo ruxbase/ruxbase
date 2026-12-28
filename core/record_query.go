@@ -664,7 +664,13 @@ func (app *BaseApp) CanAccessRecord(record *Record, requestInfo *RequestInfo, ac
 		return false, err
 	}
 
-	err = query.AndWhere(expr).Limit(1).Row(result)
+	query.AndWhere(expr).Limit(1)
+	// ruxbase: see RequestInfo.RuleQueryRunner
+	if run := requestInfo.RuleQueryRunner; run != nil {
+		err = run(query, result)
+	} else {
+		err = query.Row(result)
+	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return false, err
 	}
