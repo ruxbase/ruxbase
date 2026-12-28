@@ -83,7 +83,7 @@ func (c *cutRowsConn) Read(p []byte) (int, error) {
 	}
 	if rows > 2 && cut <= n && c.armed.CompareAndSwap(true, false) {
 		c.dead = true
-		_ = c.Conn.Close()
+		_ = c.Close()
 		return cut, nil
 	}
 	return n, err
