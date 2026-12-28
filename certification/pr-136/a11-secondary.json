@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 136,
+  "role": "secondary",
+  "candidate": {
+    "commit": "2988f6d747ccb05cb6dfd87714110c9075592306",
+    "tree": "58e3c125fc8b7997b32fd1de161e2fab682c9fb1",
+    "base": "f98ce79d3bb6306dbf4a827b1973bac250ea5456"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini Helium (High)",
+    "session_id": "a11-136-secondary-agy-b25d9e13",
+    "invoked_at": "2026-12-28T22:37:30Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_combine.go",
+    "apis/realtime_combine_complete_test.go",
+    "apis/realtime_combine_delivery_test.go",
+    "apis/realtime_combine_differential_test.go",
+    "apis/realtime_combine_fanout_internal_test.go",
+    "apis/realtime_combine_fixture_test.go",
+    "apis/realtime_combine_internal_test.go",
+    "core/event_request.go",
+    "core/record_query.go",
+    "core/request_info_runner_test.go",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "ruxbase.go",
+    "ruxbase_realtime_reads_test.go",
+    "tests/app.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-136/a11-secondary.md",
+      "sha256": "a8c949e329924cc1562ddae1fd70e64662444c9204fe80fd1fbc62e7b44e2365"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go vet -structtag=false ./apis/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG17 (rux-r03-pg17:55437, non-superuser ruxbase_b11s): go test -v -count=1 ./apis -run '^TestRealtimeCombinedReadsStatementCounts$'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG18 (rux-r03-pg18:55438, non-superuser ruxbase_b11s): go test -v -count=1 ./apis -run '^TestRealtimeCombinedReadsStatementCounts$'",
+      "outcome": "pass"
+    },
+    {
+      "command": "Full combined-reads PG17/PG18 suite, -race, make test-accept, ./scripts/sdk-test.sh, tests/e2e/...",
+      "outcome": "not_run",
+      "reason": "Replacement PR #136 delta vs 37683cdb is strictly a test-only assertion update in TestRealtimeCombinedReadsStatementCounts (11+/9-); full combined-reads suites and -race TestRealtimeCombiner passed on byte-identical production code in PR #135 Rounds 1 and 2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-01",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Stale docs/REALTIME.md Git blob SHA in docs/contracts/reference.json was fixed in 37683cdb and remains intact in 2988f6d7 (5a9f44f0bad098f1f09fcc3da432e1f1514dc96c)."
+    },
+    {
+      "id": "SEC-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "realtimeCombiner.enable checks realtimeReadsAsBaseApp(c.app) on the outer app rather than the per-call readApp from reads.on; currently safe because deletes set combine=nil and fine==true production callers pass reads=nil."
+    },
+    {
+      "id": "SEC-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Test-only change in 2988f6d7 updates TestRealtimeCombinedReadsStatementCounts from <= present/2 to active combining and strict reduction (combinedAuth > 0 && combinedRules > 0 && auth < presentAuth && rules < presentRules); preserves n==1 non-combining check and all security invariants."
+    }
+  ],
+  "limitations": [
+    "Only TestRealtimeCombinedReadsStatementCounts and go vet -structtag=false ./apis/... were executed directly on 2988f6d7; full combined-reads suites, -race runs, make test-accept, ./scripts/sdk-test.sh, and tests/e2e/... were not re-run for this test-only replacement PR delta.",
+    "Prior full PG17/PG18 integration, revocation, differential, completeness, panic, connection-loss, core, root, and -race results apply to byte-identical production code from 37683cdb / 4e4b3d5b.",
+    "WAN latency profiles for adaptive rule probing were not benchmarked."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-136/a11-secondary.md",
+    "sha256": "a8c949e329924cc1562ddae1fd70e64662444c9204fe80fd1fbc62e7b44e2365"
+  }
+}

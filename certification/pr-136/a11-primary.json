@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 136,
+  "role": "primary",
+  "candidate": {
+    "commit": "2988f6d747ccb05cb6dfd87714110c9075592306",
+    "tree": "58e3c125fc8b7997b32fd1de161e2fab682c9fb1",
+    "base": "f98ce79d3bb6306dbf4a827b1973bac250ea5456"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini Helium (High)",
+    "session_id": "a11-136-primary-agy-c4bb1185",
+    "invoked_at": "2026-12-28T22:37:26Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_combine.go",
+    "apis/realtime_combine_complete_test.go",
+    "apis/realtime_combine_delivery_test.go",
+    "apis/realtime_combine_differential_test.go",
+    "apis/realtime_combine_fanout_internal_test.go",
+    "apis/realtime_combine_fixture_test.go",
+    "apis/realtime_combine_internal_test.go",
+    "core/event_request.go",
+    "core/record_query.go",
+    "core/request_info_runner_test.go",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "ruxbase.go",
+    "ruxbase_realtime_reads_test.go",
+    "tests/app.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-136/a11-primary.md",
+      "sha256": "c4c2f27ace26b48245ecb5bfdd630b8efeb2953a1d1888fbb152c484e2faa2f2"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -race -count=1 ./apis -run 'TestRealtimeCombiner'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG17 (rux-r03-pg17:55437, role ruxbase_b11p): go test -v -count=1 ./apis -run TestRealtimeCombinedReadsStatementCounts",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG18 (rux-r03-pg18:55438, role ruxbase_b11p): go test -v -count=1 ./apis -run TestRealtimeCombinedReadsStatementCounts",
+      "outcome": "pass"
+    },
+    {
+      "command": "node -e \"import('./website/scripts/export-references.mjs').then(m => m.verifyReferenceInputs()).then(() => console.log('VERIFY_REFERENCE_INPUTS: OK'))\"",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./apis -run TestRealtimeCombinedReadsDeliverAsSingleReads",
+      "outcome": "not_run",
+      "reason": "Outside the focused replacement-PR delta tests; full production logic is byte-for-byte identical to certified commit 37683cdb."
+    }
+  ],
+  "findings": [
+    {
+      "id": "P136-01",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "readAuth verifies exact row count (len(records) == len(batch)) and relies on PostgreSQL PK uniqueness for collection.id rather than an explicit bijection check like readRules."
+    },
+    {
+      "id": "P136-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "In realtimeCombiner.judge(), an already-in-flight fast probe batch can set ruleFast=true after another batch set ruleSlow=true; join() checks ruleSlow first so runtime behavior is unaffected."
+    },
+    {
+      "id": "P136-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Test comment in apis/realtime_combine_delivery_test.go:482 mentions internal identifier (B-S-2); harmless editorial detail."
+    }
+  ],
+  "limitations": [
+    "Because 37683cdb..2988f6d7 changes only TestRealtimeCombinedReadsStatementCounts in apis/realtime_combine_delivery_test.go, this run executed TestRealtimeCombiner (-race), TestRealtimeCombinedReadsStatementCounts on PG17 and PG18, and verifyReferenceInputs(), relying on prior full verification of the byte-identical production files.",
+    "Full differential suite (TestRealtimeCombinedReadsDeliverAsSingleReads), make test-accept, make lint, SDK tests, and full Astro website build were not executed in this primary run.",
+    "No secondary review was read; independent secondary certification is required for critical scope."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-136/a11-primary.md",
+    "sha256": "c4c2f27ace26b48245ecb5bfdd630b8efeb2953a1d1888fbb152c484e2faa2f2"
+  }
+}
