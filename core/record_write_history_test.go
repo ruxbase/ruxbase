@@ -157,3 +157,42 @@ func TestRecordCopyDoesNotStoreAddressAfterSetBack(t *testing.T) {
 		})
 	}
 }
+
+// An address that a copy has only stored again isn't news: the instance that
+// knows it can set an earlier one.
+func TestRecordIdentityValueSetAgainAfterCopyStoredTheKnownOne(t *testing.T) {
+	const first, second = "first@example.com", "second@example.com"
+
+	for kind, prepare := range loadedKinds {
+		for _, mode := range []string{"transaction", "scoped"} {
+			t.Run(kind+"/"+mode, func(t *testing.T) {
+				f := newIdentityFixture(t, "users")
+				f.grantScoped()
+				record := f.load()
+				prepare(record)
+
+				f.must(saveModes[mode](f.app, func(app core.App) error {
+					record.SetEmail(first)
+					if err := app.Save(record); err != nil {
+						return err
+					}
+					record.SetEmail(second)
+					clone := record.Clone()
+					if err := app.Save(record); err != nil {
+						return err
+					}
+					clone.Set("name", "copy")
+					if err := app.Save(clone); err != nil {
+						return err
+					}
+					record.SetEmail(first)
+					return app.Save(record)
+				}))
+
+				if got := f.loadId(record.Id).Email(); got != first {
+					t.Fatalf("expected %q to be stored, got %q", first, got)
+				}
+			})
+		}
+	}
+}

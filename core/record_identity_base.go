@@ -113,7 +113,7 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 
 // replacedWrite reports whether value was written by the record or one of its
 // copies, was replaced since, and the instance doesn't know that: the row
-// doesn't have the value that it knows, or a copy has written the column after
+// doesn't have the value that it knows, or a copy has written another one after
 // it. The row can be back at the value that an older copy was loaded with.
 func (m *Record) replacedWrite(app App, column string, value, stored any, others *copyStores) bool {
 	if !others.replaced(column, value, stored) {
@@ -121,7 +121,9 @@ func (m *Record) replacedWrite(app App, column string, value, stored any, others
 	}
 	base, _ := m.baseOf(app, column)
 
-	return identityValue(base.stored) != stored || others.writtenAfter(column, base.seq)
+	known := identityValue(base.stored)
+
+	return known != stored || others.otherWrittenAfter(column, base.seq, known)
 }
 
 // value returns the locked value of the identity column.
