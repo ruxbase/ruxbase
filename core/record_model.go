@@ -55,6 +55,7 @@ type Record struct {
 	changedIdentity *store.Store[string, bool]
 	loginKey        *loginKey      // shared with the copies
 	base            *recordBase    // ruxbase: see record_base.go
+	uploads         atomic.Value   // see field_file_uploads.go
 	changes         *recordChanges // ruxbase: of a request record, see record_change.go
 	sharedIdentity  atomic.Value   // ruxbase: *sharedWrites, see record_identity_shared.go
 	generatedKey    string         // ruxbase: a token key generated for an email or password change
@@ -668,6 +669,11 @@ func (m *Record) Original() *Record {
 	newRecord := NewRecord(m.collection)
 
 	newRecord.originalData = maps.Clone(m.originalData)
+	for name, value := range newRecord.originalData {
+		if _, ok := value.(*PasswordFieldValue); ok {
+			newRecord.originalData[name] = copyFieldValue(value) // ruxbase
+		}
+	}
 	if m.changedIdentity != nil {
 		newRecord.changedIdentity = store.New[string, bool](nil) // ruxbase
 		newRecord.loginKey = m.loginKey
@@ -714,6 +720,7 @@ func (m *Record) Fresh() *Record {
 	newRecord.copyBase(m) // ruxbase
 	newRecord.copyChanges(m)
 	m.shareWrites(newRecord)
+	m.shareUploads(newRecord)
 
 	return newRecord
 }
@@ -753,6 +760,7 @@ func (m *Record) Clone() *Record {
 	newRecord.copyBase(m)          // ruxbase
 	newRecord.copyChanges(m)
 	m.shareWrites(newRecord)
+	m.shareUploads(newRecord)
 
 	return newRecord
 }

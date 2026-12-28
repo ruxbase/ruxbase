@@ -352,35 +352,7 @@ func (f *FileField) Intercept(
 ) error {
 	switch actionName {
 	case InterceptorActionCreateExecute, InterceptorActionUpdateExecute:
-		oldValue := f.getLatestOldValue(app, record)
-		uploads := f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))) // ruxbase
-
-		err := f.processFilesToUpload(app.Context(), app, record)
-		if err != nil {
-			return err
-		}
-
-		err = actionFunc()
-		if err != nil {
-			// ruxbase: without a transaction of the main database the write commits by
-			// itself, so after a lost connection the row may exist
-			if mainTxInfo(app) == nil && (isOutcomeUnknownError(err) || isUnknownCommitError(err)) {
-				f.warnKeptFiles(app, record, f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))), err)
-				return err
-			}
-
-			return errors.Join(err, f.afterRecordExecuteFailure(context.Background(), app, record))
-		}
-
-		if record.lastWrite != nil { // ruxbase: a request save reports what it wrote
-			f.rememberRequestWrite(app, record, oldValue, uploads)
-		} else {
-			f.rememberFilesToDelete(app, record, oldValue, record.GetRaw(f.Name))
-		}
-
-		f.afterRecordExecuteSuccess(context.Background(), app, record)
-
-		return nil
+		return f.interceptExecute(app, record, actionFunc)
 	case InterceptorActionAfterCreateError, InterceptorActionAfterUpdateError:
 		// when in transaction we assume that the error was handled by afterRecordExecuteFailure
 		if mainTxInfo(app) != nil { // ruxbase: an auxiliary one doesn't count
@@ -492,7 +464,7 @@ func (f *FileField) afterRecordExecuteFailure(ctx context.Context, app App, reco
 	}
 
 	// delete previously uploaded files
-	failedToDelete, deleteErr := f.deleteFilesByNamesList(ctx, app, record, list.ToUniqueStringSlice(toDelete))
+	failedToDelete, deleteErr := f.removeUnused(ctx, app, record, list.ToUniqueStringSlice(toDelete))
 
 	if len(failedToDelete) > 0 {
 		app.Logger().Warn(
@@ -594,9 +566,6 @@ func (f *FileField) rememberRequestWrite(app App, record *Record, oldValue any, 
 	}
 
 	_, written := write.columns[f.Name]
-	if !written && len(uploads) == 0 {
-		return // no file was replaced
-	}
 
 	stored, replaced := f.toSliceValue(oldValue), []any(nil)
 	switch {
@@ -654,14 +623,15 @@ func (f *FileField) processFilesToDelete(ctx context.Context, app App, record *R
 		toDelete[i] = f.getFileName(del)
 	}
 
-	failedToDelete, err := f.deleteFilesByNamesList(ctx, app, record, list.ToUniqueStringSlice(toDelete))
+	failedToDelete, err := f.deleteFilesByNamesList(ctx, app, record,
+		f.replacedFiles(app, record, list.ToUniqueStringSlice(toDelete)))
 
 	record.SetRaw(deletedFilesPrefix+f.Name, failedToDelete)
 
 	return err
 }
 
-func (f *FileField) processFilesToUpload(ctx context.Context, app App, record *Record) error {
+func (f *FileField) processFilesToUpload(ctx context.Context, app App, record *Record, stores fileStores) error {
 	uploads := f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name)))
 	if len(uploads) == 0 {
 		return nil
@@ -696,7 +666,10 @@ func (f *FileField) processFilesToUpload(ctx context.Context, app App, record *R
 
 	if len(failed) > 0 {
 		// cleanup - try to delete the successfully uploaded files (if any)
-		_, cleanupErr := f.deleteFilesByNamesList(newContextIfInvalid(ctx), app, record, succeeded)
+		// the caller has dropped no store yet, so the ones of this save are
+		// dropped first
+		stores.set(storeDropped)
+		_, cleanupErr := f.removeUnused(newContextIfInvalid(ctx), app, record, succeeded)
 
 		failed = append(failed, cleanupErr)
 
@@ -717,7 +690,7 @@ func (f *FileField) deleteNewlyUploadedFiles(ctx context.Context, app App, recor
 		names[i] = file.Name
 	}
 
-	failed, err := f.deleteFilesByNamesList(ctx, app, record, list.ToUniqueStringSlice(names))
+	failed, err := f.removeUnused(ctx, app, record, list.ToUniqueStringSlice(names))
 	if err != nil {
 		return failed, err
 	}
