@@ -148,3 +148,20 @@ func RealtimeExpiryTimerPendingForTest(client subscriptions.Client) bool {
 	defer expiry.mu.Unlock()
 	return expiry.timer != nil && expiry.timer.Stop()
 }
+
+// SetRealtimeCombineDisabled keeps every read of an event on its single statement
+// until the returned function is called, to compare both paths.
+func SetRealtimeCombineDisabled(disabled bool) func() {
+	previous := realtimeCombineDisabled.Swap(disabled)
+	return func() { realtimeCombineDisabled.Store(previous) }
+}
+
+// RealtimeExpireSessionForTest lets the session of the client's auth state be
+// expired, without the timer that would close an idle connection.
+func RealtimeExpireSessionForTest(client subscriptions.Client, auth *core.Record) {
+	client.Set(realtimeClientAuthExpiryKey, &realtimeAuthExpiry{
+		collectionId: auth.Collection().Id,
+		recordId:     auth.Id,
+		at:           time.Now().Add(-time.Second),
+	})
+}
