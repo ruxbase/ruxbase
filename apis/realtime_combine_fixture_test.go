@@ -23,7 +23,8 @@ import (
 
 const combineMarks = "cmb_mark/*"
 
-// combineStatements counts the statements of an app by what they read.
+// combineStatements counts the statements of an app by what they read, from the
+// logged text of the query.
 type combineStatements struct {
 	mu                                               sync.Mutex
 	combinedAuth, combinedRules, singleAuth, singles int
@@ -39,7 +40,7 @@ func (s *combineStatements) add(query string) {
 		s.combinedRules++
 	case strings.Contains(query, `SELECT "users".* FROM "users" WHERE`):
 		s.singleAuth++
-	case strings.HasPrefix(query, `SELECT (1) FROM "cmb_`) || strings.Contains(query, `.xmin"::text FROM "cmb_`):
+	case strings.HasPrefix(query, `SELECT (1) FROM "cmb_`) || strings.Contains(query, `.xmin]]::text FROM "cmb_`):
 		s.singles++
 	}
 }

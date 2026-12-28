@@ -177,7 +177,12 @@ func (s *combineScript) subscribers(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.tenants = []string{tenantA.Id, tenantB.Id}
-	s.replace = strings.NewReplacer(tenantA.Id, "TENANT_A", tenantB.Id, "TENANT_B")
+	super, err := s.app.FindAuthRecordByEmail(core.CollectionNameSuperusers, "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// before the first subscriber, their readers use it
+	s.replace = strings.NewReplacer(tenantA.Id, "TENANT_A", tenantB.Id, "TENANT_B", super.Id, "SUPERUSER")
 
 	profiles := []struct {
 		team, role string
@@ -204,11 +209,6 @@ func (s *combineScript) subscribers(t *testing.T) {
 	}
 	s.exec("UPDATE _tenant_memberships SET status = 'suspended' WHERE user_id = {:user}", dbx.Params{"user": s.userList[3].Id})
 
-	super, err := s.app.FindAuthRecordByEmail(core.CollectionNameSuperusers, "test@example.com")
-	if err != nil {
-		t.Fatal(err)
-	}
-	s.replace = strings.NewReplacer(tenantA.Id, "TENANT_A", tenantB.Id, "TENANT_B", super.Id, "SUPERUSER")
 	s.add("super", super, "", topics...)
 
 	items := "cmb_items/*"
