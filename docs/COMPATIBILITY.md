@@ -139,12 +139,11 @@ writes it again if it was stored and another writer set that value back. A `+` o
 save that would store it fails until the record is reloaded or the field is set to
 another value (a record that was copied before reads the result instead). The `+` and
 `-` modifiers of the request, and the ones that hooks set on such a record, are
-applied on the value stored at the time of the write. A modifier that is set on a
-value which a save has stored in a transaction that isn't completed yet stays
-relative to it only if the transaction commits: otherwise that value with its
-modifiers is one plain value again, unless a copy has stored it. To set a column
-to a value that the record already knows, reload the record first. PocketBase
-writes all columns from the value that the request read.
+applied on the value stored at the time of the write. A modifier is relative to
+the stored value if the value that it was set on is stored when the record is
+saved; otherwise the value and its modifiers are written as one plain value. To
+set a column to a value that the record already knows, reload the record first.
+PocketBase writes all columns from the value that the request read.
 
 A record that custom code loads itself (eg. `FindRecordById` and `app.Save()` in
 Go or JS) writes all columns in every save, as in PocketBase. To change a record
@@ -164,8 +163,9 @@ password is then replaced, the token key is renewed. A token key that the record
 set itself is stored as it is only while the stored key is still the one that the
 instance knows; otherwise a new random key is stored. The new key is also set in
 the instance. Such a save doesn't fail because another writer changed the account.
-An unsaved email or password change that a record shares with its copies is left
-out of a later save if one of them already stored it and it was replaced since.
+An email or password that a record or a copy has stored and that was replaced
+since isn't stored again by an instance that doesn't know the current one; the
+instance that does can set an earlier value again.
 After a record and its copy with the same password or email change were both saved,
 tokens issued from the copy that was saved second are refused until it is reloaded.
 PocketBase writes all columns.
@@ -180,7 +180,8 @@ nothing.
 
 A record and its copies also share their uploads. After a failed or rolled back
 save an uploaded file is removed only if none of their saves can have stored its
-name, and a file that a save has replaced is kept while the row names it. As in
+name, and a file that a save has replaced is kept while the row names it. A save
+that leaves a file column out doesn't upload its files again. As in
 PocketBase, a validated save refuses the name of an upload that was rolled back.
 
 A save that applies a modifier of the request which no save has stored yet checks
@@ -203,8 +204,8 @@ the stored token key was replaced since the record was loaded or last saved by t
 request. Other changes of the verified state don't fail for that reason. A response
 token signed with a replaced token key stays invalid. An email, password or token
 key that the record or a copy has stored and that was replaced since isn't stored
-again; another change of the email or password in that save gets a new random
-token key. A save that changes the email also writes the verified state of the
+again by an instance that doesn't know the current one; another change of the
+email or password in that save gets a new random token key. A save that changes the email also writes the verified state of the
 record. This doesn't cover a record
 that a hook puts into `e.Record`, nor an account that the same OAuth2 request
 created.
