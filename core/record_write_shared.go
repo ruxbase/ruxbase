@@ -8,6 +8,8 @@ package core
 // (or one of the same transaction) has stored.
 
 import (
+	"database/sql"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -55,22 +57,29 @@ func (f fieldModifier) pending(applied map[*patchOpID]bool) ([]RecordPatchOp, []
 	return ops, ids
 }
 
-// appliedOps returns the id of the transaction and the operations of the record
-// that are stored. txApp must hold the row lock, which the writers of the
-// operations held until their end, so none of them can be still in progress.
-func (m *Record) appliedOps(txApp App) (string, map[*patchOpID]bool, error) {
+// opWriter is the transaction that stored a modifier operation: the top level
+// one and the savepoint of it that wrote the row (the same without a savepoint).
+type opWriter struct{ top, sub string }
+
+// appliedOps returns the operations of the record that are stored. txApp must
+// hold the row lock.
+//
+// An operation is stored if the savepoint that wrote it is committed, or if it
+// is in progress in the current transaction. The writers of other transactions
+// held the row lock until their end or until they rolled their savepoint back.
+func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
 	db := txApp.NonconcurrentDB()
 
-	var xid string
-	if err := db.NewQuery("SELECT pg_current_xact_id()::text").Row(&xid); err != nil {
-		return "", nil, err
+	var current string
+	if err := db.NewQuery("SELECT pg_current_xact_id()::text").Row(&current); err != nil {
+		return nil, err
 	}
 
 	m.arm.mu.Lock()
 	registered := maps.Clone(m.arm.applied)
 	m.arm.mu.Unlock()
 
-	committed := map[string]bool{xid: true}
+	stored := map[opWriter]bool{}
 	result := map[*patchOpID]bool{}
 
 	for _, modifier := range m.modifiers {
@@ -79,41 +88,71 @@ func (m *Record) appliedOps(txApp App) (string, map[*patchOpID]bool, error) {
 			if !ok {
 				continue
 			}
-			done, checked := committed[writer]
+			done, checked := stored[writer]
 			if !checked {
 				var status string
 				err := db.NewQuery("SELECT coalesce(pg_xact_status({:xid}::text::xid8), 'unknown')").
-					Bind(dbx.Params{"xid": writer}).
+					Bind(dbx.Params{"xid": writer.sub}).
 					Row(&status)
 				if err != nil {
-					return "", nil, err
+					return nil, err
 				}
-				if status != "committed" && status != "aborted" {
-					return "", nil, fmt.Errorf("unexpected status %q of the transaction that wrote the record", status)
+				switch {
+				case status == "committed", status == "in progress" && writer.top == current:
+					done = true
+				case status != "aborted":
+					return nil, fmt.Errorf("unexpected status %q of the transaction that wrote the record", status)
 				}
-				done = status == "committed"
-				committed[writer] = done
+				stored[writer] = done
 			}
 			result[id] = done
 		}
 	}
 
-	return xid, result, nil
+	return result, nil
 }
 
-// register must be called before the commit of the transaction.
-func (a *recordArm) register(ops []*patchOpID, xid string) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	if a.applied == nil {
-		a.applied = map[*patchOpID]string{}
+// registerOps remembers that the current transaction wrote the operations to the
+// row. It must be called after the write and before the commit.
+//
+// The savepoint that wrote is read from xmin of the row (age() gives its 64 bit
+// id, see writtenByTxSQL). A row without a version of the current transaction
+// (eg. deleted or an update suppressed by a trigger) registers nothing.
+func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) error {
+	if len(ops) == 0 {
+		return nil
 	}
-	for _, id := range ops {
-		if id != nil {
-			a.applied[id] = xid
+
+	var writer opWriter
+	var status string
+	err := runWithSessionRole(txApp, func() error {
+		return txApp.NonconcurrentDB().NewQuery(
+			"SELECT [[top]]::text, [[sub]]::text, coalesce(pg_xact_status([[sub]]::text::xid8), 'unknown') FROM ("+
+				"SELECT pg_current_xact_id() AS [[top]], pg_current_xact_id()::text::bigint - age(xmin) AS [[sub]]"+
+				" FROM {{"+table+"}} WHERE [["+idColumn+"]] = {:id}) AS [[w]]").
+			Bind(dbx.Params{"id": id}).
+			Row(&writer.top, &writer.sub, &status)
+	})
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && status != "in progress") {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	m.arm.mu.Lock()
+	defer m.arm.mu.Unlock()
+
+	if m.arm.applied == nil {
+		m.arm.applied = map[*patchOpID]opWriter{}
+	}
+	for _, op := range ops {
+		if op != nil {
+			m.arm.applied[op] = writer
 		}
 	}
+
+	return nil
 }
 
 // replaySharedOps locks the row and replaces in data of a plain write the values
@@ -122,7 +161,7 @@ func (a *recordArm) register(ops []*patchOpID, xid string) {
 //
 // A scoped role reads only the modified columns and, as for its other writes,
 // the rules aren't checked again.
-func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data map[string]any, validate bool) (func(), error) {
+func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data map[string]any, validate bool) (func() error, error) {
 	modified := slices.Sorted(maps.Keys(record.modifiers))
 	scoped := isRoleScoped(txApp)
 
@@ -141,7 +180,7 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 		return nil, err // without a row the write has nothing to do
 	}
 
-	xid, applied, err := record.appliedOps(txApp)
+	applied, err := record.appliedOps(txApp)
 	if err != nil {
 		return nil, err
 	}
@@ -164,8 +203,10 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 		}
 	}
 
-	return func() {
-		record.arm.register(ops, xid)
+	return func() error {
+		if err := record.registerOps(txApp, model.TableName(), model.LastSavedPK(), ops); err != nil {
+			return err
+		}
 
 		write := record.setStored(txApp, derived)
 		undone := new(atomic.Bool)
@@ -179,5 +220,6 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 			}
 			return nil
 		})
+		return nil
 	}, nil
 }

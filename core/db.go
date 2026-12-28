@@ -370,7 +370,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			}
 
 			var written map[string]any
-			var settleShared func()
+			var settleShared func() error
 			write := func() error {
 				return baseLockRetry(func(attempt int) error {
 					if m, ok := e.Model.(DBExporter); ok {
@@ -436,7 +436,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							return err
 						}
 						if settleShared != nil {
-							settleShared()
+							return settleShared()
 						}
 						return nil
 					})

@@ -140,9 +140,9 @@ type recordArm struct {
 	spent    atomic.Bool // claimed by a write, released if it fails or is rolled back
 	disarmed atomic.Bool
 
-	shared  atomic.Bool           // the record was copied with its modifiers
-	mu      sync.Mutex            // guards applied
-	applied map[*patchOpID]string // the transaction that stored a modifier operation
+	shared  atomic.Bool             // the record was copied with its modifiers
+	mu      sync.Mutex              // guards applied
+	applied map[*patchOpID]opWriter // the transaction that stored a modifier operation
 }
 
 // derivedWrite holds the values that a write in a transaction has set on a

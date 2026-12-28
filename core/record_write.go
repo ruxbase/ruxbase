@@ -281,10 +281,9 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 		return nil, ErrRecordChanged
 	}
 
-	var xid string
 	var applied map[*patchOpID]bool
 	if w.shared {
-		if xid, applied, err = w.record.appliedOps(txApp); err != nil {
+		if applied, err = w.record.appliedOps(txApp); err != nil {
 			return nil, err
 		}
 	}
@@ -310,7 +309,9 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 	}
 	w.done(data, replaced, derived, updated)
 	if w.shared {
-		w.record.arm.register(ops, xid)
+		if err := w.record.registerOps(txApp, w.model.TableName(), w.model.LastSavedPK(), ops); err != nil {
+			return nil, err
+		}
 	}
 
 	// the row is locked, its values are the stored ones

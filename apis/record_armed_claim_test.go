@@ -3,10 +3,12 @@ package apis_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
 )
 
@@ -298,5 +300,194 @@ func TestRecordCloneOwnsPasswordValue(t *testing.T) {
 
 	if v := r.GetString("password"); v != plain {
 		t.Errorf("the saved copies changed the password value of the record to %q", v)
+	}
+}
+
+// nested runs fn in a savepoint of txApp and, with rollback, rolls it back.
+func (env *armEnv) nested(txApp core.App, rollback bool, fn func(core.App) error) {
+	env.t.Helper()
+	err := txApp.RunInTransaction(func(inner core.App) error {
+		if err := fn(inner); err != nil {
+			return err
+		}
+		if rollback {
+			return errRollback
+		}
+		return nil
+	})
+	if err != nil && (!rollback || !errors.Is(err, errRollback)) {
+		env.t.Error(err)
+	}
+}
+
+// saveElsewhere saves the record on another connection, which must not wait.
+func (env *armEnv) saveElsewhere(record *core.Record) {
+	env.t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- env.app.Save(record) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			env.t.Error(err)
+		}
+	case <-time.After(10 * time.Second):
+		env.t.Error("the save waits for the open transaction")
+	}
+}
+
+// The increment of a rolled back savepoint isn't stored, the one of a released
+// savepoint is stored with its transaction.
+func TestRecordCloneSavedInSavepoints(t *testing.T) {
+	scenarios := map[string]func(env *armEnv, a, b *core.Record) error{
+		"rolled back, then in the same transaction": func(env *armEnv, a, b *core.Record) error {
+			return env.app.RunInTransaction(func(tx core.App) error {
+				env.nested(tx, true, func(sp core.App) error { return sp.Save(a) })
+				return tx.Save(b)
+			})
+		},
+		"rolled back, then after the commit": func(env *armEnv, a, b *core.Record) error {
+			err := env.app.RunInTransaction(func(tx core.App) error {
+				env.nested(tx, true, func(sp core.App) error { return sp.Save(a) })
+				return nil
+			})
+			env.save(b, false)
+			return err
+		},
+		"released in a rolled back savepoint": func(env *armEnv, a, b *core.Record) error {
+			return env.app.RunInTransaction(func(tx core.App) error {
+				env.nested(tx, true, func(mid core.App) error {
+					env.nested(mid, false, func(sp core.App) error { return sp.Save(a) })
+					return nil
+				})
+				return tx.Save(b)
+			})
+		},
+		"released in a rolled back savepoint, then after the commit": func(env *armEnv, a, b *core.Record) error {
+			err := env.app.RunInTransaction(func(tx core.App) error {
+				env.nested(tx, true, func(mid core.App) error {
+					env.nested(mid, false, func(sp core.App) error { return sp.Save(a) })
+					return nil
+				})
+				return nil
+			})
+			env.save(b, false)
+			return err
+		},
+		"rolled back, then on another connection": func(env *armEnv, a, b *core.Record) error {
+			return env.app.RunInTransaction(func(tx core.App) error {
+				env.nested(tx, true, func(sp core.App) error { return sp.Save(a) })
+				env.saveElsewhere(b)
+				return nil
+			})
+		},
+		"released, then in the same transaction": func(env *armEnv, a, b *core.Record) error {
+			return env.app.RunInTransaction(func(tx core.App) error {
+				env.nested(tx, false, func(sp core.App) error { return sp.Save(a) })
+				return tx.Save(b)
+			})
+		},
+		"released, then after the commit": func(env *armEnv, a, b *core.Record) error {
+			err := env.app.RunInTransaction(func(tx core.App) error {
+				env.nested(tx, false, func(sp core.App) error { return sp.Save(a) })
+				return nil
+			})
+			env.save(b, false)
+			return err
+		},
+		// the statement of the first save fails, the transaction commits
+		"failed, then in the same transaction": func(env *armEnv, a, b *core.Record) error {
+			env.sql("CREATE SEQUENCE attempts")
+			env.sql("CREATE FUNCTION fail_first() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN " +
+				"IF nextval('attempts') = 1 THEN RAISE 'failure'; END IF; RETURN NEW; END $$")
+			env.sql("CREATE TRIGGER fail_first BEFORE UPDATE ON armed FOR EACH ROW EXECUTE FUNCTION fail_first()")
+			return env.app.RunInTransaction(func(tx core.App) error {
+				if err := tx.Save(a); err == nil {
+					env.t.Error("expected the first save to fail")
+				}
+				return tx.Save(b)
+			})
+		},
+	}
+
+	for name, scenario := range scenarios {
+		for _, cloneFirst := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s cloneFirst=%v", name, cloneFirst), func(t *testing.T) {
+				env := newArmEnv(t)
+				a, b := env.pair(cloneFirst)
+				if err := scenario(env, a, b); err != nil {
+					t.Fatal(err)
+				}
+				env.expect(6)
+			})
+		}
+	}
+}
+
+// The answers of pg_xact_status for savepoints, on which the check of the
+// stored operations relies.
+func TestSavepointTransactionStatus(t *testing.T) {
+	env := newArmEnv(t)
+
+	// the transaction id of the savepoint that wrote the row last
+	writer := func(app core.App) string {
+		var id string
+		err := app.DB().NewQuery("SELECT (pg_current_xact_id()::text::bigint - age(xmin))::text FROM armed").Row(&id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	status := func(app core.App, id string) string {
+		var result string
+		err := app.DB().NewQuery("SELECT pg_xact_status({:id}::text::xid8)").Bind(dbx.Params{"id": id}).Row(&result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	update := func(app core.App) error {
+		_, err := app.DB().NewQuery("UPDATE armed SET n=n").Execute()
+		return err
+	}
+
+	var released, rolledBack, releasedInRolledBack string
+	got := []string{}
+	err := env.app.RunInTransaction(func(tx core.App) error {
+		env.nested(tx, true, func(sp core.App) error {
+			err := update(sp)
+			rolledBack = writer(sp)
+			return err
+		})
+		env.nested(tx, true, func(mid core.App) error {
+			env.nested(mid, false, func(sp core.App) error {
+				err := update(sp)
+				releasedInRolledBack = writer(sp)
+				return err
+			})
+			return nil
+		})
+		env.nested(tx, false, func(sp core.App) error {
+			err := update(sp)
+			released = writer(sp)
+			return err
+		})
+		for _, id := range []string{released, rolledBack, releasedInRolledBack} {
+			got = append(got, status(tx, id), status(env.app, id))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{released, rolledBack, releasedInRolledBack} {
+		got = append(got, status(env.app, id))
+	}
+
+	want := []string{
+		"in progress", "in progress", "aborted", "aborted", "aborted", "aborted", // open
+		"committed", "aborted", "aborted", // after the commit
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("statuses = %q, want %q", got, want)
 	}
 }
