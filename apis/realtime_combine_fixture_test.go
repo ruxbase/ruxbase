@@ -154,6 +154,9 @@ func (w *combineWorld) user(i int, values map[string]any) *core.Record {
 	u := core.NewRecord(w.users)
 	u.Id = fmt.Sprintf("cmbuser%08d", i)
 	u.SetEmail(fmt.Sprintf("cmb%d@example.test", i))
+	if w.users.Fields.GetByName("username") != nil {
+		u.Set("username", u.Id)
+	}
 	u.SetPassword("MatchedFixture!2026")
 	u.SetVerified(true)
 	u.Load(values)

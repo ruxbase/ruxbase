@@ -158,10 +158,7 @@ func (c *realtimeCombiner) do(r *realtimeCombined, single func(), queueing bool)
 	defer retake() // also after a panic: the caller releases its slot
 
 	// r.leads and r.retry of a queued request are written by next; read them only after the wake
-	for {
-		if !c.join(r) {
-			break
-		}
+	for c.join(r) {
 		if !queueing {
 			<-c.budget
 			held = false
