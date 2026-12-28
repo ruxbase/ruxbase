@@ -1,11 +1,13 @@
 package core
 
-// ruxbase: the changes that a record and its copies have stored (see
-// record_change.go). They are kept in the shared write set, and read with the row
-// locked, so that two copies which are saved at the same time store a change once.
+// ruxbase: what a record and its copies have stored: the changes of the columns
+// (see record_change.go) and the values of the identity columns. It is kept in
+// the shared write set and read with the row locked, where the database tells
+// which of the writes are stored.
 
 import (
 	"slices"
+	"strconv"
 	"sync/atomic"
 )
 
@@ -14,8 +16,8 @@ var writeSeq atomic.Uint64
 
 // writeOutcome is shared by the marks of one write.
 type writeOutcome struct {
-	rolledBack atomic.Bool
-	unknown    atomic.Bool // the result of the commit isn't known
+	rolledBack atomic.Bool // set unless the result of the commit isn't known
+	unknown    atomic.Bool
 }
 
 // changeMark is one stored column.
@@ -23,24 +25,94 @@ type changeMark struct {
 	change      *patchOpID // nil if the value wasn't a change
 	row, column string
 	value       any // in the database form
+	stored      any // the value as the row had it
 	seq         uint64
-	writer      opWriter // empty if the transaction of the write wasn't read
+	writer      opWriter // empty without a transaction, or if it wasn't read
 	outcome     *writeOutcome
+}
+
+// markKey identifies a mark of one write.
+type markKey struct {
+	change  *patchOpID
+	column  string
+	outcome *writeOutcome
+}
+
+// writtenBy returns the writer of a row version from its xmin and the top level
+// id of the transaction that wrote it.
+//
+// xmin has only the low 32 bits of the id of the savepoint: they are added to
+// the top level id (a savepoint is never older).
+func writtenBy(top, xmin string) opWriter {
+	const low32, maxDistance = 1 << 32, 1 << 31
+
+	t, topErr := strconv.ParseUint(top, 10, 64)
+	x, xminErr := strconv.ParseUint(xmin, 10, 64)
+	if topErr != nil || xminErr != nil {
+		return opWriter{}
+	}
+	distance := (x + low32 - t%low32) % low32
+	if distance >= maxDistance {
+		return opWriter{}
+	}
+
+	return opWriter{top, strconv.FormatUint(t+distance, 10)}
+}
+
+// add appends the marks that the set doesn't have.
+func (s *sharedWrites) add(marks []changeMark) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.seen == nil {
+		s.seen = map[markKey]bool{}
+	}
+	for _, mark := range marks {
+		key := markKey{mark.change, mark.column, mark.outcome}
+		if !s.seen[key] {
+			s.seen[key] = true
+			s.marks = append(s.marks, mark)
+		}
+	}
+}
+
+func (s *sharedWrites) all() []changeMark {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.marks)
+}
+
+func (s *sharedWrites) hasMarks() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.marks) > 0
 }
 
 // copyStores are the stores of a record and its copies that the writing
 // transaction sees.
 type copyStores struct {
+	marks   []changeMark
 	changes map[*patchOpID]bool
 	latest  map[string]changeMark // by column
+}
+
+// addChange adds a stored change and the ones that it has taken over.
+func (c *copyStores) addChange(change *patchOpID) {
+	if change == nil {
+		return
+	}
+	c.changes[change] = true
+	for _, covered := range change.covers {
+		c.addChange(covered)
+	}
 }
 
 func (c *copyStores) has(change *patchOpID) bool {
 	return c != nil && c.changes[change]
 }
 
-// replaced reports whether a copy stored another value after the base one.
-func (c *copyStores) replaced(column string, baseSeq uint64, value any) bool {
+// replacedAfter reports whether a copy stored another value after the base one.
+func (c *copyStores) replacedAfter(column string, baseSeq uint64, value any) bool {
 	if c == nil {
 		return false
 	}
@@ -49,53 +121,40 @@ func (c *copyStores) replaced(column string, baseSeq uint64, value any) bool {
 	return ok && mark.seq > baseSeq && !areValuesEqual(mark.value, value)
 }
 
-func (s *sharedWrites) addChanges(marks []changeMark) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.changes = append(s.changes, marks...)
-}
+// replaced reports whether the value was written and the row doesn't have it
+// anymore.
+func (c *copyStores) replaced(column string, value, stored any) bool {
+	if c == nil || areValuesEqual(value, stored) {
+		return false
+	}
 
-func (s *sharedWrites) changeMarks() []changeMark {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return slices.Clone(s.changes)
-}
+	written := false
+	for _, mark := range c.marks {
+		if mark.column != column || !areValuesEqual(mark.value, value) {
+			continue
+		}
+		if areValuesEqual(mark.stored, stored) {
+			return false
+		}
+		written = true
+	}
 
-func (s *sharedWrites) hasChanges() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return len(s.changes) > 0
+	return written
 }
 
 // needsLock reports whether a save of the record has to read the stores of its
 // copies on the locked row.
 func (m *Record) needsLock(app App) bool {
 	s := m.sharedSet()
-	return s != nil && (s.held.Load() || s.hasChanges() || appTx(app) != nil)
-}
-
-// changeMarks returns the marks of the columns of the write.
-func (m *Record) changeMarks(write *recordWrite, writer opWriter, outcome *writeOutcome) []changeMark {
-	var result []changeMark
-	for column, value := range m.ownValues(write.stored()) {
-		if m.changeableField(column) == nil {
-			continue
-		}
-		result = append(result, changeMark{
-			write.changes[column], m.rowKey(), column, privateValue(value), write.seq, writer, outcome,
-		})
-	}
-
-	return result
+	return s != nil && (s.held.Load() || s.hasMarks() || appTx(app) != nil)
 }
 
 // copyStores returns what the record and its copies have stored in the locked
-// row. txApp must hold its lock.
+// row. txApp must hold its lock, stored returns its values.
 //
 // A write whose transaction wasn't read and whose commit has an unknown result
-// counts as stored if the row no longer has the base value, as for the identity
-// columns.
-func (m *Record) copyStores(txApp App, row *Record) (*copyStores, error) {
+// counts as stored if the row no longer has the base value.
+func (m *Record) copyStores(txApp App, stored func(column string) (any, bool)) (*copyStores, error) {
 	s := m.sharedSet()
 	if s == nil {
 		return nil, nil
@@ -105,32 +164,37 @@ func (m *Record) copyStores(txApp App, row *Record) (*copyStores, error) {
 	writers := &writerStatus{db: txApp.NonconcurrentDB()}
 	key := m.rowKey()
 
-	for _, mark := range s.changeMarks() {
+	for _, mark := range s.all() {
 		if mark.row != key || mark.outcome.rolledBack.Load() {
 			continue
 		}
-		stored := true
+		done := true
 		switch {
 		case mark.writer.sub != "":
 			var err error
-			if stored, err = writers.stored(mark.writer); err != nil {
+			if done, err = writers.stored(mark.writer); err != nil {
 				return nil, err
 			}
 		case mark.outcome.unknown.Load():
-			stored = !m.equalsBaseValue(txApp, mark.column, row.GetRaw(mark.column))
+			raw, ok := stored(mark.column)
+			done = !ok || !m.equalsBaseValue(txApp, mark.column, raw)
 		}
-		if !stored {
+		if !done {
 			continue
 		}
-		if mark.change != nil {
-			result.changes[mark.change] = true
-		}
+		result.marks = append(result.marks, mark)
+		result.addChange(mark.change)
 		if mark.seq >= result.latest[mark.column].seq {
 			result.latest[mark.column] = mark
 		}
 	}
 
 	return result, nil
+}
+
+// rowValues returns the values of a locked row for copyStores.
+func rowValues(row *Record) func(string) (any, bool) {
+	return func(column string) (any, bool) { return row.GetRaw(column), true }
 }
 
 // equalsBaseValue reports whether the raw stored value is the base one.

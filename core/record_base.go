@@ -41,8 +41,11 @@ type baseWrite struct {
 	values map[string]baseValue
 	ops    []*patchOpID
 	state  atomic.Int32
-	// set unless the outcome of the commit is unknown
-	rolledBack atomic.Bool
+
+	row     string          // see [Record.rowKey]
+	writer  opWriter        // empty without a transaction, or if it wasn't read
+	outcome *writeOutcome   // shared with the marks of the write
+	wrote   map[string]bool // the written columns, true without a modifier
 }
 
 const (
@@ -143,19 +146,6 @@ func (m *Record) equalsBase(app App, column string, value any) bool {
 	return false
 }
 
-// ownValues returns the tracked values of data that the record holds, without
-// the ones that only its model chose.
-func (m *Record) ownValues(data map[string]any) map[string]any {
-	values := map[string]any{}
-	for name, value := range data {
-		if m.tracks(name) && !m.chosenByModel(name, value) {
-			values[name] = value
-		}
-	}
-
-	return values
-}
-
 // allOps returns the operations of the modifiers.
 func allOps(modifiers map[string]fieldModifier) []*patchOpID {
 	var result []*patchOpID
@@ -193,7 +183,7 @@ func (m *Record) pendingModifiers(app App) map[string]fieldModifier {
 	for name, modifier := range m.modifiers {
 		ops, ids := modifier.pending(applied)
 		if len(ops) > 0 {
-			result[name] = fieldModifier{ops: ops, ids: ids, base: modifier.base}
+			result[name] = fieldModifier{ops: ops, ids: ids, base: modifier.base, over: modifier.over}
 		}
 	}
 
@@ -223,7 +213,8 @@ func (m *Record) ownOps(app App) map[*patchOpID]bool {
 }
 
 // addBase remembers a write of app, until a rollback of its transaction.
-func (m *Record) addBase(app App, values map[string]baseValue, ops []*patchOpID) {
+func (m *Record) addBase(app App, w *baseWrite) {
+	values, ops := w.values, w.ops
 	if len(values) == 0 && len(ops) == 0 {
 		return
 	}
@@ -232,7 +223,7 @@ func (m *Record) addBase(app App, values map[string]baseValue, ops []*patchOpID)
 	}
 	m.base.fold()
 
-	w := &baseWrite{tx: appTx(app), values: values, ops: ops}
+	w.tx, w.outcome = appTx(app), &writeOutcome{}
 	m.base.writes = append(m.base.writes, w)
 
 	info := mainTxInfo(app)
@@ -247,7 +238,9 @@ func (m *Record) addBase(app App, values map[string]baseValue, ops []*patchOpID)
 			return
 		}
 		if !isUnknownCommitError(txErr) {
-			w.rolledBack.Store(true)
+			w.outcome.rolledBack.Store(true)
+		} else {
+			w.outcome.unknown.Store(true)
 		}
 		w.state.Store(writeDropped)
 	})
@@ -324,7 +317,8 @@ func (m *Record) copyBase(source *Record) {
 func (m *Record) noteStored(app App, write *recordWrite) {
 	written := write.stored()
 	values := map[string]baseValue{}
-	for name, value := range m.ownValues(written) {
+	wrote := map[string]bool{}
+	for name, value := range m.storedValues(written) {
 		sent := privateValue(m.GetRaw(name))
 		if slices.Contains(loginIdentityFields, name) && m.collection.IsAuth() {
 			sent = value
@@ -334,6 +328,12 @@ func (m *Record) noteStored(app App, write *recordWrite) {
 			stored = privateValue(write.row.GetRaw(name))
 		}
 		values[name] = baseValue{sent, stored, write.changes[name], write.seq}
+		_, modified := m.modifiers[name]
+		wrote[name] = !modified
+	}
+	// the stored state of another address isn't the base, see loader
+	if write.row != nil && m.collection.IsAuth() && write.row.Email() != m.Email() {
+		delete(values, FieldNameVerified)
 	}
 	for name, change := range write.changes {
 		if _, ok := written[name]; !ok && m.tracks(name) {
@@ -342,5 +342,9 @@ func (m *Record) noteStored(app App, write *recordWrite) {
 			values[name] = base
 		}
 	}
-	m.addBase(app, values, write.ops)
+	w := &baseWrite{values: values, ops: write.ops, row: m.rowKey(), wrote: wrote}
+	if mainTxInfo(app) != nil {
+		w.writer = write.writer
+	}
+	m.addBase(app, w)
 }

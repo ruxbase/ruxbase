@@ -386,7 +386,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			}
 
 			var written *recordWrite // by the plain statement
-			var settleShared func(written int64) error
+			var settleShared func(App, int64) error
 			var affected int64 // of a record write
 			var once bool      // ruxbase: see retryUnlessOnce
 			write := func() error {
@@ -404,6 +404,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 						if record != nil {
 							record.omitUnchangedIdentity(data) // ruxbase
+							record.dropRolledBackBases()
 							written = &recordWrite{columns: data, ops: allOps(record.pendingModifiers(e.App))}
 							written.seq = writeSeq.Add(1)
 							if !shared { // else on the locked row, see replaySharedOps
@@ -427,6 +428,12 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 								}
 							}
 
+							if record != nil {
+								if err := record.resolvePlainGuarded(writeApp, e.Model, data); err != nil {
+									return err
+								}
+							}
+
 							writeDB := db
 							if writeApp != e.App {
 								writeDB = writeApp.NonconcurrentDB()
@@ -438,9 +445,14 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							var err error
 							// ruxbase: see record_references.go
 							if validated := validatedRecord(e.Model, withValidations, isForAuxDB); validated != nil {
-								affected, err = app.updateRecordRow(writeApp, e.Model, validated, data)
+								affected, err = app.updateRecordRow(writeApp, e.Model, validated, record.pairedVerified(data))
+							} else if record != nil {
+								affected, err = updatePlainRow(writeDB, e.Model, record.pairedVerified(data))
 							} else {
 								affected, err = updatePlainRow(writeDB, e.Model, data)
+							}
+							if err == nil && affected > 0 && request {
+								err = record.readWriter(writeApp, e.Model, written) // ruxbase
 							}
 							if err != nil || affected > 0 {
 								trackOutcome(writeApp, ops, err) // ruxbase
@@ -465,7 +477,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							return err
 						}
 						if settleShared != nil {
-							return settleShared(affected)
+							return settleShared(txApp, affected)
 						}
 						return nil
 					})

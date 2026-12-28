@@ -111,6 +111,7 @@ func driverValueOf(collection *Collection, field Field, raw any) (any, error) {
 // update returns the updated row, or nil if no row matched.
 func (w *requestSave) update(app App, data map[string]any, conditions ...dbx.Expression) (*Record, error) {
 	data = maps.Clone(data)
+	data = w.record.pairedVerified(data)
 	if len(data) == 0 { // every change was left out, a statement needs a column
 		data[idColumn] = w.model.LastSavedPK()
 	}
@@ -135,7 +136,8 @@ func (w *requestSave) update(app App, data map[string]any, conditions ...dbx.Exp
 	db := app.NonconcurrentDB()
 	q := db.Update(w.model.TableName(), data, where)
 	ops := w.record.opsIn(app, data)
-	row, err := scanRecord(w.record.collection, db.NewQuery(q.SQL()+" RETURNING *").Bind(q.Params()))
+	row, writer, err := scanWritten(w.record.collection, db.NewQuery(q.SQL()+returningWriter).Bind(q.Params()))
+	w.writer = writer
 	if err != nil || row != nil {
 		trackOutcome(app, ops, err)
 	}
@@ -143,11 +145,57 @@ func (w *requestSave) update(app App, data map[string]any, conditions ...dbx.Exp
 	return row, err
 }
 
+// returningWriter returns the row with its writer, under names that no field
+// can have.
+const returningWriter = ` RETURNING *, xmin::text AS "@xmin", pg_current_xact_id()::text AS "@xact"`
+
+// pairedVerified returns data with the verified state of the instance for a
+// request record that writes another address than the stored one and left the
+// state out, eg. a guarded one that didn't change it.
+func (m *Record) pairedVerified(data map[string]any) map[string]any {
+	email, written := data[FieldNameEmail]
+	if _, ok := data[FieldNameVerified]; ok || !written || !m.collection.IsAuth() || !m.isRequestRecord() {
+		return data
+	}
+
+	result := maps.Clone(data)
+	result[FieldNameVerified] = dbx.NewExp(
+		"CASE WHEN [[email]] = {:__newEmail} THEN [[verified]] ELSE {:__newVerified} END",
+		dbx.Params{"__newEmail": email, "__newVerified": m.Verified()},
+	)
+
+	return result
+}
+
 // scanRecord returns the first row of the query, or nil if there is none.
 //
 // Unlike dbx.Query.One it doesn't drop the errors that follow the row, eg.
 // of the commit of the statement.
 func scanRecord(collection *Collection, q *dbx.Query) (*Record, error) {
+	result, err := scanRow(q)
+	if err != nil || result == nil {
+		return nil, err
+	}
+
+	return newRecordFromNullStringMap(collection, result)
+}
+
+// scanWritten scans the row of a statement that ends with [returningWriter].
+func scanWritten(collection *Collection, q *dbx.Query) (*Record, opWriter, error) {
+	result, err := scanRow(q)
+	if err != nil || result == nil {
+		return nil, opWriter{}, err
+	}
+	writer := writtenBy(result["@xact"].String, result["@xmin"].String)
+	delete(result, "@xact")
+	delete(result, "@xmin")
+
+	row, err := newRecordFromNullStringMap(collection, result)
+
+	return row, writer, err
+}
+
+func scanRow(q *dbx.Query) (dbx.NullStringMap, error) {
 	rows, err := q.Rows()
 	if err != nil {
 		return nil, err
@@ -161,11 +209,11 @@ func scanRecord(collection *Collection, q *dbx.Query) (*Record, error) {
 			return nil, err
 		}
 	}
-	if err := rows.Err(); err != nil || result == nil {
+	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 
-	return newRecordFromNullStringMap(collection, result)
+	return result, nil
 }
 
 func fieldValues(record *Record) map[string]any {
@@ -230,7 +278,7 @@ func (w *requestSave) replayColumn(r *replayed, field Field, row, target *Record
 		target.SetRaw(name, w.record.GetRaw(name))
 	}
 	if isFile && (isModified || !w.plain) {
-		target.SetRaw(name, file.pruneRemoved(target.GetRaw(name), row.GetRaw(name), w.record.GetRaw(name)))
+		target.SetRaw(name, file.pruneRemoved(target.GetRaw(name), row.GetRaw(name), w.record.GetRaw(name), w.record.restorable))
 	}
 	if isModified || (isFile && !w.plain) {
 		r.add(w.record, field, row, target)
@@ -272,8 +320,9 @@ func (w *requestSave) apply(txApp App, r *replayed, target *Record, data map[str
 }
 
 // pruneRemoved drops the names of the files that are no longer stored and the
-// uploads that aren't part of the instance value (they weren't uploaded).
-func (f *FileField) pruneRemoved(value, stored, instance any) any {
+// uploads that aren't part of the instance value (they weren't uploaded). The
+// own uploads that no save has stored (see own) stay.
+func (f *FileField) pruneRemoved(value, stored, instance any, own func(name string) bool) any {
 	names := f.toSliceValue(stored)
 	uploads := f.extractUploadableFiles(f.toSliceValue(instance))
 
@@ -281,7 +330,7 @@ func (f *FileField) pruneRemoved(value, stored, instance any) any {
 		if upload, ok := v.(*filesystem.File); ok {
 			return !slices.Contains(uploads, upload)
 		}
-		return len(f.excludeFiles([]any{v}, names)) > 0
+		return len(f.excludeFiles([]any{v}, names)) > 0 && !own(f.getFileName(v))
 	}))
 }
 
@@ -293,7 +342,7 @@ func (w *requestSave) done(data, replaced, derived map[string]any, row *Record, 
 
 	w.result = &recordWrite{
 		columns: data, replaced: replaced, derived: derived, row: row, ops: ops,
-		changes: w.changes, seq: writeSeq.Add(1),
+		changes: w.changes, seq: writeSeq.Add(1), writer: w.writer,
 	}
 }
 

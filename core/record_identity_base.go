@@ -87,7 +87,7 @@ func lockCredentials(txApp App, table string, id any) (*storedCredentials, error
 //   - the verified state belongs to its address, see resolveVerified;
 //   - the token key is renewed if the stored email or password changes, or if the
 //     key that the caller set was replaced meanwhile, see resolveTokenKey.
-func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *storedCredentials) {
+func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *storedCredentials, others *copyStores) {
 	_, hasEmail := data[FieldNameEmail]
 	_, hasPassword := data[FieldNamePassword]
 	_, hasKey := data[FieldNameTokenKey]
@@ -97,7 +97,7 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 		value, ok := data[column]
 		switch {
 		case !ok:
-		case !m.chosenByModel(column, value) && m.replacedWrite(txApp, column, value, current):
+		case !m.chosenByModel(column, value) && m.replacedWrite(txApp, column, value, current, others):
 			delete(data, column)
 		case !areValuesEqual(value, current):
 			changed = true
@@ -107,15 +107,28 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 	m.resolveVerified(data, stored.email)
 
 	if hasEmail || hasPassword || hasKey {
-		m.resolveTokenKey(txApp, data, stored.tokenKey, changed)
+		m.resolveTokenKey(txApp, data, stored.tokenKey, changed, others)
 	}
 }
 
 // replacedWrite reports whether value was written by the record or one of its
 // copies, and was replaced since.
-func (m *Record) replacedWrite(app App, column string, value, stored any) bool {
-	return !areValuesEqual(m.baseValue(app, column), stored) &&
-		m.sharedSet().replaced(column, value, stored)
+func (m *Record) replacedWrite(app App, column string, value, stored any, others *copyStores) bool {
+	return !areValuesEqual(m.baseValue(app, column), stored) && others.replaced(column, value, stored)
+}
+
+// value returns the locked value of the identity column.
+func (s *storedCredentials) value(column string) (any, bool) {
+	switch column {
+	case FieldNameEmail:
+		return s.email, true
+	case FieldNamePassword:
+		return s.password, true
+	case FieldNameTokenKey:
+		return s.tokenKey, true
+	}
+
+	return nil, false
 }
 
 // resolveVerified decides the verified state together with the email: a new
@@ -137,7 +150,7 @@ func (m *Record) resolveVerified(data map[string]any, storedEmail string) {
 
 // resolveTokenKey sets in data the token key to write. A new key is also set in
 // the record, so that the tokens that it issues are valid.
-func (m *Record) resolveTokenKey(txApp App, data map[string]any, stored string, changed bool) {
+func (m *Record) resolveTokenKey(txApp App, data map[string]any, stored string, changed bool, others *copyStores) {
 	if value, ok := data[FieldNameTokenKey]; ok && m.chosenByModel(FieldNameTokenKey, value) {
 		return
 	}
@@ -147,7 +160,7 @@ func (m *Record) resolveTokenKey(txApp App, data map[string]any, stored string, 
 	generated := key == m.generatedKey
 
 	// a key that the record changed, and not one of a copy that was replaced
-	own := !areValuesEqual(key, base) && !m.replacedWrite(txApp, FieldNameTokenKey, key, stored)
+	own := !areValuesEqual(key, base) && !m.replacedWrite(txApp, FieldNameTokenKey, key, stored, others)
 	if own && key != stored {
 		if areValuesEqual(base, stored) && (changed || !generated) {
 			data[FieldNameTokenKey] = key
@@ -208,11 +221,46 @@ func writeCredentialsChecked(
 			return err
 		}
 		if stored != nil {
-			record.resolveCredentials(txApp, data, stored)
+			others, err := record.copyStores(txApp, stored.value)
+			if err != nil {
+				return err
+			}
+			record.resolveCredentials(txApp, data, stored, others)
 		}
 		if err := write(txApp); err != nil {
 			return err
 		}
 		return record.markSharedWrite(txApp, model.TableName(), model.LastSavedPK(), written())
 	})
+}
+
+// resolvePlainGuarded is resolveGuarded for the plain statement of a scoped
+// role. txApp holds the row if data changes the identity.
+func (m *Record) resolvePlainGuarded(txApp App, model Model, data map[string]any) error {
+	if (m.sharedSet() == nil && m.base == nil) || !m.writesIdentity(data) {
+		return nil
+	}
+	stored, err := lockCredentials(txApp, model.TableName(), model.LastSavedPK())
+	if err != nil || stored == nil {
+		return err
+	}
+	others, err := m.copyStores(txApp, stored.value)
+	if err != nil {
+		return err
+	}
+	m.resolveGuarded(txApp, data, others, stored)
+
+	return nil
+}
+
+// readWriter reads the writer of the plain statement of a scoped role, which a
+// copy that is taken before the commit needs.
+func (m *Record) readWriter(app App, model Model, write *recordWrite) error {
+	if mainTxInfo(app) == nil {
+		return nil
+	}
+	var err error
+	write.writer, _, err = writerOfRow(app, model.TableName(), model.LastSavedPK())
+
+	return err
 }

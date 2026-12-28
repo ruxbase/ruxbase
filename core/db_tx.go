@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -128,6 +129,7 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 			childTxApp.txInfo.mu.Unlock()
 			app.txInfo.mu.Unlock()
 			childTxApp.txInfo.promoteSettles(app.txInfo.main) // ruxbase
+			childTxApp.txInfo.ended.Store(true)               // ruxbase
 		}
 
 		return nil
@@ -241,10 +243,17 @@ func (app *BaseApp) createNestedTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 	return &clone
 }
 
+// ruxbase: lateRegistration is called for a callback that is registered on a
+// transaction or savepoint that has ended, which would never run.
+var lateRegistration = func() {
+	slog.Warn("a callback was registered on a transaction that has ended")
+}
+
 // TxAppInfo represents an active transaction context associated to an existing app instance.
 type TxAppInfo struct {
 	parent      *BaseApp
 	completed   atomic.Bool // ruxbase: the after callbacks have started
+	ended       atomic.Bool // ruxbase: no more callbacks are run, also after a release
 	reload      func()      // ruxbase: collections reload that runs before the after callbacks
 	afterFuncs  []func(txErr error) error
 	settles     []func(txErr error) // ruxbase: see onSettle
@@ -284,6 +293,7 @@ func (a *TxAppInfo) promoteSettles(parent *TxAppInfo) {
 // Any additional errors returned by the OnComplete callbacks will be
 // joined together with txErr when returning the final transaction result.
 func (a *TxAppInfo) OnComplete(fn func(txErr error) error) {
+	a.checkOpen() // ruxbase
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -294,10 +304,17 @@ func (a *TxAppInfo) OnComplete(fn func(txErr error) error) {
 // runs when the transaction ends (or its savepoint is rolled back), before all
 // OnComplete callbacks, so that they see that state.
 func (a *TxAppInfo) onSettle(fn func(txErr error)) {
+	a.checkOpen()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	a.settles = append(a.settles, fn)
+}
+
+func (a *TxAppInfo) checkOpen() {
+	if a.ended.Load() {
+		lateRegistration()
+	}
 }
 
 // ruxbase: BeforeComplete registers a function that is called after the
@@ -323,6 +340,7 @@ func (a *TxAppInfo) runAfterFuncs(txErr error) error {
 	}
 
 	a.completed.Store(true) // ruxbase
+	a.ended.Store(true)     // ruxbase
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

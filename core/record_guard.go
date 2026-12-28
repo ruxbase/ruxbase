@@ -118,6 +118,57 @@ func (m *Record) refreshGuardedTokenKey(stored *Record) {
 
 	if changed && (!m.changedIdentity.Get(FieldNameTokenKey) || m.TokenKey() == stored.TokenKey()) {
 		m.RefreshTokenKey()
+		m.generatedKey = m.TokenKey()
+	}
+}
+
+// replacedOwnWrite reports whether the instance has stored value and the row
+// has another one now, eg. of a later save in the same transaction.
+func (m *Record) replacedOwnWrite(app App, column string, value, current any) bool {
+	base, written := m.baseOf(app, column)
+	return written && identityValue(base.stored) == value && value != current
+}
+
+// resolveGuarded leaves out of data the email, password and token key that the
+// guarded record or one of its copies has stored and that were replaced since.
+// Another change of the email or password gets a fresh token key. stored are the
+// locked values of the row.
+func (m *Record) resolveGuarded(app App, data map[string]any, others *copyStores, stored *storedCredentials) {
+	if m.changedIdentity == nil {
+		return
+	}
+	replaced := func(column string) bool {
+		value, ok := data[column]
+		current, _ := stored.value(column)
+		return ok && !m.chosenByModel(column, value) &&
+			(others.replaced(column, value, current) || m.replacedOwnWrite(app, column, value, current))
+	}
+
+	dropped, changed := false, false
+	for _, column := range []string{FieldNameEmail, FieldNamePassword} {
+		if replaced(column) {
+			delete(data, column)
+			dropped = true
+		} else if value, ok := data[column]; ok {
+			current, _ := stored.value(column)
+			changed = changed || !areValuesEqual(value, current)
+		}
+	}
+	// the state belongs to the address that was left out
+	if _, ok := data[FieldNameEmail]; !ok && dropped && m.Email() != stored.email {
+		delete(data, FieldNameVerified)
+	}
+
+	key, hasKey := data[FieldNameTokenKey]
+	generated := hasKey && key == m.generatedKey && m.generatedKey != ""
+	switch {
+	case !hasKey || (!replaced(FieldNameTokenKey) && (!dropped || !generated)):
+	case changed:
+		m.RefreshTokenKey()
+		m.generatedKey = m.TokenKey()
+		data[FieldNameTokenKey] = m.TokenKey()
+	default:
+		delete(data, FieldNameTokenKey)
 	}
 }
 
@@ -166,6 +217,7 @@ type fieldModifier struct {
 	ops  []RecordPatchOp
 	ids  []*patchOpID // of the ops, the same in all copies of the record
 	base any          // the stored value from which the current one was computed
+	over *baseWrite   // the open write that stored base as a plain value
 }
 
 // ArmRecordWrite makes the next successful save of a freshly loaded record
@@ -290,7 +342,7 @@ func (m *Record) restoreDerived(name string, derived, previous any, ids []*patch
 	defer m.keepChange(name) // the change isn't stored, its value can be another
 
 	switch {
-	case isModified && !isFile:
+	case isModified && !isFile && !modifier.lostBase():
 		// on top of the previous value, unless the modifiers were replaced
 		if len(modifier.ids) >= len(ids) && slices.Equal(modifier.ids[:len(ids)], ids) {
 			modifier.base, modifier.ops = previous, modifier.ops[len(ids):]
@@ -454,7 +506,7 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 	// a modifier that a hook sets on a request record is applied to the stored
 	// value, unless the record has set another value before
 	if relative && !ok && m.isRequestRecord() && m.hasBaseValue(name) {
-		old, ok = fieldModifier{base: m.GetRaw(name)}, true
+		old, ok = fieldModifier{base: m.GetRaw(name), over: m.openAbsoluteWrite(name)}, true
 	}
 
 	setter(m, value)
@@ -462,7 +514,7 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 	if ok && relative {
 		ops := append(slices.Clone(old.ops), RecordPatchOp{key, value})
 		ids := append(slices.Clone(old.ids), new(patchOpID))
-		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base})
+		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base, over: old.over})
 		m.holdModifiers()
 	}
 	m.settleAgain(pending)

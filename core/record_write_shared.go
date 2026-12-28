@@ -23,7 +23,8 @@ import (
 // patchOpID identifies one modifier operation or one change of a column (not of
 // size 0, so that every allocation is distinct).
 type patchOpID struct {
-	unknown atomic.Bool // of a write that stores it, see record_modifier_unknown.go
+	unknown atomic.Bool  // of a write that stores it, see record_modifier_unknown.go
+	covers  []*patchOpID // the change and operations whose values this change has taken over
 }
 
 // shareModifiers is called when the record is copied to clone.
@@ -215,32 +216,29 @@ func writerOfRow(txApp App, table string, id any) (opWriter, bool, error) {
 	return writer, true, nil
 }
 
-// registerOps remembers that the current transaction wrote the operations to the
-// row. It must be called after the write and before the commit, and not for a
-// write that didn't change the row, eg. one suppressed by a trigger.
-func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) error {
-	if len(ops) == 0 {
-		return nil
+// registerOps remembers that writer wrote the operations to the row. It must be
+// called after the write and before the commit, and not for a write that didn't
+// change the row, eg. one suppressed by a trigger.
+func (m *Record) registerOps(writer opWriter, ops []*patchOpID) {
+	m.arm.register(ops, m.rowKey(), writer)
+}
+
+func (a *recordArm) register(ops []*patchOpID, row string, writer opWriter) {
+	if len(ops) == 0 || writer.sub == "" {
+		return
 	}
 
-	writer, ok, err := writerOfRow(txApp, table, id)
-	if err != nil || !ok {
-		return err
-	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
 
-	m.arm.mu.Lock()
-	defer m.arm.mu.Unlock()
-
-	if m.arm.applied == nil {
-		m.arm.applied = map[opRow]opWriter{}
+	if a.applied == nil {
+		a.applied = map[opRow]opWriter{}
 	}
 	for _, op := range ops {
 		if op != nil {
-			m.arm.applied[opRow{op, m.rowKey()}] = writer
+			a.applied[opRow{op, row}] = writer
 		}
 	}
-
-	return nil
 }
 
 // lockSharedRow locks the row and returns the columns that replaySharedOps reads,
@@ -273,20 +271,23 @@ func lockSharedRow(txApp App, model Model, record *Record, data map[string]any) 
 //
 // A scoped role reads only those columns and, as for its other writes, the
 // rules aren't checked again.
-func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plain *recordWrite, validate bool) (func(written int64) error, error) {
+func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plain *recordWrite, validate bool) (func(App, int64) error, error) {
 	data := plain.columns
 	row, err := lockSharedRow(txApp, model, record, data)
 	if err != nil || row == nil {
 		return nil, err // without a row the write has nothing to do
 	}
-	others, err := record.copyStores(txApp, row)
+	others, err := record.copyStores(txApp, rowValues(row))
 	if err != nil {
+		return nil, err
+	}
+	if err := record.dropUnstoredBases(txApp, others); err != nil {
 		return nil, err
 	}
 	plain.changes = record.omitBaseValues(txApp, data, others)
 
 	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: txApp, plain: true}
-	w.shared = record.sharesModifiers(txApp)
+	w.shared, w.others = record.sharesModifiers(txApp), others
 	applied, err := w.appliedOps(txApp)
 	if err != nil {
 		return nil, err
@@ -303,10 +304,12 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plai
 		}
 	}
 
-	return func(written int64) error {
+	return func(holder App, written int64) error {
 		if written == 0 { // eg. suppressed by a trigger
 			return nil
 		}
+		// the savepoint of the statement has ended, holder decides the outcome
+		w.writeApp = holder
 		return w.settlePlain(plain, derived, ops)
 	}, nil
 }
@@ -319,9 +322,7 @@ func (w *requestSave) settlePlain(plain *recordWrite, derived map[string]any, op
 		return err
 	}
 	if w.shared {
-		if err := record.registerOps(txApp, table, id, ops); err != nil {
-			return err
-		}
+		record.registerOps(plain.writer, ops)
 	}
 
 	if write := record.setStored(txApp, derived); write != nil {
@@ -339,6 +340,13 @@ func (w *requestSave) settlePlain(plain *recordWrite, derived map[string]any, op
 // hold the row lock.
 func (w *requestSave) appliedOps(txApp App) (map[*patchOpID]bool, error) {
 	applied := w.record.ownOps(txApp)
+	// the operations that a plain value of a copy has taken over
+	if w.others != nil && len(w.others.changes) > 0 {
+		if applied == nil {
+			applied = map[*patchOpID]bool{}
+		}
+		maps.Copy(applied, w.others.changes)
+	}
 	if !w.shared {
 		return applied, nil
 	}

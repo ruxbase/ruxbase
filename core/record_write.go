@@ -29,7 +29,8 @@ type recordWrite struct {
 	row      *Record        // the stored record after the write (nil if unknown)
 	ops      []*patchOpID   // the stored modifier operations
 	changes  map[string]*patchOpID
-	seq      uint64 // see writeSeq
+	seq      uint64   // see writeSeq
+	writer   opWriter // of the transaction that wrote the row
 }
 
 type requestSave struct {
@@ -43,14 +44,16 @@ type requestSave struct {
 	claimed  bool                  // the first write of an armed record
 	once     bool                  // a credential write in a transaction of the caller
 	shared   bool                  // the modifiers are shared with copies, see record_write_shared.go
-	stale    bool                  // a condition of the single statement didn't match
+	writer   opWriter              // of the last statement, see update
+	others   *copyStores           // of the locked row
 	plain    bool                  // a plain write of a scoped role
 }
 
 func (app *BaseApp) saveRequestRecord(writeApp App, model Model, record *Record, validate bool) error {
 	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: writeApp}
+	record.dropRolledBackBases()
 	w.shared = record.sharesModifiers(writeApp)
-	lock := w.shared || record.needsLock(writeApp)
+	lock := w.shared || record.needsLock(writeApp) || record.awaitsBase(writeApp)
 	w.claimed = record.claimArm()
 
 	if err := w.run(lock); err != nil {
@@ -124,7 +127,6 @@ func (w *requestSave) conditional(app App, data map[string]any) error {
 		return err
 	}
 	if !current {
-		w.stale = true
 		return w.app.writeChecked(app, w.locked)
 	}
 
@@ -152,7 +154,6 @@ func (w *requestSave) conditional(app App, data map[string]any) error {
 		w.result = &recordWrite{missing: true}
 		return nil
 	}
-	w.stale = true
 
 	return w.app.writeChecked(app, w.locked)
 }
@@ -216,11 +217,11 @@ func (w *requestSave) store(txApp App, data, replaced, derived map[string]any, o
 	if err := w.record.markSharedWrite(txApp, w.model.TableName(), w.model.LastSavedPK(), w.result); err != nil {
 		return false, err
 	}
-	if !w.shared {
-		return true, nil
+	if w.shared {
+		w.record.registerOps(w.result.writer, ops)
 	}
 
-	return true, w.record.registerOps(txApp, w.model.TableName(), w.model.LastSavedPK(), ops)
+	return true, nil
 }
 
 // lockedData returns the columns to write on the locked row.
@@ -234,8 +235,12 @@ func (w *requestSave) lockedData(txApp App, row *Record) (map[string]any, error)
 		}
 	}
 
-	others, err := w.record.copyStores(txApp, row)
+	others, err := w.record.copyStores(txApp, rowValues(row))
 	if err != nil {
+		return nil, err
+	}
+	w.others = others
+	if err := w.record.dropUnstoredBases(txApp, others); err != nil {
 		return nil, err
 	}
 
@@ -250,34 +255,46 @@ func (w *requestSave) lockedData(txApp App, row *Record) (map[string]any, error)
 	if w.record.changesCredentials(data) {
 		w.record.resolveCredentials(txApp, data, &storedCredentials{
 			row.Email(), row.GetString(FieldNamePassword + ":hash"), row.TokenKey(),
+		}, others)
+	}
+	if w.record.writesIdentity(data) {
+		w.record.resolveGuarded(txApp, data, others, &storedCredentials{
+			row.Email(), row.GetString(FieldNamePassword + ":hash"), row.TokenKey(),
 		})
 	}
 	return data, nil
 }
 
 // check runs the rule check of the request for a write that stores one of its
-// modifiers, and for the first write of changed files or required columns that
-// has to be applied again.
+// modifiers, and for the first write of a file change on a row that no longer
+// has the base files (the required columns are compared by lockedData).
 func (w *requestSave) check(txApp App, row, target *Record, data map[string]any, ops []*patchOpID) error {
 	arm := w.record.arm
 	if arm == nil || arm.check == nil {
 		return nil
 	}
 
-	again := w.claimed && w.stale && !w.shared && (len(arm.require) > 0 || w.writesFile(data))
-	if !again && !arm.appliesBound(ops) {
+	firstFileChange := w.claimed && w.writesOtherFiles(txApp, row, data)
+	if !arm.appliesBound(ops) && !firstFileChange {
 		return nil
 	}
 
 	return arm.check(txApp, row, target)
 }
 
-func (w *requestSave) writesFile(data map[string]any) bool {
+// writesOtherFiles reports whether data writes a file column whose row value
+// isn't the base one.
+func (w *requestSave) writesOtherFiles(app App, row *Record, data map[string]any) bool {
 	for _, field := range w.record.collection.Fields {
-		if _, ok := field.(*FileField); ok {
-			if _, written := data[field.GetName()]; written {
-				return true
-			}
+		name := field.GetName()
+		if _, ok := field.(*FileField); !ok {
+			continue
+		}
+		if _, written := data[name]; !written {
+			continue
+		}
+		if base, _ := w.record.baseOf(app, name); !sameValue(field, row.GetRaw(name), base.stored) {
+			return true
 		}
 	}
 

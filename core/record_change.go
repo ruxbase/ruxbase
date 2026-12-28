@@ -191,7 +191,7 @@ func (m *Record) nothingToWrite(app App, column string, value any, change *patch
 		return false
 	}
 
-	return change == nil || !others.replaced(column, base.seq, value)
+	return change == nil || !others.replacedAfter(column, base.seq, value)
 }
 
 // keepChanges returns a func that puts the current changes back.

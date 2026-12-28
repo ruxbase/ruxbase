@@ -10,6 +10,10 @@ func (w *requestSave) finish(app App, result *recordWrite) {
 	record, arm, claimed := w.record, w.record.arm, w.claimed
 
 	load := record.loader(result)
+	// only the verified state of the address of the instance
+	if result.row != nil && record.collection.IsAuth() && result.row.Email() != record.Email() {
+		delete(result.derived, FieldNameVerified)
+	}
 	write := record.setStored(app, result.derived)
 
 	info := mainTxInfo(app)
@@ -85,29 +89,54 @@ func (m *Record) loader(result *recordWrite) func() {
 		if m.epoch > epoch {
 			return
 		}
-		loaded := map[string]baseValue{}
-		for _, field := range m.collection.Fields {
-			name := field.GetName()
-			value, ok := current[name]
-			if !ok || !sameValue(field, m.GetRaw(name), value) {
-				continue
-			}
-			stored := result.row.GetRaw(name)
-			if !sameValue(field, value, stored) {
-				m.data.Set(name, stored)
-				m.keepChange(name)
-			}
-			if !m.tracks(name) {
-				continue
-			}
-			known := privateValue(stored)
-			if slices.Contains(loginIdentityFields, name) {
-				known = identityValue(stored)
-			}
-			loaded[name] = baseValue{known, known, result.changes[name], result.seq}
-		}
-		m.addCommittedBase(loaded)
+		m.loadStored(result, current)
 	}
+}
+
+// loadStored puts the stored values in the columns of current that weren't
+// changed since. The email and verified state of an auth record are a pair:
+// the state is only loaded with its address.
+func (m *Record) loadStored(result *recordWrite, current map[string]any) {
+	loaded := map[string]baseValue{}
+	unchanged := func(field Field) bool {
+		value, ok := current[field.GetName()]
+		return ok && sameValue(field, m.GetRaw(field.GetName()), value)
+	}
+	load := func(field Field) {
+		name := field.GetName()
+		stored := result.row.GetRaw(name)
+		if !sameValue(field, current[name], stored) {
+			m.data.Set(name, stored)
+			m.keepChange(name)
+		}
+		if !m.tracks(name) {
+			return
+		}
+		known := privateValue(stored)
+		if slices.Contains(loginIdentityFields, name) {
+			known = identityValue(stored)
+		}
+		loaded[name] = baseValue{known, known, result.changes[name], result.seq}
+	}
+
+	var verified Field
+	if m.collection.IsAuth() {
+		verified = m.collection.Fields.GetByName(FieldNameVerified)
+	}
+	for _, field := range m.collection.Fields {
+		name := field.GetName()
+		if (verified != nil && name == FieldNameVerified) || !unchanged(field) {
+			continue
+		}
+		if verified != nil && name == FieldNameEmail && result.row.Email() != m.Email() && !unchanged(verified) {
+			continue
+		}
+		load(field)
+	}
+	if verified != nil && unchanged(verified) && result.row.Email() == m.Email() {
+		load(verified)
+	}
+	m.addCommittedBase(loaded)
 }
 
 // markSaved is called after each successful update of the record.
