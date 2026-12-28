@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -80,6 +81,12 @@ const (
 	// (up to maxPendingEvents or flushDelay after the first pending event)
 	maxPendingEvents = 500
 	flushDelay       = 5 * time.Millisecond
+
+	// the leader waits for the transactions of a batch to be visible to the
+	// other sessions (see [waitTransactionsVisible]) up to this limit
+	visibilityWaitTimeout  = 10 * time.Second
+	minVisibilityWaitDelay = time.Millisecond
+	maxVisibilityWaitDelay = 50 * time.Millisecond
 
 	// MaxTransactionEvents is the max number of realtime events of a single transaction
 	// (the changes above it don't send events, eg. a bulk delete of a million rows).
@@ -468,8 +475,25 @@ func (c *Cluster) consume(ctx context.Context, config ReplicationConfig, lockCon
 		return pglogrepl.SendStandbyStatusUpdate(ctx, conn, pglogrepl.StandbyStatusUpdate{WALWritePosition: confirmed})
 	}
 
+	// heartbeat sends the periodic standby status and checks the leader lock
+	// connection (also while waiting for the transactions of a batch)
+	heartbeat := func() error {
+		if !time.Now().After(nextStatus) {
+			return nil
+		}
+		if err := sendStatus(); err != nil {
+			return err
+		}
+		if err := lockConn.Ping(ctx); err != nil {
+			return fmt.Errorf("lost the leader lock connection: %w", err)
+		}
+		return nil
+	}
+
 	// the decoded but not stored events (and the time of the first one)
+	// with the ids of their transactions
 	var pending []*RealtimeEvent
+	var pendingXids []uint32
 	var pendingSince time.Time
 
 	// the end LSN of the last decoded transaction commit
@@ -481,10 +505,10 @@ func (c *Cluster) consume(ctx context.Context, config ReplicationConfig, lockCon
 	// are stored again with the same ids if it is decoded again, eg. after a leader change)
 	flush := func() error {
 		if len(pending) > 0 {
-			if err := c.storeAndPublishEvents(ctx, db, pending); err != nil {
+			if err := c.publishCommittedEvents(ctx, db, pending, pendingXids, visibilityWaitTimeout, heartbeat); err != nil {
 				return err
 			}
-			pending = nil
+			pending, pendingXids = nil, nil
 		}
 
 		if committedLSN > confirmed {
@@ -503,15 +527,8 @@ func (c *Cluster) consume(ctx context.Context, config ReplicationConfig, lockCon
 			}
 		}
 
-		if time.Now().After(nextStatus) {
-			if err := sendStatus(); err != nil {
-				return err
-			}
-
-			// the leader lock connection is checked periodically
-			if err := lockConn.Ping(ctx); err != nil {
-				return fmt.Errorf("lost the leader lock connection: %w", err)
-			}
+		if err := heartbeat(); err != nil {
+			return err
 		}
 
 		if time.Now().After(nextMetrics) {
@@ -583,6 +600,9 @@ func (c *Cluster) consume(ctx context.Context, config ReplicationConfig, lockCon
 					pendingSince = time.Now()
 				}
 				pending = append(pending, events...)
+				if len(pendingXids) == 0 || pendingXids[len(pendingXids)-1] != decoder.xid {
+					pendingXids = append(pendingXids, decoder.xid)
+				}
 			}
 
 			if committed {
@@ -801,6 +821,105 @@ func (c *Cluster) checkSlotMetrics(ctx context.Context, slot string) {
 	}
 }
 
+// publishCommittedEvents stores and publishes the events after all of their
+// transactions (xids) are visible to the other sessions, because the nodes load
+// the records of the events when they receive them.
+func (c *Cluster) publishCommittedEvents(
+	ctx context.Context,
+	db *dbx.DB,
+	events []*RealtimeEvent,
+	xids []uint32,
+	timeout time.Duration,
+	heartbeat func() error,
+) error {
+	if err := waitTransactionsVisible(ctx, db, xids, timeout, heartbeat); err != nil {
+		return err
+	}
+
+	return c.storeAndPublishEvents(ctx, db, events)
+}
+
+// waitTransactionsVisible waits until the new snapshots of the primary show the
+// changes of all committed transactions with the specified ids.
+//
+// The logical decoding can send a transaction as soon as its commit record is
+// flushed, while the transaction is still listed as running (eg. it waits for a
+// synchronous standby) and the other sessions don't see its changes yet.
+func waitTransactionsVisible(
+	ctx context.Context,
+	db dbx.Builder,
+	xids []uint32,
+	timeout time.Duration,
+	heartbeat func() error,
+) error {
+	deadline := time.Now().Add(timeout)
+
+	for delay := minVisibilityWaitDelay; ; delay = min(delay*2, maxVisibilityWaitDelay) {
+		var snapshot string
+		if err := db.NewQuery("SELECT pg_current_snapshot()::text").WithContext(ctx).Row(&snapshot); err != nil {
+			return fmt.Errorf("failed to read the current snapshot: %w", err)
+		}
+
+		visible, err := snapshotShowsAll(snapshot, xids)
+		if err != nil || visible {
+			return err
+		}
+
+		if time.Now().After(deadline) {
+			return fmt.Errorf("the committed transactions are still not visible after %s", timeout)
+		}
+
+		if err := heartbeat(); err != nil {
+			return err
+		}
+
+		sleepCtx(ctx, delay)
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+}
+
+// snapshotShowsAll reports whether all of the committed transactions are
+// finished in the pg_snapshot text ("xmin:xmax:xip_list").
+//
+// A transaction is not finished if it is in the in-progress list or if its id is
+// at or above xmax (such ids are not listed).
+//
+// The snapshot ids are 64 bit and the pgoutput ones are their lower 32 bits.
+// An id of a recently committed transaction is always within 2^31 of xmax, so
+// they are compared with a modulo 2^32 arithmetic.
+func snapshotShowsAll(snapshot string, xids []uint32) (bool, error) {
+	parts := strings.Split(snapshot, ":")
+	if len(parts) != 3 {
+		return false, fmt.Errorf("invalid snapshot %q", snapshot)
+	}
+
+	xmax, err := strconv.ParseUint(parts[1], 10, 64)
+	if err != nil {
+		return false, fmt.Errorf("invalid snapshot %q: %w", snapshot, err)
+	}
+
+	running := map[uint32]struct{}{}
+	if parts[2] != "" {
+		for _, raw := range strings.Split(parts[2], ",") {
+			xid, err := strconv.ParseUint(raw, 10, 64)
+			if err != nil {
+				return false, fmt.Errorf("invalid snapshot %q: %w", snapshot, err)
+			}
+			running[uint32(xid)] = struct{}{}
+		}
+	}
+
+	for _, xid := range xids {
+		if _, ok := running[xid]; ok || int32(xid-uint32(xmax)) >= 0 {
+			return false, nil
+		}
+	}
+
+	return true, nil
+}
+
 // storeAndPublishEvents stores the events (ignoring the already stored ones)
 // and publishes their ids to all nodes.
 func (c *Cluster) storeAndPublishEvents(ctx context.Context, db *dbx.DB, events []*RealtimeEvent) error {
@@ -908,6 +1027,7 @@ type replicationDecoder struct {
 	maxEvents int
 
 	inTransaction bool
+	xid           uint32 // of the current (committed) transaction
 	finalLSN      pglogrepl.LSN
 	index         int
 
@@ -937,6 +1057,7 @@ func (d *replicationDecoder) decode(data []byte) (committed bool, endLSN pglogre
 		d.relations[m.RelationID] = m
 	case *pglogrepl.BeginMessage:
 		d.inTransaction = true
+		d.xid = m.Xid
 		d.finalLSN = m.FinalLSN
 		d.index = 0
 		d.total = 0

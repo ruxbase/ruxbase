@@ -285,6 +285,7 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 			// ruxbase: its loaded state is outdated from now on
 			if record := recordOfModel(e.Model); record != nil && !isForAuxDB {
 				record.markSaved()
+				record.detachArm(e.App) // the inserted row is independent of copies
 			}
 
 			return nil
@@ -357,68 +358,115 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if !isForAuxDB {
 				record = recordOfModel(e.Model)
 			}
-			var plainClaim bool
+			var plainClaim, shared bool
 			if record != nil {
 				record.lastWrite = nil
+				shared = record.writesSharedOps() // before the claim
 				if record.claimArm() {
 					if !isRoleScoped(e.App) {
-						return app.updateArmedRecord(e.App, e.Model, record, withValidations)
+						return app.updateArmedRecord(e.App, e.Model, record, withValidations, shared)
 					}
 					plainClaim = true // the plain write spends the arm too
 				}
 			}
 
 			var written map[string]any
-			err := baseLockRetry(func(attempt int) error {
-				if m, ok := e.Model.(DBExporter); ok {
-					data, err := m.DBExport(e.App)
-					if err != nil {
-						return err
-					}
+			var settleShared func(written int64) error
+			var affected int64 // of a record write
+			write := func() error {
+				return baseLockRetry(func(attempt int) error {
+					if m, ok := e.Model.(DBExporter); ok {
+						data, err := m.DBExport(e.App)
+						if err != nil {
+							return err
+						}
 
-					// note: for now disallow primary key change for consistency with dbx.ModelQuery.Update()
-					if data[idColumn] != e.Model.LastSavedPK() {
-						return errors.New("primary key change is not allowed")
-					}
+						// note: for now disallow primary key change for consistency with dbx.ModelQuery.Update()
+						if data[idColumn] != e.Model.LastSavedPK() {
+							return errors.New("primary key change is not allowed")
+						}
 
-					if record != nil {
-						record.omitUnchangedIdentity(data) // ruxbase
-						written = data
-					}
+						if record != nil {
+							record.omitUnchangedIdentity(data) // ruxbase
+							written = data
+						}
 
-					return writeLoginChecked(e.App, record, e.Model, data, func(writeApp App) error { // ruxbase
-						// ruxbase: see record_cascade.go
-						if !isForAuxDB {
-							if err := mergeStoredRecord(writeApp, e.Model, data); err != nil {
+						return writeLoginChecked(e.App, record, e.Model, data, func(writeApp App) error { // ruxbase
+							if shared {
+								var err error
+								if settleShared, err = app.replaySharedOps(writeApp, e.Model, record, data, withValidations); err != nil {
+									return err
+								}
+							}
+
+							// ruxbase: see record_cascade.go
+							if !isForAuxDB {
+								if err := mergeStoredRecord(writeApp, e.Model, data); err != nil {
+									return err
+								}
+							}
+
+							// ruxbase: see record_references.go
+							if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
+								var err error
+								affected, err = app.updateRecordRow(writeApp, e.Model, record, data)
 								return err
 							}
-						}
 
-						// ruxbase: see record_references.go
-						if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
-							return app.updateRecordRow(writeApp, e.Model, record, data)
-						}
+							writeDB := db
+							if writeApp != e.App {
+								writeDB = writeApp.NonconcurrentDB()
+							}
+							result, err := writeDB.Update(e.Model.TableName(), data, dbx.HashExp{
+								idColumn: e.Model.LastSavedPK(),
+							}).Execute()
+							if err != nil {
+								return err
+							}
+							affected, err = result.RowsAffected()
 
-						writeDB := db
-						if writeApp != e.App {
-							writeDB = writeApp.NonconcurrentDB()
-						}
-						_, err := writeDB.Update(e.Model.TableName(), data, dbx.HashExp{
-							idColumn: e.Model.LastSavedPK(),
-						}).Execute()
+							return err
+						})
+					}
 
-						return err
+					return db.Model(e.Model).Update()
+				}, defaultMaxLockRetries)
+			}
+
+			var err error
+			if shared {
+				// see record_write_shared.go
+				outer := e.App
+				attempt := func(int) error {
+					return outer.RunInTransaction(func(txApp App) error {
+						e.App, db, settleShared = txApp, txApp.NonconcurrentDB(), nil
+						if err := write(); err != nil {
+							return err
+						}
+						if settleShared != nil {
+							return settleShared(affected)
+						}
+						return nil
 					})
 				}
-
-				return db.Model(e.Model).Update()
-			}, defaultMaxLockRetries)
+				if outer.IsTransactional() {
+					err = attempt(1) // a retry in the caller's transaction would keep its locks
+				} else {
+					err = baseLockRetry(attempt, defaultMaxLockRetries)
+				}
+				e.App = outer
+			} else {
+				err = write()
+			}
 			if plainClaim {
 				record.settlePlainClaim(e.App, err)
 			}
 			if err == nil && record != nil {
 				record.markSaved()
 				record.settleIdentity(e.App, written)
+				if record.arm != nil && !record.isArmRow() {
+					record.detachArm(e.App)
+				}
 			}
 
 			return err

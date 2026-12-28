@@ -1,5 +1,10 @@
 ## Unreleased
 
+- Fixed a `+` or `-` modifier being applied twice, or a change of the same field by
+  another request being lost, when a record and its copies were saved.
+- Realtime, replication source: a create or update event could be missed, or carry the
+  values from before the update, when it was processed right after the commit. Events are
+  now sent after the change is visible to other database sessions.
 - **Behaviour change:** saving the record of a login or auth refresh (for example in a
   hook) no longer writes its unchanged email, password, token key and verified state,
   and an OTP login whose account changed during the request fails with `400`, as does a
@@ -18,8 +23,9 @@
   means no arguments.
 - **Behaviour change:** a sign-up can't choose an id under which AI agents, AI knowledge
   or storage data of an earlier account is still stored (a superuser still can). A new
-  migration indexes the storage tables by owner. Collections that keep a user id as plain
-  text aren't checked: use relation fields, or don't let sign-up choose ids.
+  migration indexes the storage tables by owner; writes to `_storage_objects` and
+  `_storage_uploads` wait while the indexes are built. Collections that keep a user id as
+  plain text aren't checked: use relation fields, or don't let sign-up choose ids.
 - **Behaviour change:** a realtime stream is closed when the auth token of its last
   subscribe request expires. Clients reconnect and subscribe with their current token.
   See [stream lifetime](docs/REALTIME.md#stream-lifetime).

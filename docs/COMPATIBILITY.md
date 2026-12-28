@@ -136,14 +136,35 @@ as in PocketBase, and so does `app.Save()` in Go and JS. So does every save in a
 transaction with a scoped role. To change a record that
 others change too, reload it inside a transaction before the change.
 
+A copy of the record made with `Clone()` or `Fresh()` before that save shares its
+`+` and `-` modifiers. The first save of the record and of each copy, in or
+outside a transaction, locks the row and applies to the stored value only the
+modifiers that no committed save among them has stored (and the ones added to
+that copy alone), so each is stored once and the changes of others are kept. If
+the transaction of a save is rolled back, a later one applies them. Setting a
+field to another value drops its modifiers, and that value is written. A value
+that hook code sets back by hand after such a save is kept, the modifier isn't
+applied again. A copy that is saved as a new record, or as another row, shares
+nothing anymore. Records loaded separately, for example by two requests, share
+nothing.
+
+A save that applies a modifier of the request which no save has stored yet checks
+the update rule of the request again on the locked row, and can be rejected. The
+later saves aren't checked. So if a copy without one of the modifiers (its field was
+set to another value) is saved before the record, the rule also sees what that copy
+stored, and can reject the save of the record. In a scoped transaction the role must
+be able to read and lock the modified columns, and the access rules aren't checked
+again.
+
 The record of a password, OTP or OAuth2 login of an existing account and of an auth
 refresh is an exception for the `email`, `password`, `tokenKey` and `verified`
 columns. Every save of it and of its copies during the request writes such a column
 only if the record changed its value, so that a hook that saves `e.Record` doesn't
-restore values that another request changed meanwhile. A save that does change the
-email, password, token key or verified state fails with `400`, and writes nothing,
-if the stored token key was replaced since the record was loaded or last saved by
-the request. A response token signed with a replaced token key stays invalid.
+restore values that another request changed meanwhile. A save that changes the
+email, password or token key, or sets `verified` to `true`, fails with `400`, and
+writes nothing, if the stored token key was replaced since the record was loaded or
+last saved by the request. Other changes of the verified state don't fail for that
+reason. A response token signed with a replaced token key stays invalid.
 This doesn't cover a record that a hook puts into `e.Record`, nor an account that
 the same OAuth2 request created. PocketBase writes all columns.
 

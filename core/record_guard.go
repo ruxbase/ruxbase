@@ -139,6 +139,12 @@ type recordArm struct {
 	check    RecordWriteCheck
 	spent    atomic.Bool // claimed by a write, released if it fails or is rolled back
 	disarmed atomic.Bool
+
+	shared  atomic.Bool         // the record was copied with its modifiers
+	mu      sync.Mutex          // guards applied
+	applied map[opRow]opWriter  // the transaction that stored a modifier operation
+	row     string              // see [Record.rowKey], of the loaded record
+	bound   map[*patchOpID]bool // the operations of BindRecordPatch, not of hooks
 }
 
 // derivedWrite holds the values that a write in a transaction has set on a
@@ -155,7 +161,8 @@ type derivedWrite struct {
 // fieldModifier are the relative modifiers that produced the current value of a field.
 type fieldModifier struct {
 	ops  []RecordPatchOp
-	base any // the stored value from which the current one was computed
+	ids  []*patchOpID // of the ops, the same in all copies of the record
+	base any          // the stored value from which the current one was computed
 }
 
 // ArmRecordWrite makes the next successful save of a freshly loaded record
@@ -165,12 +172,12 @@ type fieldModifier struct {
 // It does nothing for a record that wasn't loaded or was already saved.
 func ArmRecordWrite(record *Record) {
 	if record.arm == nil && !record.saved && !record.IsNew() && record.Original().Id != "" {
-		record.arm = &recordArm{}
+		record.arm = &recordArm{row: record.rowKey()}
 	}
 }
 
 func (m *Record) isArmed() bool {
-	return m.arm != nil && !m.arm.spent.Load() && !m.arm.disarmed.Load() && !m.IsNew()
+	return m.arm != nil && !m.arm.spent.Load() && !m.arm.disarmed.Load() && m.isArmRow()
 }
 
 // claimArm takes the armed write, so that only one of the copies of a record
@@ -372,6 +379,7 @@ func BindRecordPatch(record *Record, base *Record, ops []RecordPatchOp, check Re
 	record.arm.check = check
 
 	modifiers := map[string]fieldModifier{}
+	bound := map[*patchOpID]bool{}
 	for _, op := range ops {
 		name, ok := IsRelativeModifier(record.collection, op.Key)
 		if !ok {
@@ -382,9 +390,13 @@ func BindRecordPatch(record *Record, base *Record, ops []RecordPatchOp, check Re
 			m.base = base.GetRaw(name)
 		}
 		m.ops = append(m.ops, op)
+		id := new(patchOpID)
+		bound[id] = true
+		m.ids = append(m.ids, id)
 		modifiers[name] = m
 	}
 	record.modifiers = modifiers
+	record.arm.bound = bound
 }
 
 // setModifier replaces the modifiers of a field (nil removes them).
@@ -421,7 +433,8 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 
 	if _, relative := IsRelativeModifier(m.collection, key); ok && relative {
 		ops := append(slices.Clone(old.ops), RecordPatchOp{key, value})
-		m.setModifier(name, &fieldModifier{ops: ops, base: old.base})
+		ids := append(slices.Clone(old.ids), new(patchOpID))
+		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base})
 	}
 	m.settleAgain(pending)
 }

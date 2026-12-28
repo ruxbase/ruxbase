@@ -1,0 +1,305 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 132,
+  "role": "primary",
+  "candidate": {
+    "commit": "b6e73b2635a7155b4532c68b09683bc503d18f82",
+    "tree": "d3c24e8d31c91db309b18427b89e62e84c448f51",
+    "base": "f819e3f04064e9a843ae5d1030c8138a0d73fd7c"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "accb6212d350122b0",
+    "invoked_at": "2026-12-28T06:00:28Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930",
+      "a1fd3105a335bec80"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Record writes with modifiers and copies, update rule check of such saves, replication source of realtime events, tests and documents."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/record_armed_claim_test.go",
+    "apis/record_armed_copy_test.go",
+    "apis/record_armed_names_test.go",
+    "apis/record_armed_rule_test.go",
+    "core/cluster/export_test.go",
+    "core/cluster/replication.go",
+    "core/cluster/replication_internal_test.go",
+    "core/cluster/replication_visibility_test.go",
+    "core/db.go",
+    "core/record_guard.go",
+    "core/record_model.go",
+    "core/record_write.go",
+    "core/record_write_row.go",
+    "core/record_write_shared.go",
+    "docs/COMPATIBILITY.md",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "forms/record_upsert.go",
+    "tests/e2e/deploy_guidance_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-132/a11-primary.md",
+      "sha256": "49ee9e238f81a2d62ba905cf06356aaa002207908fe30451b74e464e7d5ce2dc"
+    },
+    {
+      "ref": "local file (not committed): base-pg17.log",
+      "sha256": "24531c1cee4c4d721bffc8ee21b460bdd0c4917473bf07b579cd099e782c4a37"
+    },
+    {
+      "ref": "local file (not committed): candidate-pg17.log",
+      "sha256": "2701bde5c0f664209d5446c0c4cce5ce53c7c7475434ab9e1ae3ac35da54a73a"
+    },
+    {
+      "ref": "local file (not committed): candidate-pg18.log",
+      "sha256": "ec6c32377fbe51837b58175d333109b3cf4906c0756a9d052db36fc5a051881f"
+    },
+    {
+      "ref": "local file (not committed): mutations.log",
+      "sha256": "a5260feea81c64a45923a806ca8cea915d84c6a797a7ea33ca6a096413241fb9"
+    },
+    {
+      "ref": "local file (not committed): author-tests-round2.log",
+      "sha256": "866c7ffb3371ee3e766c053280763a1699f620dd8b3db5cd257a9efc56a53c9b"
+    },
+    {
+      "ref": "local file (not committed): zz_a11p_test.go.txt",
+      "sha256": "1142e45376eeece2954545d3573793f04039aa63d9f21777990c565ba9638d1e"
+    },
+    {
+      "ref": "local file (not committed): zz_a11p2_test.go.txt",
+      "sha256": "34ff9d421cd4e3a4ab7116d098077ab60b8b18c7b73c25f86dd9074319c58690"
+    },
+    {
+      "ref": "local file (not committed): zz_a11p3_test.go.txt",
+      "sha256": "6fdf9e9009dfdd62ceafb05dc23381cd75f2f0a2f4db1b6f0a83df868c1dec75"
+    },
+    {
+      "ref": "local file (not committed): zz_a11p4_test.go.txt",
+      "sha256": "68b036ecddea14ae4c7c3acd7ca1f3f0b1141d1290b1a26b911cb2b9db9c9112"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "Own test: record and copy saved in three orders with a counter limit in the update rule, with and without a file, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: copy saved after a request that ends the state required by the update rule, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: a request is refused if another writer ended the state before its save, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: two transactions with copies of two records in opposite order, one quick error and correct values, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: age() called before the first write of the transaction, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: writes of copies suppressed by a trigger, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: 150 random sequences of nested transactions, savepoints, rollbacks, copies and independent increments, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: 80 rounds of 9 concurrent saves of 3 records and their copies with 3 independent increments, exact total, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: select and file modifiers, and no wait for a locked other record, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: rolled back save of a copy after a stored upload, PostgreSQL 17 and 18, also on the base in round 1",
+      "outcome": "fail",
+      "finding": "A11P-5"
+    },
+    {
+      "command": "Own test: 40 rounds that also save again after a rolled back savepoint: deadlock errors, also on the base",
+      "outcome": "fail",
+      "finding": "A11P-6"
+    },
+    {
+      "command": "Own test: a copy that dropped one of two request modifiers is saved before the request, PostgreSQL 17 and 18",
+      "outcome": "fail",
+      "finding": "A11P-7"
+    },
+    {
+      "command": "Own test: a copy is saved and its value is put back by hand, PostgreSQL 17 and 18",
+      "outcome": "fail",
+      "finding": "A11P-8"
+    },
+    {
+      "command": "Own test: late save of a copy after its rolled back insert, PostgreSQL 17 and 18, also on the base",
+      "outcome": "fail",
+      "finding": "A11P-9"
+    },
+    {
+      "command": "Record tests of the clone, copy, dry submit, armed, hook, rollback and savepoint behaviour (29 in apis), PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Own test: collections and fields named like the parts of the savepoint query, with savepoints and a scoped role, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Round 2, before the change of the query and not repeated: 20 record tests in core, PostgreSQL 17 and 18, and the tests of the record form on PostgreSQL 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Changed copies of the code (no detachArm, previous query): the new tests fail; in round 2 the same for the rule check and suppressed writes",
+      "outcome": "pass"
+    },
+    {
+      "command": "Round 1, unchanged code: replication decoder, snapshot comparison and wait for visible transactions, PostgreSQL 17 and 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "Race detector",
+      "outcome": "not_run",
+      "reason": "The test programs were built without it; left to CI"
+    },
+    {
+      "command": "TestReplicationLeaderFailover under load and a real synchronous standby",
+      "outcome": "not_run",
+      "reason": "Unchanged since round 1; needs a change of the shared test servers"
+    },
+    {
+      "command": "TestCLI_DeployGuidanceIsEffective",
+      "outcome": "not_run",
+      "reason": "Needs the Go tool on the test host; read only, and left to CI. The column is text, so the decryption reads the same value as the application"
+    },
+    {
+      "command": "Required CI for PostgreSQL 17 and 18",
+      "outcome": "not_run",
+      "reason": "Still running when this record was written"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "A copy's save was rejected by the update rule because of the request's own write, and a committed file was removed",
+      "detail": "The rule is now checked only by a save that applies a modifier of the request that isn't stored yet. The reproductions with the rules n < 6 and title = 'old' pass in all orders, with and without a file. A row that another writer changed before the first save is still refused. When a save skips the check, every request modifier that it still carries was stored by an earlier save."
+    },
+    {
+      "id": "A11P-2",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "A deadlock inside a transaction was retried while its other row locks were kept",
+      "detail": "Shared saves run once in a transaction of the caller. The error now comes after about 1.6 s, as on the base (before: 22 s)."
+    },
+    {
+      "id": "A11P-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "The save of a copy failed after custom SQL called age() early in the transaction",
+      "detail": "The savepoint id is computed from xmin and the current transaction id. The reproduction passes. By reading, the arithmetic also holds across a wraparound of the 32 bit ids."
+    },
+    {
+      "id": "A11P-4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "A suppressed write of a copy was registered as stored",
+      "detail": "A write of 0 rows registers nothing. The reproduction passes."
+    },
+    {
+      "id": "A11P-5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A rolled back save of a copy removes the committed upload (existing behaviour)",
+      "detail": "If the request stored an uploaded file and a later save of a copy that still holds the upload is rolled back or fails, the cleanup deletes the stored file. The base does the same. For the backlog."
+    },
+    {
+      "id": "A11P-6",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Row contention",
+      "detail": "Copies that save again in the same transaction after a rolled back savepoint can deadlock with other waiting writers of the row, on the base too. Without that pattern 80 concurrent rounds had no error."
+    },
+    {
+      "id": "A11P-7",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A request can still be rejected after a copy that dropped one of its modifiers was saved first",
+      "detail": "Rule n < 6, request with n+ and tags+, and a hook that sets tags on a copy and saves the copy before the request. The copy stores n=6, the request still has to apply tags+, is checked against that row and answers 404. An upload of the request that the copy stored is then removed by the cleanup of A11P-5. The base answers 200. It needs two modifiers, a copy that replaces one of them, this order and a rule that the first write ends. The pending modifier is applied on top of a value that the hook chose and that no check has seen, so refusing it is the safe side. The error is visible and COMPATIBILITY.md now describes the case. The severity is low because of the narrow trigger; no correction is required before the merge."
+    },
+    {
+      "id": "A11P-8",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "An increment that a hook stored and then took back by hand isn't applied by the request",
+      "detail": "A hook saves a copy (n=6), sets n back to 5 and saves again. The request then keeps 5, the base stored 6. The increment was applied once and explicitly overwritten, and the code can't tell this from a value set by another writer. The behaviour is kept and COMPATIBILITY.md now describes it. A rolled back transaction, and DrySubmit, are handled."
+    },
+    {
+      "id": "A11P-9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A copy whose insert as a new record was rolled back can overwrite an independent increment",
+      "detail": "The copy is saved as a new record in a transaction that is rolled back, gets its old id again, the request saves, another writer increments, then the copy is saved: 6 instead of 7, because the instance counts as saved. The base gives the same result. Marking the instance as undone when its state is restored would avoid it."
+    },
+    {
+      "id": "A11P-10",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A save that applies no modifier isn't checked against a later change of the row",
+      "detail": "If a copy stored the modifiers and another writer then changes the row so that the rule forbids it, the request's save still writes its other columns. In the sequential order the base does the same and also overwrites the other writer's value. Only for overlapping saves the base would have checked. Requests without modifiers have the same window on the base."
+    },
+    {
+      "id": "A11P-11",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "The restore of the detached state",
+      "detail": "After a rolled back insert the state is restored in the completion callback, which could run while another goroutine uses the instance. Existing callbacks change the instance at the same point. The missing coverage of round 2 is added: without detachArm the new test for a copy inserted again with the same id fails (7 instead of 6)."
+    },
+    {
+      "id": "A11P-12",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "title": "Names of fields could collide with the query that reads the writing savepoint",
+      "detail": "In 5c1a3f52 the save of a copy failed with an ambiguous column if the collection had a field named top. Only the innermost query reads the table now, with an alias and qualified columns. Own tests with collections and fields named like the parts of the new query, with savepoints and a scoped role, pass; the previous query fails them. Round 2 of this review had not found this."
+    }
+  ],
+  "limitations": [
+    "The required CI for this commit had not finished. The tests for PostgreSQL 17 and 18 passed on the previous candidate 5c1a3f52.",
+    "The race detector, a real synchronous standby and a failover under load were not run in this review.",
+    "A11P-7 to A11P-10 describe behaviour that remains in this candidate.",
+    "This record is no release, deployment or production approval."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-132/a11-primary.md",
+    "sha256": "49ee9e238f81a2d62ba905cf06356aaa002207908fe30451b74e464e7d5ce2dc"
+  }
+}

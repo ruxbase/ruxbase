@@ -3,6 +3,8 @@ package cluster
 import (
 	"encoding/binary"
 	"fmt"
+	"math"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pglogrepl"
@@ -179,5 +181,65 @@ func TestSlotName(t *testing.T) {
 			t.Fatalf("The databases %q and %q have the same slot name %q", other, s.database, s.expected)
 		}
 		names[s.expected] = s.database
+	}
+}
+
+func TestSnapshotShowsAll(t *testing.T) {
+	t.Parallel()
+
+	const epoch = uint64(3) << 32
+
+	snapshot := func(xmin, xmax uint64, xip ...uint64) string {
+		list := make([]string, len(xip))
+		for i, v := range xip {
+			list[i] = fmt.Sprint(v)
+		}
+		return fmt.Sprintf("%d:%d:%s", xmin, xmax, strings.Join(list, ","))
+	}
+
+	scenarios := []struct {
+		name     string
+		snapshot string
+		xids     []uint32
+		expected bool
+	}{
+		{"finished", snapshot(100, 105), []uint32{99, 104}, true},
+		{"in progress", snapshot(100, 105, 100, 102), []uint32{101, 102}, false},
+		{"at xmax", snapshot(105, 105), []uint32{105}, false},
+		{"above xmax", snapshot(105, 105), []uint32{900}, false},
+		{"with epoch", snapshot(epoch+100, epoch+105, epoch+102), []uint32{101}, true},
+		{"with epoch in progress", snapshot(epoch+100, epoch+105, epoch+102), []uint32{102}, false},
+		{"before the wraparound", snapshot(epoch+5, epoch+10), []uint32{math.MaxUint32 - 1}, true},
+		{"in progress before the wraparound", snapshot(epoch-2, epoch+10, epoch-2), []uint32{math.MaxUint32 - 1}, false},
+		{"after the wraparound", snapshot(epoch-5, epoch-1), []uint32{3}, false},
+	}
+
+	for _, s := range scenarios {
+		result, err := snapshotShowsAll(s.snapshot, s.xids)
+		if err != nil {
+			t.Fatalf("[%s] %v", s.name, err)
+		}
+		if result != s.expected {
+			t.Fatalf("[%s] Expected %v, got %v", s.name, s.expected, result)
+		}
+	}
+
+	for _, invalid := range []string{"", "1:2", "1:x:", "1:2:x"} {
+		if _, err := snapshotShowsAll(invalid, []uint32{1}); err == nil {
+			t.Fatalf("Expected an error for %q", invalid)
+		}
+	}
+}
+
+func TestReplicationDecoderTransactionId(t *testing.T) {
+	t.Parallel()
+
+	d := &replicationDecoder{relations: map[uint32]*pglogrepl.RelationMessage{}}
+
+	if _, _, err := d.decode(testBeginMessage(10)); err != nil {
+		t.Fatal(err)
+	}
+	if d.xid != 1 {
+		t.Fatalf("Expected the transaction id of the begin message, got %d", d.xid)
 	}
 }
