@@ -41,7 +41,6 @@ func (s accountState) clone() accountState {
 type accountChange struct {
 	id    int
 	value string
-	again bool // an address that was stored before
 }
 
 type accountInstance struct {
@@ -120,9 +119,9 @@ func (m *accountModel) save(app core.App, i int) {
 	// the pair that this save could have stored
 	m.state.pairs[accountPair{address, verified}] = true
 	password, email := "", ""
-	// an earlier address that is set again is stored, or left out if the
-	// instance doesn't know the current one
-	if in.email.again && !m.state.stored[in.email.id] && m.state.emailBy != i {
+	// an address that was stored before, by anyone, is stored again or left out
+	// if the instance doesn't know the current one
+	if !m.state.stored[in.email.id] && m.state.emailBy != i && slices.Contains(m.state.emails, in.email.value) {
 		row, err := app.FindRecordById("users", m.id)
 		m.f.must(err)
 		if row.Email() != in.email.value {
@@ -153,7 +152,7 @@ func (m *accountModel) setEarlier(i int) {
 		return
 	}
 	m.ids++
-	in.email = accountChange{m.ids, email, true}
+	in.email = accountChange{id: m.ids, value: email}
 	in.record.SetEmail(email)
 	in.record.SetVerified(false)
 	m.logf("email again %d %s", i, email)
