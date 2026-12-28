@@ -70,6 +70,7 @@ func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record,
 	record.lastWrite = w.result
 	w.finish(writeApp, w.result)
 	record.settleIdentity(writeApp, w.result.columns)
+	record.noteStoredIdentity(writeApp, w.result.stored())
 
 	return nil
 }
@@ -108,6 +109,7 @@ func (w *armedWrite) export(app App) (map[string]any, error) {
 	}
 
 	w.record.omitUnchangedIdentity(data)
+	w.record.omitStoredIdentity(app, data)
 
 	return data, nil
 }
@@ -119,7 +121,16 @@ func (w *armedWrite) fast(app App) error {
 	if err != nil {
 		return err
 	}
+	if w.record.changesCredentials(data) {
+		return writeCredentialsChecked(app, w.record, w.model, data, func(txApp App) error {
+			return w.conditional(txApp, data)
+		})
+	}
 
+	return w.conditional(app, data)
+}
+
+func (w *armedWrite) conditional(app App, data map[string]any) error {
 	conditions, replaced, err := w.conditions(data)
 	if err != nil {
 		return err
@@ -287,6 +298,11 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 	if w.record.writesIdentity(data) && row.TokenKey() != w.record.loginKey.expected(txApp) {
 		return nil, ErrRecordChanged
 	}
+	if w.record.changesCredentials(data) {
+		w.record.resolveCredentials(txApp, data, &storedCredentials{
+			row.Email(), row.GetString(FieldNamePassword + ":hash"), row.TokenKey(),
+		})
+	}
 
 	var applied map[*patchOpID]bool
 	if w.shared {
@@ -419,6 +435,20 @@ func (w *armedWrite) done(data, replaced, derived map[string]any, row *Record) {
 	w.result = &recordWrite{columns: data, replaced: replaced, derived: derived, row: row}
 }
 
+// stored returns the written values as the row has them.
+func (r *recordWrite) stored() map[string]any {
+	if r.missing {
+		return nil
+	}
+	values := maps.Clone(r.columns)
+	// the stored value was kept, see update
+	if verified, ok := r.derived[FieldNameVerified]; ok {
+		values[FieldNameVerified] = verified
+	}
+
+	return values
+}
+
 // references returns the relation ids that the written data adds (nil for a
 // save without validations). stored has the values that the writing statement
 // proved to be the stored ones, the other written relations are new.
@@ -537,6 +567,9 @@ func (m *Record) loader(result *recordWrite) func() {
 			value, ok := current[name]
 			if ok && sameValue(field, m.GetRaw(name), value) && !sameValue(field, value, result.row.GetRaw(name)) {
 				m.data.Set(name, result.row.GetRaw(name))
+				if m.keepsIdentity() && slices.Contains(loginIdentityFields, name) {
+					m.setCommittedBase(map[string]any{name: identityValue(result.row.GetRaw(name))})
+				}
 			}
 		}
 	}

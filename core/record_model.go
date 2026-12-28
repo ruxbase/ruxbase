@@ -53,7 +53,8 @@ type Record struct {
 
 	// ruxbase: the changed identity columns of a record guarded by a login (else nil)
 	changedIdentity *store.Store[string, bool]
-	loginKey        *loginKey // shared with the copies
+	loginKey        *loginKey     // shared with the copies
+	identityBase    *identityBase // ruxbase: see record_identity_base.go
 
 	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
 	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
@@ -621,6 +622,7 @@ func (m *Record) PostScan() error {
 	m.originalData = m.FieldsData()
 	// ruxbase: loaded again
 	m.arm, m.modifiers, m.saved, m.derived, m.detached = nil, nil, false, nil, nil
+	m.identityBase = nil
 	if m.changedIdentity != nil {
 		m.changedIdentity = store.New[string, bool](nil)
 		m.loginKey = &loginKey{committed: m.TokenKey()}
@@ -698,6 +700,7 @@ func (m *Record) Fresh() *Record {
 	m.shareModifiers(newRecord)
 	newRecord.setDerived(derived)
 	newRecord.copyIdentityGuard(m)
+	newRecord.copyIdentityBase(m) // ruxbase
 
 	return newRecord
 }
@@ -734,6 +737,7 @@ func (m *Record) Clone() *Record {
 	}
 
 	newRecord.copyIdentityGuard(m) // ruxbase: after the data
+	newRecord.copyIdentityBase(m)  // ruxbase
 
 	return newRecord
 }
@@ -1568,7 +1572,8 @@ func onRecordSaveExecute(e *RecordEvent) error {
 			} else if e.Record.isArmed() {
 				e.Record.refreshTokenKeyOnArmedSave(lastSavedRecord) // ruxbase
 			} else if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
-				(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||
+				// ruxbase: the hashes, the plain value of a copy can outlive its save
+				(lastSavedRecord.GetString(FieldNamePassword+":hash") != e.Record.GetString(FieldNamePassword+":hash") ||
 					lastSavedRecord.Email() != e.Record.Email()) {
 				e.Record.RefreshTokenKey()
 			} else if e.Record.needsNewTokenKey(lastSavedRecord) {

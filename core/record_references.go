@@ -128,11 +128,10 @@ func (m *Record) references(data map[string]any, only func(f *RelationField) boo
 }
 
 // insertRecordRow inserts the data columns of a new validated record.
-func (app *BaseApp) insertRecordRow(writeApp App, table string, record *Record, data map[string]any) error {
-	_, err := app.writeWithReferences(writeApp, table, record.references(data, nil), func(db dbx.Builder) *dbx.Query {
+func (app *BaseApp) insertRecordRow(writeApp App, table string, record *Record, data map[string]any) (int64, error) {
+	return app.writeWithReferences(writeApp, table, record.references(data, nil), func(db dbx.Builder) *dbx.Query {
 		return db.Insert(table, data)
 	})
-	return err
 }
 
 // writeWithReferences executes the write of table and makes sure that the
