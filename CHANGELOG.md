@@ -4,6 +4,8 @@
   writes a changed column until it is stored once, so that later saves by hooks keep
   what others changed. Records that custom code loads itself write all columns as before. See
   [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
+- A save that would apply a `+` or `-` modifier again, after a save of it whose result
+  is unknown, now fails until the record is reloaded.
 - Fixed the success and error hooks, and the removal of uploaded files, of a record
   saved through the app of an auxiliary transaction: they now follow the outcome of the
   main database.

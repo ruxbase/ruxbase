@@ -133,7 +133,11 @@ stays, also if it is the loaded value again. Setting the value that the column h
 is no change. Setting a column back to the loaded or last stored value is written
 only if a copy has stored another one meanwhile. The identity columns of auth
 records follow the value rules below. If the result of a commit is unknown, the
-next save writes the change only if the row still has the known value. The `+` and
+next save writes the change only if the row still has the known value, so it
+writes it again if it was stored and another writer set that value back. A `+` or
+`-` modifier is never applied twice: if the result of its save is unknown, a later
+save that would store it fails until the record is reloaded or the field is set to
+another value (a record that was copied before reads the result instead). The `+` and
 `-` modifiers of the request, and the ones that hooks set on such a record, are
 applied on the value stored at the time of the write. To set a column to a value
 that the record already knows, reload the record first. PocketBase writes all
