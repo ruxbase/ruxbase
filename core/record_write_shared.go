@@ -14,14 +14,17 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/spf13/cast"
 )
 
-// patchOpID identifies one modifier operation (not of size 0, so that every
-// allocation is distinct).
-type patchOpID struct{ _ byte }
+// patchOpID identifies one modifier operation or one change of a column (not of
+// size 0, so that every allocation is distinct).
+type patchOpID struct {
+	unknown atomic.Bool // of a write that stores it, see record_modifier_unknown.go
+}
 
 // shareModifiers is called when the record is copied to clone.
 func (m *Record) shareModifiers(clone *Record) {

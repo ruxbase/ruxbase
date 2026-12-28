@@ -389,6 +389,11 @@ func (app *BaseApp) registerRecordHooks() {
 	app.OnRecordUpdate().Bind(&hook.Handler[*RecordEvent]{
 		Id: systemHookIdRecord,
 		Func: func(e *RecordEvent) error {
+			// ruxbase: before the fields do anything
+			if err := e.Record.refuseUnknownOps(e.App); err != nil {
+				return err
+			}
+
 			return e.Record.callFieldInterceptors(
 				e.App,
 				InterceptorActionUpdate,

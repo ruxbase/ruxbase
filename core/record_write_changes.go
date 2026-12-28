@@ -134,8 +134,13 @@ func (w *requestSave) update(app App, data map[string]any, conditions ...dbx.Exp
 
 	db := app.NonconcurrentDB()
 	q := db.Update(w.model.TableName(), data, where)
+	ops := w.record.opsIn(app, data)
+	row, err := scanRecord(w.record.collection, db.NewQuery(q.SQL()+" RETURNING *").Bind(q.Params()))
+	if err != nil || row != nil {
+		trackOutcome(app, ops, err)
+	}
 
-	return scanRecord(w.record.collection, db.NewQuery(q.SQL()+" RETURNING *").Bind(q.Params()))
+	return row, err
 }
 
 // scanRecord returns the first row of the query, or nil if there is none.

@@ -307,3 +307,44 @@ func TestRecordLaterSaveOfAuthHooks(t *testing.T) {
 		t.Run(name, func(t *testing.T) { flow(newHookEnv(t)) })
 	}
 }
+
+// a hook can't apply a modifier again after a save with an unknown result
+func TestRecordModifierRetryAfterUnknownOutcome(t *testing.T) {
+	env := newArmEnv(t)
+	exec := func(queries ...string) {
+		for _, query := range queries {
+			if _, err := env.app.DB().NewQuery(query).Execute(); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	env.onUpdate(func(e *core.RecordRequestEvent) error {
+		exec(
+			`CREATE FUNCTION test_commit_fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+			RAISE EXCEPTION 'test' USING ERRCODE = '40003'; END $$`,
+			`CREATE CONSTRAINT TRIGGER test_commit_fail AFTER UPDATE ON armed
+			DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION test_commit_fail()`,
+		)
+		if err := e.Next(); err == nil {
+			t.Error("expected the first save to fail")
+		}
+		exec("DROP TRIGGER test_commit_fail ON armed")
+		return e.App.Save(e.Record)
+	})
+	router, _ := apis.NewRouter(env.app)
+	mux, _ := router.BuildMux()
+	req := httptest.NewRequest("PATCH", "/api/collections/armed/records/"+env.id, strings.NewReader(`{"n+":1}`))
+	req.Header.Set("Content-Type", "application/json")
+	res := httptest.NewRecorder()
+
+	mux.ServeHTTP(res, req)
+
+	body := res.Body.String()
+	if res.Code != http.StatusBadRequest || strings.Contains(body, "outcome") || strings.Contains(body, "SQLSTATE") {
+		t.Fatalf("expected a plain bad request, got %d: %s", res.Code, body)
+	}
+	stored, err := env.app.FindRecordById("armed", env.id)
+	if err != nil || stored.GetInt("n") != 5 {
+		t.Fatalf("expected nothing to be stored, got n=%d (%v)", stored.GetInt("n"), err)
+	}
+}

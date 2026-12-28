@@ -427,24 +427,24 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 								}
 							}
 
-							// ruxbase: see record_references.go
-							if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
-								var err error
-								affected, err = app.updateRecordRow(writeApp, e.Model, record, data)
-								return err
-							}
-
 							writeDB := db
 							if writeApp != e.App {
 								writeDB = writeApp.NonconcurrentDB()
 							}
-							result, err := writeDB.Update(e.Model.TableName(), data, dbx.HashExp{
-								idColumn: e.Model.LastSavedPK(),
-							}).Execute()
-							if err != nil {
-								return err
+							var ops []*patchOpID
+							if record != nil {
+								ops = record.opsIn(writeApp, data)
 							}
-							affected, err = result.RowsAffected()
+							var err error
+							// ruxbase: see record_references.go
+							if validated := validatedRecord(e.Model, withValidations, isForAuxDB); validated != nil {
+								affected, err = app.updateRecordRow(writeApp, e.Model, validated, data)
+							} else {
+								affected, err = updatePlainRow(writeDB, e.Model, data)
+							}
+							if err != nil || affected > 0 {
+								trackOutcome(writeApp, ops, err) // ruxbase
+							}
 
 							return err
 						}, &affected)
@@ -538,6 +538,16 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 	}
 
 	return nil
+}
+
+// updatePlainRow writes data to the row of the model with a single statement.
+func updatePlainRow(db dbx.Builder, model Model, data map[string]any) (int64, error) {
+	result, err := db.Update(model.TableName(), data, dbx.HashExp{idColumn: model.LastSavedPK()}).Execute()
+	if err != nil {
+		return 0, err
+	}
+
+	return result.RowsAffected()
 }
 
 // ruxbase: completionTx returns the transaction whose end decides the outcome
