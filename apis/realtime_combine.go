@@ -27,6 +27,13 @@ import (
 // seen by it. A statement must return one row for each of its requests; any other
 // result, and any error, is thrown away: each of its requests then runs its
 // present single statement, with the present error handling.
+//
+// Identity and membership are checked again right before queueing; the rule and
+// the content are not checked again. The recheck keeps its connection slot while
+// it waits for a statement, so it never waits behind another subscriber's hook.
+// For a single event, nothing except the recheck's statement lies between that
+// check and queueing; in a batch of events, prepared messages wait for the other
+// events' preparation as before.
 
 const (
 	// realtimeCombineStatements bounds the statements of one event that run at once.
@@ -81,7 +88,9 @@ type realtimeCombined struct {
 	run func(batch []*realtimeCombined) error
 
 	wake       chan struct{}
-	leads      bool // the request has to run the next statement
+	holdsSlot  bool // true for the recheck before queueing, which keeps its slot
+	leads      bool // the request has to run the next statement (caller holds a slot)
+	retry      bool // a slotless waiter must retake its slot and join again
 	answered   bool
 	answeredAt time.Time
 
@@ -129,33 +138,38 @@ func (c *realtimeCombiner) enabled() bool {
 }
 
 // do answers the request with a combined statement, or runs single. The caller
-// holds a budget slot. It keeps it if its request may run a statement at once,
-// and gives it up while it waits for the statement of another request.
+// holds a budget slot when calling do and still holds it when do returns.
 //
-// queueing is the check right before a message is queued. Its answer is returned
-// at once, without the slot, because waiting for one would make it old: the caller
-// queues and then calls retake, which it must call in any case. The other answers
-// are dropped if the slot isn't free soon.
-func (c *realtimeCombiner) do(r *realtimeCombined, single func(), queueing bool) (retake func()) {
+// queueing is the check right before a message is queued. It keeps its budget
+// slot while waiting for a running statement, so it never waits behind another
+// subscriber's slow hook between its answer and queueing. Other reads give up
+// their slot while waiting and discard a combined answer if the slot isn't
+// regained within realtimeCombineAge.
+func (c *realtimeCombiner) do(r *realtimeCombined, single func(), queueing bool) {
+	r.holdsSlot = queueing
 	held := true
-	retake = func() {
+	retake := func() {
 		if !held {
 			c.budget <- struct{}{}
 			held = true
 		}
 	}
-	unheld := false
-	defer func() {
-		if !unheld {
-			retake() // also after a panic: the caller releases its slot
-		}
-	}()
+	defer retake() // also after a panic: the caller releases its slot
 
-	// r.leads of a queued request is written by next, read it only after the wake
-	if c.join(r) {
-		<-c.budget
-		held = false
+	// r.leads and r.retry of a queued request are written by next; read them only after the wake
+	for {
+		if !c.join(r) {
+			break
+		}
+		if !queueing {
+			<-c.budget
+			held = false
+		}
 		<-r.wake
+		if !r.retry {
+			break
+		}
+		retake()
 	}
 	if r.leads {
 		defer c.next()
@@ -171,14 +185,10 @@ func (c *realtimeCombiner) do(r *realtimeCombined, single func(), queueing bool)
 			c.judge(len(batch), time.Since(start))
 		}
 		if len(batch) == 1 {
-			return retake
+			return
 		}
 	}
 	if r.answered && !held {
-		if queueing {
-			unheld = true
-			return retake
-		}
 		retake()
 		r.answered = time.Since(r.answeredAt) <= realtimeCombineAge
 	}
@@ -186,7 +196,6 @@ func (c *realtimeCombiner) do(r *realtimeCombined, single func(), queueing bool)
 		retake()
 		single()
 	}
-	return retake
 }
 
 // statements bounds the statements of the event that run at once. Their callers
@@ -201,6 +210,8 @@ func (c *realtimeCombiner) join(r *realtimeCombined) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	r.leads = false
+	r.retry = false
 	if r.group == realtimeRuleGroup && c.ruleSlow {
 		return false
 	}
@@ -290,46 +301,51 @@ func (c *realtimeCombiner) execute(batch []*realtimeCombined) {
 	}
 }
 
-// next hands the statement slot to the oldest waiting request.
+// next hands the statement slot to the oldest waiter that already holds a
+// budget slot, so a running leader never waits behind another caller's hook.
+// When only slotless waiters remain, running drops and the oldest is woken to
+// retake a slot and join again.
 func (c *realtimeCombiner) next() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	for i, r := range c.pending {
+		if r.holdsSlot {
+			copy(c.pending[i:], c.pending[i+1:])
+			c.pending[len(c.pending)-1] = nil
+			c.pending = c.pending[:len(c.pending)-1]
+			r.leads = true
+			close(r.wake)
+			return
+		}
+	}
+
+	c.running--
 	if len(c.pending) == 0 {
-		c.running--
 		return
 	}
 
 	head := c.pending[0]
+	c.pending[0] = nil
 	c.pending = c.pending[1:]
-	head.leads = true
+	head.retry = true
 	close(head.wake)
 }
 
-// realtimeRetakeOnPanic takes the slot back when the function that received
-// retake panics, because its caller doesn't get it then.
-func realtimeRetakeOnPanic(retake *func()) {
-	if p := recover(); p != nil {
-		(*retake)()
-		panic(p)
-	}
-}
-
 // findAuth is app.FindRecordById of the auth record of one subscriber. tenant is
-// set when filters require an active membership of it. For queueing and retake,
-// see do.
+// set when filters require an active membership of it. For queueing, see do.
 func (c *realtimeCombiner) findAuth(
 	app core.App,
 	collection, id, tenant string,
 	filters []func(*dbx.SelectQuery) error,
 	queueing bool,
-) (record *core.Record, retake func(), err error) {
+) (record *core.Record, err error) {
 	single := func() {
 		record, err = app.FindRecordById(collection, id, filters...)
 	}
 	if !c.enabled() {
 		single()
-		return record, func() {}, err
+		return record, err
 	}
 
 	r := &realtimeCombined{
@@ -339,14 +355,14 @@ func (c *realtimeCombiner) findAuth(
 		id:         id,
 		tenant:     tenant,
 	}
-	retake = c.do(r, single, queueing)
+	c.do(r, single, queueing)
 	if !r.answered {
-		return record, retake, err
+		return record, err
 	}
 	if r.record == nil {
-		return nil, retake, sql.ErrNoRows
+		return nil, sql.ErrNoRows
 	}
-	return r.record, retake, nil
+	return r.record, nil
 }
 
 // realtimeMemberPredicate is the membership condition of an auth row: an active

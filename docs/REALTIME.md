@@ -196,12 +196,18 @@ cached and nothing is kept after the event. A combined statement must return one
 row for each of its reads. If it returns anything else, or fails, each of its
 reads runs on its own, with the usual error handling.
 
-A read is answered only by a statement that started after it was asked for. A
-message is queued as soon as the statement of its last check returned, without
-waiting for a database connection first. What remains is the time of that
-statement itself, which covers the other reads in it and so can take longer than
-a single read: a change committed while it runs may not be seen. Another combined
-answer that waits more than 50 ms for a connection is discarded and read again.
+A read is answered only by a statement that started after it was asked for.
+Identity and membership are checked again right before queueing; the rule and
+the content are not checked again, as before. That recheck keeps its database
+connection slot while it waits for a statement, so it never waits behind another
+subscriber's hook before or after its answer. Because a leader promoted ahead of
+it also holds a slot, its wait ends with running statements. For a single event,
+nothing except the recheck's own statement lies between that check and queueing;
+in a batch of events, prepared messages wait for the other events' preparation
+(and for a connection slot before commit) as before. A change committed while a
+recheck's statement runs may not be seen. Prepare reads (the first identity read
+and the rule check) give up their slot while waiting and discard a combined
+answer that waits more than 50 ms for a connection.
 
 Rule checks are combined two at a time until a statement of the event showed that
 they are fast. Once a statement takes much longer than a single check (more than

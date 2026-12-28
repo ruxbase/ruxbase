@@ -2,6 +2,7 @@ package apis
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -286,7 +287,7 @@ func combinerAnswered(t *testing.T, queueing bool, hold time.Duration) (singles 
 			r.c.budget <- struct{}{}
 			defer func() { <-r.c.budget }()
 			req := &realtimeCombined{group: "g", id: id, run: r.statement}
-			retake := r.c.do(req, func() {
+			r.c.do(req, func() {
 				r.mu.Lock()
 				r.singles[id]++
 				r.mu.Unlock()
@@ -294,7 +295,6 @@ func combinerAnswered(t *testing.T, queueing bool, hold time.Duration) (singles 
 			if id == "b" {
 				close(answered) // the message would be queued here
 			}
-			retake()
 		}()
 		r.waitPending(t, map[string]int{"a": 1, "b": 2}[id])
 	}
@@ -314,12 +314,135 @@ func combinerAnswered(t *testing.T, queueing bool, hold time.Duration) (singles 
 	return r.singles["b"], answeredWhileTaken
 }
 
-// The check before queueing is answered without waiting for a connection slot.
-func TestRealtimeCombinerRecheckDoesNotWaitForASlot(t *testing.T) {
+// The check before queueing keeps its budget slot, so it is answered without
+// waiting behind other callers' slow hooks before or after its statement.
+func TestRealtimeCombinerRecheckKeepsItsSlot(t *testing.T) {
 	singles, answered := combinerAnswered(t, true, 5*time.Second)
 	if !answered || singles != 0 {
 		t.Fatalf("answered while the budget was taken %v, single reads %d", answered, singles)
 	}
+}
+
+// A recheck waiting for a combined statement keeps its slot while a slotless
+// prepare read ahead of it waits in the same queue: no deadlock when other
+// callers hold the remaining slots across budgets 1, 2, 3 and 10 and multiple
+// events sharing one budget.
+func TestRealtimeCombinerRecheckNeverDeadlocks(t *testing.T) {
+	for _, budgetSize := range []int{1, 2, 3, 10} {
+		t.Run("budget_"+strconv.Itoa(budgetSize), func(t *testing.T) {
+			budget := make(chan struct{}, budgetSize)
+			events := []*realtimeCombiner{
+				{app: core.NewBaseApp(core.BaseAppConfig{}), budget: budget},
+				{app: core.NewBaseApp(core.BaseAppConfig{}), budget: budget},
+			}
+			var wg sync.WaitGroup
+			for e, c := range events {
+				for i := range 24 {
+					wg.Add(1)
+					queueing := i%2 == 0
+					group := "auth"
+					if i%3 == 0 {
+						group = "rule"
+					}
+					id := string(rune('a'+e)) + string(rune('A'+i))
+					go func() {
+						defer wg.Done()
+						budget <- struct{}{}
+						defer func() { <-budget }()
+						req := &realtimeCombined{
+							group: group,
+							id:    id,
+							run: func(batch []*realtimeCombined) error {
+								time.Sleep(time.Millisecond)
+								for _, r := range batch {
+									r.answered = true
+								}
+								return nil
+							},
+						}
+						c.do(req, func() {
+							time.Sleep(time.Millisecond)
+						}, queueing)
+					}()
+				}
+			}
+			done := make(chan struct{})
+			go func() { wg.Wait(); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(15 * time.Second):
+				t.Fatalf("deadlock with budget %d", budgetSize)
+			}
+			for _, c := range events {
+				if c.running != 0 || len(c.pending) != 0 {
+					t.Fatalf("left running=%d pending=%d", c.running, len(c.pending))
+				}
+			}
+			if len(budget) != 0 {
+				t.Fatalf("leaked %d budget slots", len(budget))
+			}
+		})
+	}
+}
+
+// A recheck queued behind a slotless prepare read is promoted first once the
+// leader finishes, so a slow hook stealing the freed slot cannot stall the
+// recheck waiting for the prepare read to lead.
+func TestRealtimeCombinerRecheckNotStalledBySlowHook(t *testing.T) {
+	r := newCombinerRun()
+	r.c.budget = make(chan struct{}, 3)
+	releaseFirst, releaseSecond := r.block(t)
+
+	// One prepare waiter enters first (drops its slot), then one recheck waiter (keeps its slot).
+	prepDone := make(chan struct{})
+	recheckDone := make(chan struct{})
+	hookHold := make(chan struct{})
+	releaseHook := sync.OnceFunc(func() { close(hookHold) })
+	defer releaseHook()
+
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		r.c.budget <- struct{}{}
+		defer func() { <-r.c.budget }()
+		r.c.do(&realtimeCombined{group: "prep", id: "p", run: r.statement}, func() {}, false)
+		close(prepDone)
+	}()
+	r.waitPending(t, 1)
+
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		r.c.budget <- struct{}{}
+		defer func() { <-r.c.budget }()
+		r.c.do(&realtimeCombined{group: "recheck", id: "w", run: r.statement}, func() {}, true)
+		close(recheckDone)
+	}()
+	r.waitPending(t, 2)
+
+	// blocker1 finishes and releases its slot; a slow hook immediately grabs it.
+	releaseFirst()
+	r.wg.Add(1)
+	go func() {
+		defer r.wg.Done()
+		r.c.budget <- struct{}{}
+		<-hookHold
+		<-r.c.budget
+	}()
+
+	// Recheck must still finish promptly without waiting for the slow hook.
+	select {
+	case <-recheckDone:
+	case <-time.After(3 * time.Second):
+		releaseHook()
+		releaseSecond()
+		r.finish(t)
+		t.Fatal("recheck waited behind a slow hook")
+	}
+	releaseHook()
+	releaseSecond()
+	waitCombinerSignal(t, prepDone)
+	r.finish(t)
 }
 
 // Another answer that waits too long for a slot is read again.
