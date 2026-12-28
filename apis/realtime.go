@@ -1022,6 +1022,8 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 	size := clientsChunkSize
 	// The prepare phases share a budget of half the database pool so that a
 	// burst of concurrent prepares cannot starve the writers and the commits.
+	// ruxbase: with fine, the rechecks of the commits and the combined statements
+	// of all events of the batch use the same budget.
 	budget := make(chan struct{}, realtimePrepareBudget(app))
 	group := new(errgroup.Group)
 	if fine {
@@ -1232,7 +1234,7 @@ func realtimeBoundRecordDeliverer(
 				var clientAuth *core.Record
 				var authorized bool
 				reads.on(app, func(readApp core.App) {
-					clientAuth, authorized = realtimeRefreshClientAuth(readApp, client, recordTenant, combine)
+					clientAuth, authorized, _ = realtimeRefreshClientAuth(readApp, client, recordTenant, combine, false)
 				})
 				if !authorized {
 					continue
@@ -1290,9 +1292,16 @@ func realtimeBoundRecordDeliverer(
 			fr := &frames[i]
 			if dryCache {
 				realtimeAppendDryCache(client, dryCacheKey, realtimePendingDelivery{message: fr.msg, auth: fr.auth, tenant: fr.tenant, sub: fr.sub, resync: fr.resync})
-			} else if realtimeDeliveryAuthorizedCombined(app, client, fr.auth, fr.tenant, fr.sub, combine) &&
-				(fr.resync == "" || !realtimeResyncSent(client, fr.resync, fr.sub, transaction)) {
-				realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant, fr.sub)
+			} else {
+				// ruxbase: nothing that can block may come between the check and the
+				// queueing, the connection slot is taken again afterwards
+				func() {
+					authorized, retake := realtimeDeliveryAuthorizedCombined(app, client, fr.auth, fr.tenant, fr.sub, combine)
+					defer retake()
+					if authorized && (fr.resync == "" || !realtimeResyncSent(client, fr.resync, fr.sub, transaction)) {
+						realtimeQueueLive(app, client, &fr.msg, fr.auth, fr.tenant, fr.sub)
+					}
+				}()
 			}
 		}
 	}
@@ -1504,22 +1513,32 @@ func realtimeRevokeObserved(app core.App, client subscriptions.Client, expected 
 // Read the current identity for each delivery. Do not write a fetched record
 // back into the client store: a concurrent revoke or rebind may have cleared it.
 func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Client, tenant string) (*core.Record, bool) {
-	return realtimeRefreshClientAuth(app, client, tenant, nil)
+	current, ok, _ := realtimeRefreshClientAuth(app, client, tenant, nil, false)
+	return current, ok
 }
 
 // ruxbase: realtimeRefreshClientAuth is realtimeRefreshClientAuthForTenant whose
-// first read can be combined with those of the other subscribers of an event.
-func realtimeRefreshClientAuth(app core.App, client subscriptions.Client, tenant string, combine *realtimeCombiner) (*core.Record, bool) {
+// first read can be combined with those of the other subscribers of an event. For
+// queueing and retake, see realtimeCombiner.do.
+func realtimeRefreshClientAuth(
+	app core.App,
+	client subscriptions.Client,
+	tenant string,
+	combine *realtimeCombiner,
+	queueing bool,
+) (current *core.Record, ok bool, retake func()) {
+	retake = func() {}
+	defer realtimeRetakeOnPanic(&retake)
 	stored, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 	if stored == nil {
-		return nil, tenant == ""
+		return nil, tenant == "", retake
 	}
 	expected := realtimeSessionStamp(stored)
 	var filters []func(*dbx.SelectQuery) error
 	if tenant != "" && !stored.IsSuperuser() {
 		boundTenant, _ := client.Get(RealtimeClientTenantKey).(string)
 		if boundTenant != "" && boundTenant != tenant {
-			return nil, false
+			return nil, false, retake
 		}
 		// An authoritative membership and tenant-status predicate in the
 		// same statement as the auth row. Missing IAM tables deny access.
@@ -1532,7 +1551,11 @@ func realtimeRefreshClientAuth(app core.App, client subscriptions.Client, tenant
 	if len(filters) > 0 {
 		filtered = tenant
 	}
-	current, err := combine.findAuth(app, expected.collection, expected.id, filtered, filters)
+	current, retake, err := combine.findAuth(app, expected.collection, expected.id, filtered, filters, queueing)
+	// ruxbase: a denied check can read again, with a connection slot
+	if err != nil || current == nil || realtimeSessionStamp(current) != expected {
+		retake()
+	}
 	// A transient database error (pool pressure, a dropped connection) is retried briefly before
 	// the connection is closed, so a short blip does not turn into a reconnect storm.
 	// ruxbase: a canceled check can't succeed, and its delete may still hold locks.
@@ -1545,45 +1568,49 @@ func realtimeRefreshClientAuth(app core.App, client subscriptions.Client, tenant
 		// silently would let the client's cursor advance past it; close the connection so the client
 		// reconnects from its last parsed cursor and the event is replayed.
 		client.Discard()
-		return nil, false
+		return nil, false, retake
 	}
 	if err != nil || current == nil || realtimeSessionStamp(current) != expected {
 		// ruxbase: a transaction could see changes that are not committed
 		if !app.IsTransactional() {
 			realtimeRevokeObserved(app, client, expected, current, err, filtered)
 		}
-		return nil, false
+		return nil, false, retake
 	}
 	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 	if realtimeSessionStamp(bound) != expected {
-		return nil, false
+		return nil, false, retake
 	}
 	if tenant != "" && !current.IsSuperuser() {
 		boundTenant, _ := client.Get(RealtimeClientTenantKey).(string)
 		if boundTenant != "" && boundTenant != tenant {
-			return nil, false
+			return nil, false, retake
 		}
 	}
-	return current, true
+	return current, true, retake
 }
 
 // Recheck the session and membership immediately before queueing a prepared
 // message (including post-commit delete messages). This is not an atomic
 // database-revocation/SSE-write fence; already queued bytes cannot be recalled.
 func realtimeDeliveryAuthorized(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string) bool {
-	return realtimeDeliveryAuthorizedCombined(app, client, expected, tenant, sub, nil)
+	authorized, _ := realtimeDeliveryAuthorizedCombined(app, client, expected, tenant, sub, nil)
+	return authorized
 }
 
-func realtimeDeliveryAuthorizedCombined(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string, combine *realtimeCombiner) bool {
+// ruxbase: realtimeDeliveryAuthorizedCombined is realtimeDeliveryAuthorized with
+// a combined read. The caller must call retake after it queued the message.
+func realtimeDeliveryAuthorizedCombined(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string, combine *realtimeCombiner) (authorized bool, retake func()) {
 	if client.IsDiscarded() || !client.HasSubscription(sub) || realtimeExpireClient(client) {
-		return false
+		return false, func() {}
 	}
-	current, authorized := realtimeRefreshClientAuth(app, client, tenant, combine)
-	if !authorized || realtimeSessionStamp(current) != expected {
-		return false
+	defer realtimeRetakeOnPanic(&retake)
+	current, ok, retake := realtimeRefreshClientAuth(app, client, tenant, combine, true)
+	if !ok || realtimeSessionStamp(current) != expected {
+		return false, retake
 	}
 	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-	return realtimeSessionStamp(bound) == expected && !client.IsDiscarded() && client.HasSubscription(sub)
+	return realtimeSessionStamp(bound) == expected && !client.IsDiscarded() && client.HasSubscription(sub), retake
 }
 
 func realtimeBuildRecordMessage(

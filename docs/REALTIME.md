@@ -189,16 +189,32 @@ advancing its delivery cursor. No public protocol or replay limit is changed.
 
 The identity reads and rule checks of the subscribers of one record event that
 wait at the same time are sent to PostgreSQL as one statement (at most 32 reads
-in a statement and two statements per event). Each subscriber keeps its own
-complete query, with its own identity, request values, rule, tenant and record,
-and gets only its own answer; nothing is cached and nothing is kept after the
-event. A read is answered only by a statement that started after it was asked
-for, so the check before queueing sees a change committed before it. If a
-combined statement fails, each of its reads runs on its own, with the usual
-error handling. Up to 64 subscribers of an event are served at once within the
-same database connection budget as before. Deletes, replay, subscription
-filters, enrich and expand reads, and reads in a transaction or through an app
-that wraps another one are not combined.
+in a statement and two statements per event, one with a pool of five connections
+or fewer). Each subscriber keeps its own complete query, with its own identity,
+request values, rule, tenant and record, and gets only its own answer; nothing is
+cached and nothing is kept after the event. A combined statement must return one
+row for each of its reads. If it returns anything else, or fails, each of its
+reads runs on its own, with the usual error handling.
+
+A read is answered only by a statement that started after it was asked for. A
+message is queued as soon as the statement of its last check returned, without
+waiting for a database connection first. What remains is the time of that
+statement itself, which covers the other reads in it and so can take longer than
+a single read: a change committed while it runs may not be seen. Another combined
+answer that waits more than 50 ms for a connection is discarded and read again.
+
+Rule checks are combined two at a time until a statement of the event showed that
+they are fast. Once a statement takes much longer than a single check (more than
+5 ms, and more than 2 ms for each further check), the remaining checks of the
+event run on their own. An event still pays for its first combined statements,
+and rules that take a few milliseconds each, or are slow for only some
+subscribers, can fan out more slowly than with single reads. A combined statement
+has the query timeout of a single read.
+
+Up to 64 subscribers of an event are served at once within the same database
+connection budget as before. Deletes, replay, subscription filters, enrich and
+expand reads, and reads in a transaction or through an app that wraps another one
+are not combined.
 
 Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header or `?lastEventId=` query parameter:
 

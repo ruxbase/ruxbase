@@ -2,7 +2,8 @@
 
 - Realtime: the identity reads and rule checks of the subscribers of one record event
   that wait at the same time are now sent as one statement, which reduces the statements,
-  CPU and fan-out time of an event. Messages and authorization decisions are unchanged. See
+  CPU and fan-out time of an event. Messages and authorization decisions are unchanged. Events
+  of collections with slow rules can fan out more slowly than before. See
   [realtime](docs/REALTIME.md#reconnect-cursor-replay--authorization).
 - **Behaviour change:** every save of the record of an API request, and of its clones,
   writes a changed column until it is stored once, so that later saves by hooks keep

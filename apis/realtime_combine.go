@@ -3,11 +3,13 @@ package apis
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -19,9 +21,11 @@ import (
 // own complete read and gets only its own answer: nothing is decided here, nothing
 // is shared between subscribers and nothing outlives the event.
 //
-// A request is answered only by a statement that started after the request was
-// made, so that a change committed before a check is always seen by it. Any error
-// of a combined statement is thrown away: each of its requests then runs its
+// A combined read gives no subscriber a less complete or usefully older answer
+// than its own single read. A request is answered only by a statement that started
+// after the request was made, so that a change committed before a check is always
+// seen by it. A statement must return one row for each of its requests; any other
+// result, and any error, is thrown away: each of its requests then runs its
 // present single statement, with the present error handling.
 
 const (
@@ -29,6 +33,18 @@ const (
 	realtimeCombineStatements = 2
 	// realtimeCombineSize bounds the requests of one combined statement.
 	realtimeCombineSize = 32
+	// realtimeCombineProbe bounds the rule checks of a statement until one of the
+	// event showed that they are fast.
+	realtimeCombineProbe = 2
+	// The rule checks of an event aren't combined anymore once a statement takes
+	// longer than one check alone by more than realtimeCombineSlow for each
+	// further check, and by more than realtimeCombineNoise.
+	realtimeCombineSlow  = 2 * time.Millisecond
+	realtimeCombineNoise = 5 * time.Millisecond
+	// realtimeCombineAge is how long an answer can wait for a connection slot.
+	realtimeCombineAge = 50 * time.Millisecond
+
+	realtimeRuleGroup = "rule"
 )
 
 // realtimeCombineDisabled keeps every read on its single statement. Only the
@@ -41,13 +57,19 @@ type realtimeCombiner struct {
 	app core.App
 	// collection is that of the record of the event.
 	collection *core.Collection
-	// budget is the connection budget of the fan-out that enabled the combiner.
-	// Every caller holds one of its slots, and gives it up for its read.
+	// budget is the connection budget of the fan-out that enabled the combiner,
+	// shared with the other events of the same batch. A caller holds one of its
+	// slots, and gives it up while it waits for a statement of another caller.
 	budget chan struct{}
 
 	mu      sync.Mutex
 	pending []*realtimeCombined
 	running int
+	// how long a single rule check of the event took, and what its combined
+	// statements showed
+	ruleAlone time.Duration
+	ruleFast  bool
+	ruleSlow  bool
 }
 
 // realtimeCombined is the read of one subscriber.
@@ -58,9 +80,10 @@ type realtimeCombined struct {
 	// answered only if the statement succeeded.
 	run func(batch []*realtimeCombined) error
 
-	wake     chan struct{}
-	leads    bool // the request has to run the next statement
-	answered bool
+	wake       chan struct{}
+	leads      bool // the request has to run the next statement
+	answered   bool
+	answeredAt time.Time
 
 	// identity read
 	collection, id, tenant string
@@ -106,51 +129,89 @@ func (c *realtimeCombiner) enabled() bool {
 }
 
 // do answers the request with a combined statement, or runs single. The caller
-// gives up its budget slot while its request waits. A statement takes a slot
-// again, so the combiner uses no more connections than the fan-out did.
-func (c *realtimeCombiner) do(r *realtimeCombined, single func()) {
-	<-c.budget
-	held := false
-	acquire := func() {
+// holds a budget slot. It keeps it if its request may run a statement at once,
+// and gives it up while it waits for the statement of another request.
+//
+// queueing is the check right before a message is queued. Its answer is returned
+// at once, without the slot, because waiting for one would make it old: the caller
+// queues and then calls retake, which it must call in any case. The other answers
+// are dropped if the slot isn't free soon.
+func (c *realtimeCombiner) do(r *realtimeCombined, single func(), queueing bool) (retake func()) {
+	held := true
+	retake = func() {
 		if !held {
 			c.budget <- struct{}{}
 			held = true
 		}
 	}
-	defer acquire() // also after a panic: the caller releases its slot
+	unheld := false
+	defer func() {
+		if !unheld {
+			retake() // also after a panic: the caller releases its slot
+		}
+	}()
 
 	// r.leads of a queued request is written by next, read it only after the wake
-	if !c.join(r) {
+	if c.join(r) {
+		<-c.budget
+		held = false
 		<-r.wake
 	}
 	if r.leads {
 		defer c.next()
-		acquire()
+		retake()
 		batch := c.take(r)
+		start := time.Now()
 		if len(batch) > 1 {
 			c.execute(batch)
+		} else {
+			single()
+		}
+		if r.group == realtimeRuleGroup {
+			c.judge(len(batch), time.Since(start))
+		}
+		if len(batch) == 1 {
+			return retake
 		}
 	}
+	if r.answered && !held {
+		if queueing {
+			unheld = true
+			return retake
+		}
+		retake()
+		r.answered = time.Since(r.answeredAt) <= realtimeCombineAge
+	}
 	if !r.answered {
-		acquire()
+		retake()
 		single()
 	}
+	return retake
 }
 
-// join lets the request run the next statement if one may start, else queues it
-// and returns false.
+// statements bounds the statements of the event that run at once. Their callers
+// keep their slots, so one slot stays for the requests that wait for them.
+func (c *realtimeCombiner) statements() int {
+	return max(1, min(realtimeCombineStatements, cap(c.budget)-1))
+}
+
+// join queues the request and returns true if it has to wait. Otherwise it may
+// run the next statement, or, for a slow rule check, its single read.
 func (c *realtimeCombiner) join(r *realtimeCombined) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if c.running < realtimeCombineStatements {
+	if r.group == realtimeRuleGroup && c.ruleSlow {
+		return false
+	}
+	if c.running < c.statements() {
 		c.running++
 		r.leads = true
-		return true
+		return false
 	}
 	r.wake = make(chan struct{})
 	c.pending = append(c.pending, r)
-	return false
+	return true
 }
 
 // take moves the waiting requests of the group of head into its batch. It is
@@ -159,10 +220,14 @@ func (c *realtimeCombiner) take(head *realtimeCombined) []*realtimeCombined {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	limit := realtimeCombineSize
+	if head.group == realtimeRuleGroup && !c.ruleFast {
+		limit = realtimeCombineProbe
+	}
 	batch := []*realtimeCombined{head}
 	var rest []*realtimeCombined
 	for _, r := range c.pending {
-		if r.group == head.group && len(batch) < realtimeCombineSize {
+		if r.group == head.group && len(batch) < limit {
 			batch = append(batch, r)
 		} else {
 			rest = append(rest, r)
@@ -170,6 +235,40 @@ func (c *realtimeCombiner) take(head *realtimeCombined) []*realtimeCombined {
 	}
 	c.pending = rest
 	return batch
+}
+
+// judge learns from a statement of n rule checks. Slow checks run one after
+// another in a combined statement but at once on their own, so the waiting and
+// the later ones of the event are read one by one.
+func (c *realtimeCombiner) judge(n int, elapsed time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if n == 1 {
+		if c.ruleAlone == 0 || elapsed < c.ruleAlone {
+			c.ruleAlone = elapsed
+		}
+		return
+	}
+	further := n
+	if c.ruleAlone > 0 {
+		further = n - 1
+	}
+	if elapsed-c.ruleAlone <= max(realtimeCombineNoise, time.Duration(further)*realtimeCombineSlow) {
+		c.ruleFast = true
+		return
+	}
+
+	c.ruleSlow = true
+	var rest []*realtimeCombined
+	for _, r := range c.pending {
+		if r.group == realtimeRuleGroup {
+			close(r.wake) // without leading: it runs its single read
+		} else {
+			rest = append(rest, r)
+		}
+	}
+	c.pending = rest
 }
 
 // execute runs the combined statement of the batch, its first request is the caller.
@@ -181,7 +280,12 @@ func (c *realtimeCombiner) execute(batch []*realtimeCombined) {
 		}
 	}()
 
-	if err := batch[0].run(batch); err != nil {
+	err := batch[0].run(batch)
+	now := time.Now()
+	for _, r := range batch {
+		r.answeredAt = now
+	}
+	if err != nil {
 		c.app.Logger().Debug("Combined realtime read failed, reading one by one", "error", err.Error())
 	}
 }
@@ -202,19 +306,30 @@ func (c *realtimeCombiner) next() {
 	close(head.wake)
 }
 
+// realtimeRetakeOnPanic takes the slot back when the function that received
+// retake panics, because its caller doesn't get it then.
+func realtimeRetakeOnPanic(retake *func()) {
+	if p := recover(); p != nil {
+		(*retake)()
+		panic(p)
+	}
+}
+
 // findAuth is app.FindRecordById of the auth record of one subscriber. tenant is
-// set when filters require an active membership of it.
+// set when filters require an active membership of it. For queueing and retake,
+// see do.
 func (c *realtimeCombiner) findAuth(
 	app core.App,
 	collection, id, tenant string,
 	filters []func(*dbx.SelectQuery) error,
-) (record *core.Record, err error) {
+	queueing bool,
+) (record *core.Record, retake func(), err error) {
 	single := func() {
 		record, err = app.FindRecordById(collection, id, filters...)
 	}
 	if !c.enabled() {
 		single()
-		return record, err
+		return record, func() {}, err
 	}
 
 	r := &realtimeCombined{
@@ -224,14 +339,14 @@ func (c *realtimeCombiner) findAuth(
 		id:         id,
 		tenant:     tenant,
 	}
-	c.do(r, single)
+	retake = c.do(r, single, queueing)
 	if !r.answered {
-		return record, err
+		return record, retake, err
 	}
 	if r.record == nil {
-		return nil, sql.ErrNoRows
+		return nil, retake, sql.ErrNoRows
 	}
-	return r.record, nil
+	return r.record, retake, nil
 }
 
 // realtimeMemberPredicate is the membership condition of an auth row: an active
@@ -243,7 +358,9 @@ func realtimeMemberPredicate(userID string) string {
 
 // readAuth reads the auth records of one collection and tenant. The requested ids
 // are joined rather than listed, so that every request gets a record of its own,
-// also when two of them ask for the same id.
+// also when two of them ask for the same id. The left join returns one row for
+// every request, an empty one if there is no record, which shows that the result
+// is complete.
 func (c *realtimeCombiner) readAuth(batch []*realtimeCombined) error {
 	collection, err := c.app.FindCachedCollectionByNameOrId(batch[0].collection)
 	if err != nil {
@@ -258,21 +375,28 @@ func (c *realtimeCombiner) readAuth(batch []*realtimeCombined) error {
 		values[i] = "({:" + name + "})"
 	}
 
-	query := c.app.RecordQuery(collection).
-		From(collection.Name, "(VALUES "+strings.Join(values, ",")+") AS {{__rt_want}}([[id]])").
-		AndWhere(dbx.NewExp("[["+collection.Name+".id]] = [[__rt_want.id]]", params))
+	on := "[[" + collection.Name + ".id]] = [[__rt_want.id]]"
 	if tenant := batch[0].tenant; tenant != "" {
-		query.AndWhere(dbx.NewExp(realtimeMemberPredicate("[[__rt_want.id]]"), dbx.Params{"tenant": tenant}))
+		params["tenant"] = tenant
+		on += " AND " + realtimeMemberPredicate("[[__rt_want.id]]")
 	}
+	query := c.app.RecordQuery(collection).
+		From("(VALUES "+strings.Join(values, ",")+") AS {{__rt_want}}([[id]])").
+		LeftJoin(collection.Name, dbx.NewExp(on, params))
 
 	records := []*core.Record{}
 	if err := query.All(&records); err != nil {
 		return err
 	}
+	if len(records) != len(batch) {
+		return fmt.Errorf("combined identity statement returned %d rows for %d requests", len(records), len(batch))
+	}
 
 	byID := make(map[string][]*core.Record, len(records))
 	for _, record := range records {
-		byID[record.Id] = append(byID[record.Id], record)
+		if record.Id != "" {
+			byID[record.Id] = append(byID[record.Id], record)
+		}
 	}
 	for _, r := range batch {
 		if found := byID[r.id]; len(found) > 0 {
@@ -309,8 +433,8 @@ func (c *realtimeCombiner) runRule(query *dbx.SelectQuery, result any) (err erro
 		return err
 	}
 
-	r := &realtimeCombined{group: "rule", run: c.readRules, sql: built.SQL(), params: built.Params()}
-	c.do(r, single)
+	r := &realtimeCombined{group: realtimeRuleGroup, run: c.readRules, sql: built.SQL(), params: built.Params()}
+	c.do(r, single, false)
 	if !r.answered {
 		return err
 	}
@@ -347,9 +471,10 @@ func realtimeRenameParams(query string, params dbx.Params, prefix string, target
 }
 
 // readRules runs every rule query of the batch as its own complete select in one
-// statement. A row "index:value" comes back only for the selects that found their
-// record. It is built as a record query, so that it has the timeout and the lock
-// retry of the single rule queries.
+// statement. It returns one row for every request, "index:value" if the select of
+// the request found its record and "index" otherwise, which shows that the result
+// is complete. It is built as a record query, so that it has the timeout and the
+// lock retry of the single rule queries.
 func (c *realtimeCombiner) readRules(batch []*realtimeCombined) error {
 	params := dbx.Params{}
 	selects := make([]string, len(batch))
@@ -359,7 +484,8 @@ func (c *realtimeCombiner) readRules(batch []*realtimeCombined) error {
 		if err != nil {
 			return err
 		}
-		selects[i] = "SELECT '" + index + ":' || [[q.v]]::text AS [[r]] FROM (" + query + ") AS {{q}}([[v]])"
+		selects[i] = "SELECT COALESCE((SELECT '" + index + ":' || [[q.v]]::text FROM (" + query +
+			") AS {{q}}([[v]]) LIMIT 1), '" + index + "') AS [[r]]"
 	}
 
 	var rows []string
@@ -371,17 +497,23 @@ func (c *realtimeCombiner) readRules(batch []*realtimeCombined) error {
 	if err != nil {
 		return err
 	}
+	// the result isn't checked for an error after its last row, so count it
+	if len(rows) != len(batch) {
+		return fmt.Errorf("combined rule statement returned %d rows for %d requests", len(rows), len(batch))
+	}
 
+	found, values := make([]bool, len(batch)), make([]string, len(batch))
+	seen := make([]bool, len(batch))
 	for _, row := range rows {
-		index, value, _ := strings.Cut(row, ":")
+		index, value, ok := strings.Cut(row, ":")
 		i, err := strconv.Atoi(index)
-		if err != nil || i < 0 || i >= len(batch) {
+		if err != nil || i < 0 || i >= len(batch) || seen[i] {
 			return errors.New("unexpected row of a combined rule statement")
 		}
-		batch[i].found, batch[i].value = true, value
+		seen[i], found[i], values[i] = true, ok, value
 	}
-	for _, r := range batch {
-		r.answered = true
+	for i, r := range batch {
+		r.found, r.value, r.answered = found[i], values[i], true
 	}
 	return nil
 }

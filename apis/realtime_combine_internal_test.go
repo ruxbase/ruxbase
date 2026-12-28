@@ -61,7 +61,7 @@ func (r *combinerRun) request(id, group string, single func()) {
 			if single != nil {
 				single()
 			}
-		})
+		}, false)
 	}()
 }
 
@@ -239,5 +239,143 @@ func TestRealtimeRenameParams(t *testing.T) {
 	}
 	if _, err := realtimeRenameParams("a = {:other}", dbx.Params{}, "c0_", target); err == nil {
 		t.Fatal("expected an error for a parameter without a value")
+	}
+}
+
+// fill takes every free slot of the budget and keeps it until release is called.
+// The slots that are freed later go to it too, before those that ask after it.
+func (r *combinerRun) fill(taken chan<- struct{}) (release func()) {
+	done := make(chan struct{})
+	for range cap(r.c.budget) {
+		r.wg.Add(1)
+		go func() {
+			defer r.wg.Done()
+			select {
+			case r.c.budget <- struct{}{}:
+			case <-done:
+				return
+			}
+			taken <- struct{}{}
+			<-done
+			<-r.c.budget
+		}()
+	}
+	return sync.OnceFunc(func() { close(done) })
+}
+
+// combinerAnswered runs two waiting requests in one statement, during which others
+// take the budget and keep it for hold at most. It returns what happened to the
+// request that didn't run the statement.
+func combinerAnswered(t *testing.T, queueing bool, hold time.Duration) (singles int, answeredWhileTaken bool) {
+	t.Helper()
+	r := newCombinerRun()
+	releaseFirst, releaseSecond := r.block(t)
+
+	var release func()
+	taken := make(chan struct{}, 8)
+	r.combined = func() error {
+		release = r.fill(taken)
+		time.Sleep(20 * time.Millisecond) // the others wait for the next free slot
+		return nil
+	}
+
+	answered := make(chan struct{})
+	for _, id := range []string{"a", "b"} {
+		r.wg.Add(1)
+		go func() {
+			defer r.wg.Done()
+			r.c.budget <- struct{}{}
+			defer func() { <-r.c.budget }()
+			req := &realtimeCombined{group: "g", id: id, run: r.statement}
+			retake := r.c.do(req, func() {
+				r.mu.Lock()
+				r.singles[id]++
+				r.mu.Unlock()
+			}, queueing)
+			if id == "b" {
+				close(answered) // the message would be queued here
+			}
+			retake()
+		}()
+		r.waitPending(t, map[string]int{"a": 1, "b": 2}[id])
+	}
+	releaseFirst() // a leads the statement of a and b
+
+	// the statement runs, its callers have their answers
+	waitCombinerSignal(t, taken)
+	select {
+	case <-answered:
+		answeredWhileTaken = true
+	case <-time.After(hold):
+	}
+	release()
+	releaseSecond()
+	r.finish(t)
+
+	return r.singles["b"], answeredWhileTaken
+}
+
+// The check before queueing is answered without waiting for a connection slot.
+func TestRealtimeCombinerRecheckDoesNotWaitForASlot(t *testing.T) {
+	singles, answered := combinerAnswered(t, true, 5*time.Second)
+	if !answered || singles != 0 {
+		t.Fatalf("answered while the budget was taken %v, single reads %d", answered, singles)
+	}
+}
+
+// Another answer that waits too long for a slot is read again.
+func TestRealtimeCombinerDropsAnOldAnswer(t *testing.T) {
+	singles, answered := combinerAnswered(t, false, 4*realtimeCombineAge)
+	if answered || singles != 1 {
+		t.Fatalf("answered while the budget was taken %v, single reads %d", answered, singles)
+	}
+}
+
+// A request that may run its statement at once keeps its slot.
+func TestRealtimeCombinerLeaderKeepsItsSlot(t *testing.T) {
+	r := newCombinerRun()
+	held := 0
+	r.request("a", "g", func() { held = len(r.c.budget) })
+	r.finish(t)
+	if held != 1 {
+		t.Fatalf("%d slots held during the read", held)
+	}
+}
+
+// Once a combined rule statement is slow, the waiting and the later rule checks
+// of the event run on their own.
+func TestRealtimeCombinerStopsCombiningSlowRules(t *testing.T) {
+	r := newCombinerRun()
+	r.combined = func() error { time.Sleep(4 * realtimeCombineNoise); return nil }
+	releaseFirst, releaseSecond := r.block(t)
+	const n = 10
+	for i := range n {
+		r.request(strings.Repeat("r", i+1), realtimeRuleGroup, nil)
+	}
+	r.waitPending(t, n)
+	releaseFirst()
+	releaseSecond()
+	r.finish(t)
+	r.request("later", realtimeRuleGroup, nil)
+	r.finish(t)
+
+	if len(r.batches) == 0 || len(r.batches) > 2 {
+		t.Fatalf("statements %v", r.batches)
+	}
+	combined := 0
+	for _, batch := range r.batches {
+		if len(batch) > realtimeCombineProbe {
+			t.Fatalf("a first statement of %d rule checks", len(batch))
+		}
+		combined += len(batch)
+	}
+	singles := 0
+	for id, count := range r.singles {
+		if strings.HasPrefix(id, "r") || id == "later" {
+			singles += count
+		}
+	}
+	if combined+singles != n+1 || r.singles["later"] != 1 {
+		t.Fatalf("%d checks combined, %d alone", combined, singles)
 	}
 }
