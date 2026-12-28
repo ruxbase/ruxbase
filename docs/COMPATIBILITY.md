@@ -127,12 +127,16 @@ WHERE NOT EXISTS (SELECT 1 FROM authors a WHERE a.id = r.value);
 The record that an API request loads (record update, also in batch and upsert
 requests, the auth confirmations, password, OTP and OAuth2 logins, auth refresh
 and `RevokeUserSession`) and its clones keep the changes of others in every save,
-by hooks too. A save writes only the columns that differ from the values that the
-instance knows to be stored: the loaded ones, the ones that it stored itself and
-the ones that it shows after a commit. The `+` and `-` modifiers of the request,
-and the ones that hooks set on such a record, are applied on the value stored at
-the time of the write. A column that has to be set to the value that the instance
-already knows isn't written; reload the record first. PocketBase writes all
+by hooks too. Setting a column to another value is a change, and a save writes it
+until the record or one of its copies has stored it. What others write afterwards
+stays, also if it is the loaded value again. Setting the value that the column has
+is no change. Setting a column back to the loaded or last stored value is written
+only if a copy has stored another one meanwhile. The identity columns of auth
+records follow the value rules below. If the result of a commit is unknown, the
+next save writes the change only if the row still has the known value. The `+` and
+`-` modifiers of the request, and the ones that hooks set on such a record, are
+applied on the value stored at the time of the write. To set a column to a value
+that the record already knows, reload the record first. PocketBase writes all
 columns from the value that the request read.
 
 A record that custom code loads itself (eg. `FindRecordById` and `app.Save()` in
@@ -159,10 +163,8 @@ tokens issued from the copy that was saved second are refused until it is reload
 PocketBase writes all columns.
 
 A copy of the record made with `Clone()` or `Fresh()` shares its unsaved changes
-and its `+` and `-` modifiers. Each modifier is stored once by the record and its
-copies, and a shared change that one of them stored and another writer replaced
-since isn't stored again (it is if the writer set back the loaded value). Such
-saves lock the row. If the transaction of a save is rolled back, a later one
+and its `+` and `-` modifiers. Each change and each modifier is stored once by the
+record and its copies. Their saves can lock the row. If the transaction of a save is rolled back, a later one
 stores its changes. Setting a field to another value drops its modifiers, and that
 value is written. A copy that is saved as a new record, or as another row, shares
 nothing anymore. Records loaded separately, for example by two requests, share
