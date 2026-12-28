@@ -125,10 +125,9 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 			childTxApp.txInfo.mu.Lock()
 			app.txInfo.afterFuncs = append(app.txInfo.afterFuncs, childTxApp.txInfo.afterFuncs...)
 			childTxApp.txInfo.afterFuncs = nil
-			app.txInfo.settles = append(app.txInfo.settles, childTxApp.txInfo.settles...) // ruxbase
-			childTxApp.txInfo.settles = nil
 			childTxApp.txInfo.mu.Unlock()
 			app.txInfo.mu.Unlock()
+			childTxApp.txInfo.promoteSettles(app.txInfo.main) // ruxbase
 		}
 
 		return nil
@@ -200,6 +199,7 @@ func (app *BaseApp) createTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 		isForAuxDB: isForAuxDB,
 	}
 	if app.txInfo != nil {
+		clone.txInfo.main = app.txInfo.main // ruxbase
 		clone.txInfo.mainFailure = app.txInfo.mainFailure
 		clone.txInfo.auxFailure = app.txInfo.auxFailure
 	}
@@ -208,6 +208,7 @@ func (app *BaseApp) createTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 	} else {
 		clone.txInfo.mainFailure = &txFailureState{}
 		clone.mainTx = &mainTxState{info: clone.txInfo} // ruxbase
+		clone.txInfo.main = clone.txInfo                // ruxbase
 	}
 
 	return &clone
@@ -231,6 +232,11 @@ func (app *BaseApp) createNestedTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 	}
 	clone.txInfo.mainFailure = app.txInfo.mainFailure
 	clone.txInfo.auxFailure = app.txInfo.auxFailure
+	// ruxbase: see TxAppInfo.main
+	clone.txInfo.main = app.txInfo.main
+	if !isForAuxDB {
+		clone.txInfo.main = clone.txInfo
+	}
 
 	return &clone
 }
@@ -247,6 +253,28 @@ type TxAppInfo struct {
 	isForAuxDB  bool
 	mainFailure *txFailureState
 	auxFailure  *txFailureState
+
+	// ruxbase: the state of the main database transaction (or savepoint) that
+	// contains this one, itself if it is one, nil if there is none
+	main *TxAppInfo
+}
+
+// ruxbase: promoteSettles moves the steps of a released savepoint to the
+// enclosing main database transaction, which isn't the parent if the savepoint
+// was opened through the app of an auxiliary transaction. Those of an auxiliary
+// savepoint are none.
+func (a *TxAppInfo) promoteSettles(parent *TxAppInfo) {
+	a.mu.Lock()
+	settles := a.settles
+	a.settles = nil
+	a.mu.Unlock()
+
+	if parent == nil || len(settles) == 0 {
+		return
+	}
+	parent.mu.Lock()
+	defer parent.mu.Unlock()
+	parent.settles = append(parent.settles, settles...)
 }
 
 // OnComplete registers the provided callback that will be invoked

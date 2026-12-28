@@ -95,15 +95,15 @@ func (m *Record) settleIdentity(app App, data map[string]any) {
 		}
 	}
 
-	if !app.IsTransactional() {
+	info := mainTxInfo(app)
+	if info == nil {
 		forget()
 		return
 	}
-	app.TxInfo().OnComplete(func(txErr error) error {
+	info.onSettle(func(txErr error) {
 		if txErr == nil {
 			forget()
 		}
-		return nil
 	})
 }
 
@@ -201,11 +201,14 @@ func (m *Record) settlePlainClaim(app App, writeErr error) {
 		arm.spent.Store(false)
 		return
 	}
-	app.TxInfo().OnComplete(func(txErr error) error {
+	info := mainTxInfo(app)
+	if info == nil {
+		return
+	}
+	info.onSettle(func(txErr error) {
 		if txErr != nil {
 			arm.spent.Store(false)
 		}
-		return nil
 	})
 }
 

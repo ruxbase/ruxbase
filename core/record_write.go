@@ -496,7 +496,8 @@ func (w *armedWrite) finish(app App, result *recordWrite) {
 	load := record.loader(result)
 	write := record.setStored(app, result.derived)
 
-	if !app.IsTransactional() {
+	info := mainTxInfo(app)
+	if info == nil {
 		record.undone = nil
 		load()
 		return
@@ -505,17 +506,16 @@ func (w *armedWrite) finish(app App, result *recordWrite) {
 	undone := new(atomic.Bool)
 	record.undone = undone
 
-	app.TxInfo().OnComplete(func(txErr error) error {
+	info.onSettle(func(txErr error) {
 		if txErr == nil {
 			load()
-			return nil
+			return
 		}
 		if write != nil {
 			write.rolledBack.Store(true) // before the arm is released
 		}
 		undone.Store(true)
 		arm.spent.Store(false)
-		return nil
 	})
 }
 
@@ -531,7 +531,7 @@ func (m *Record) setStored(app App, derived map[string]any) *derivedWrite {
 		m.data.Set(name, value) // keeps the modifiers for a rollback
 	}
 
-	if !app.IsTransactional() || len(derived) == 0 {
+	if mainTxInfo(app) == nil || len(derived) == 0 {
 		return nil
 	}
 

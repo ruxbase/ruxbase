@@ -30,6 +30,20 @@ func appTx(app App) *dbx.Tx {
 	return tx
 }
 
+// mainTxInfo returns the state of the transaction of the main database in which
+// app writes, or nil if its writes are committed at once. The app of an auxiliary
+// transaction writes outside of one, unless it was opened in a main one, whose
+// end then decides.
+//
+// A step that depends on the outcome of a record write has to be registered on
+// it with onSettle.
+func mainTxInfo(app App) *TxAppInfo {
+	if appTx(app) == nil {
+		return nil
+	}
+	return app.TxInfo().main
+}
+
 // expected returns the key that the row has when it is written by app.
 func (k *loginKey) expected(app App) string {
 	tx := appTx(app)
@@ -48,7 +62,8 @@ func (k *loginKey) expected(app App) string {
 
 // written remembers the key that app has stored, until a rollback of its transaction.
 func (k *loginKey) written(app App, value string) {
-	if !app.IsTransactional() {
+	info := mainTxInfo(app)
+	if info == nil {
 		k.mu.Lock()
 		defer k.mu.Unlock()
 		k.committed = value
@@ -61,14 +76,13 @@ func (k *loginKey) written(app App, value string) {
 	k.pending = append(k.pending, p)
 	k.mu.Unlock()
 
-	app.TxInfo().OnComplete(func(txErr error) error {
+	info.onSettle(func(txErr error) {
 		k.mu.Lock()
 		defer k.mu.Unlock()
 		k.pending = slices.DeleteFunc(k.pending, func(other *pendingLoginKey) bool { return other == p })
 		if txErr == nil {
 			k.committed = value
 		}
-		return nil
 	})
 }
 

@@ -97,7 +97,8 @@ func (m *Record) noteStoredIdentity(app App, data map[string]any) {
 		return
 	}
 
-	if !app.IsTransactional() {
+	info := mainTxInfo(app)
+	if info == nil {
 		m.setCommittedBase(values)
 		return
 	}
@@ -109,7 +110,7 @@ func (m *Record) noteStoredIdentity(app App, data map[string]any) {
 	p := &pendingIdentity{appTx(app), values, new(atomic.Bool)}
 	base.pending = append(base.pending, p)
 
-	app.TxInfo().onSettle(func(txErr error) {
+	info.onSettle(func(txErr error) {
 		base.pending = slices.DeleteFunc(base.pending, func(other *pendingIdentity) bool { return other == p })
 		if txErr != nil && !isUnknownCommitError(txErr) {
 			p.rolledBack.Store(true)

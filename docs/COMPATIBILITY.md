@@ -151,6 +151,8 @@ instance knows; otherwise a new random key is stored. The new key is also set in
 the instance. Such a save doesn't fail because another writer changed the account.
 An unsaved email or password change that a record shares with its copies is left
 out of a later save if one of them already stored it and it was replaced since.
+After a record and its copy with the same password or email change were both saved,
+tokens issued from the copy that was saved second are refused until it is reloaded.
 PocketBase writes all columns.
 
 A copy of the record made with `Clone()` or `Fresh()` before that save shares its

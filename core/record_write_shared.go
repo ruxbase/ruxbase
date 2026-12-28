@@ -71,14 +71,14 @@ func (m *Record) detachArm(app App) {
 	detached := &detachedArm{arm: m.arm, modifiers: m.modifiers}
 	m.arm, m.modifiers, m.detached = nil, nil, detached
 
-	if !app.IsTransactional() {
+	info := mainTxInfo(app)
+	if info == nil {
 		return
 	}
-	app.TxInfo().OnComplete(func(txErr error) error {
+	info.onSettle(func(txErr error) {
 		if txErr != nil && m.detached == detached {
 			m.arm, m.modifiers, m.detached = detached.arm, detached.modifiers, nil
 		}
-		return nil
 	})
 }
 
@@ -280,14 +280,13 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 		write := record.setStored(txApp, derived)
 		undone := new(atomic.Bool)
 		record.undone = undone
-		txApp.TxInfo().OnComplete(func(txErr error) error {
+		mainTxInfo(txApp).onSettle(func(txErr error) {
 			if txErr != nil {
 				if write != nil {
 					write.rolledBack.Store(true)
 				}
 				undone.Store(true)
 			}
-			return nil
 		})
 		return nil
 	}, nil
