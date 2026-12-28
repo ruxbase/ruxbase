@@ -96,14 +96,10 @@ type copyStores struct {
 	latest  map[string]changeMark // by column
 }
 
-// addChange adds a stored change and the ones that it has taken over.
+// addChange adds a stored change or modifier operation.
 func (c *copyStores) addChange(change *patchOpID) {
-	if change == nil {
-		return
-	}
-	c.changes[change] = true
-	for _, covered := range change.covers {
-		c.addChange(covered)
+	if change != nil {
+		c.changes[change] = true
 	}
 }
 
@@ -119,6 +115,14 @@ func (c *copyStores) replacedAfter(column string, baseSeq uint64, value any) boo
 	mark, ok := c.latest[column]
 
 	return ok && mark.seq > baseSeq && !areValuesEqual(mark.value, value)
+}
+
+// otherWrittenAfter reports whether a copy stored another value than the known
+// one (in the database form) after the base write.
+func (c *copyStores) otherWrittenAfter(column string, baseSeq uint64, known any) bool {
+	return c != nil && slices.ContainsFunc(c.marks, func(mark changeMark) bool {
+		return mark.column == column && mark.seq > baseSeq && !areValuesEqual(mark.value, known)
+	})
 }
 
 // replaced reports whether the value was written and the row doesn't have it
@@ -156,7 +160,7 @@ func (m *Record) needsLock(app App) bool {
 // counts as stored if the row no longer has the base value.
 func (m *Record) copyStores(txApp App, stored func(column string) (any, bool)) (*copyStores, error) {
 	s := m.sharedSet()
-	if s == nil {
+	if s == nil && m.base == nil {
 		return nil, nil
 	}
 
@@ -164,6 +168,12 @@ func (m *Record) copyStores(txApp App, stored func(column string) (any, bool)) (
 	writers := &writerStatus{db: txApp.NonconcurrentDB()}
 	key := m.rowKey()
 
+	if err := m.addOpenStores(result, writers, appTx(txApp)); err != nil {
+		return nil, err
+	}
+	if s == nil {
+		return result, nil
+	}
 	for _, mark := range s.all() {
 		if mark.row != key || mark.outcome.rolledBack.Load() {
 			continue

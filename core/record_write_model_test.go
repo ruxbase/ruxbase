@@ -54,7 +54,7 @@ type modelInstance struct {
 	record            *core.Record
 	titleID           int
 	title             string
-	numberID, number  int // the last plain value of n
+	numberID, number  int // the plain value under the modifiers of n (no id: the loaded one)
 	numberOps, tagOps []modelOp
 }
 
@@ -74,8 +74,6 @@ type valueModel struct {
 	rnd       *rand.Rand
 	state     modelState
 	instances []*modelInstance
-	known     []map[int]bool // the plain values of n that an instance has saved itself
-	parents   []int          // the instance that each one is a copy of
 	ids       int
 	log       []string
 }
@@ -96,19 +94,7 @@ func (m *valueModel) save(app core.App, i int) {
 	if in.titleID != 0 && !s.stored[in.titleID] {
 		s.title, s.stored[in.titleID] = in.title, true
 	}
-	if in.numberID != 0 && !s.stored[in.numberID] {
-		m.known[i][in.numberID] = true
-		s.number = in.number
-		for _, op := range in.numberOps {
-			s.number, s.stored[op.id] = s.number+op.delta, true
-		}
-		s.stored[in.numberID] = true
-	}
-	for _, op := range in.numberOps {
-		if !s.stored[op.id] {
-			s.number, s.stored[op.id] = s.number+op.delta, true
-		}
-	}
+	m.saveNumber(in)
 	for _, op := range in.tagOps {
 		if s.stored[op.id] {
 			continue
@@ -122,22 +108,24 @@ func (m *valueModel) save(app core.App, i int) {
 	}
 }
 
-func (m *valueModel) addNumber(i int) {
-	in, id := m.instances[i], m.id()
-	stored, own := m.state.stored[in.numberID], m.known[i][in.numberID]
-	if in.numberID != 0 && stored && !own {
-		return // a value that only a copy has saved: either result is right
+// saveNumber is the history rule: a plain value that isn't stored is written
+// with all its modifiers, else the unstored ones are applied to the row.
+func (m *valueModel) saveNumber(in *modelInstance) {
+	s := &m.state
+	plain := in.numberID != 0 && !s.stored[in.numberID]
+	if plain {
+		s.number, s.stored[in.numberID] = in.number, true
 	}
-	if in.numberID != 0 && !stored {
-		// on top of an unsaved value the result is a plain one
-		value := in.number + 1
-		for _, op := range in.numberOps {
-			value += op.delta
+	for _, op := range in.numberOps {
+		if plain || !s.stored[op.id] {
+			s.number, s.stored[op.id] = s.number+op.delta, true
 		}
-		in.numberID, in.number, in.numberOps = id, value, nil
-	} else {
-		in.numberOps = append(slices.Clone(in.numberOps), modelOp{id: id, delta: 1})
 	}
+}
+
+func (m *valueModel) addNumber(i int) {
+	in := m.instances[i]
+	in.numberOps = append(slices.Clone(in.numberOps), modelOp{id: m.id(), delta: 1})
 	in.record.Set("n+", 1)
 	m.logf("n+ %d", i)
 }
@@ -177,7 +165,6 @@ func (m *valueModel) step(app core.App, depth int) {
 			c.record = in.record.Fresh()
 		}
 		m.instances = append(m.instances, &c)
-		m.known, m.parents = append(m.known, maps.Clone(m.known[i])), append(m.parents, i)
 		m.logf("copy %d -> %d", i, len(m.instances)-1)
 	case 10, 11:
 		id := m.id()
@@ -195,10 +182,7 @@ func (m *valueModel) step(app core.App, depth int) {
 		if depth == 2 {
 			return
 		}
-		before, known, count := m.state.clone(), slices.Clone(m.known), len(m.instances)
-		for i := range known {
-			known[i] = maps.Clone(known[i])
-		}
+		before := m.state.clone()
 		m.logf("begin")
 		rolledBack := randomTx(m.f.t, m.rnd, app, func(tx core.App) {
 			for range 1 + m.rnd.Intn(6) {
@@ -208,11 +192,6 @@ func (m *valueModel) step(app core.App, depth int) {
 		m.logf("end rolled back %v", rolledBack)
 		if rolledBack {
 			m.state = before
-			// a copy knows what its source knew before the transaction
-			for j := count; j < len(m.instances); j++ {
-				known = append(known, maps.Clone(known[m.parents[j]]))
-			}
-			m.known = known
 		}
 	}
 }
@@ -234,7 +213,7 @@ func TestRecordSaveModelValues(t *testing.T) {
 	f := newPatchFixture(t)
 	for seed := range modelRuns(t, 80) {
 		f.foreign("title = '', n = 5, tags = '[]'")
-		m := &valueModel{f: f, rnd: rand.New(rand.NewSource(int64(seed))), known: []map[int]bool{{}}, parents: []int{0}}
+		m := &valueModel{f: f, rnd: rand.New(rand.NewSource(int64(seed)))}
 		m.state = modelState{number: 5, tags: map[string]bool{}, stored: map[int]bool{}}
 		if m.rnd.Intn(2) == 0 {
 			r := f.find()

@@ -211,3 +211,22 @@ func TestRecordFileModifierAfterUnknownOutcome(t *testing.T) {
 		})
 	}
 }
+
+// The plain value under a modifier is taken as stored after a save with an
+// unknown result, if the row no longer has the loaded one.
+func TestRecordPlainValueUnderModifierWithUnknownResult(t *testing.T) {
+	f := newUnknownFixture(t, true)
+	record := f.find()
+	core.ArmRecordWrite(record)
+	record.Set("n", 100)
+	record.Set("n+", 1)
+	f.fail(false, record)
+
+	f.exec("UPDATE outcome SET n = n + 1000")
+	record.Set("n+", 1)
+	f.must(f.app.Save(record))
+
+	if n := f.n(); n != 1102 {
+		t.Fatalf("expected 1102, got %d", n)
+	}
+}

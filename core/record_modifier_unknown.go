@@ -14,7 +14,7 @@ var errOutcomeUnknown = errors.New("the outcome of an earlier save of the record
 // refuseUnknownOps returns an error if a save of the record would store a
 // modifier operation whose earlier write has an unknown result.
 func (m *Record) refuseUnknownOps(app App) error {
-	for _, modifier := range m.pendingModifiers(app) {
+	for _, modifier := range m.pendingModifiers(app, nil) {
 		for _, op := range modifier.ids {
 			if op != nil && op.unknown.Load() && !m.hasWriter(op) {
 				return errOutcomeUnknown
@@ -36,9 +36,9 @@ func (m *Record) hasWriter(op *patchOpID) bool {
 }
 
 // opsIn returns the modifier operations that a write of data by app stores.
-func (m *Record) opsIn(app App, data map[string]any) []*patchOpID {
+func (m *Record) opsIn(app App, data map[string]any, others *copyStores) []*patchOpID {
 	var result []*patchOpID
-	for name, modifier := range m.pendingModifiers(app) {
+	for name, modifier := range m.pendingModifiers(app, others) {
 		if _, ok := data[name]; ok {
 			result = append(result, modifier.ids...)
 		}

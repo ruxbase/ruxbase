@@ -30,7 +30,7 @@ func (w *requestSave) export(app App, others *copyStores) (map[string]any, error
 	w.changes = w.record.omitBaseValues(app, data, others)
 
 	// a modifier is written even if it doesn't change the base value
-	if pending := w.record.pendingModifiers(app); len(pending) > 0 {
+	if pending := w.record.pendingModifiers(app, others); len(pending) > 0 {
 		all, err := w.record.dbExport()
 		if err != nil {
 			return nil, err
@@ -135,7 +135,7 @@ func (w *requestSave) update(app App, data map[string]any, conditions ...dbx.Exp
 
 	db := app.NonconcurrentDB()
 	q := db.Update(w.model.TableName(), data, where)
-	ops := w.record.opsIn(app, data)
+	ops := w.record.opsIn(app, data, w.others)
 	row, writer, err := scanWritten(w.record.collection, db.NewQuery(q.SQL()+returningWriter).Bind(q.Params()))
 	w.writer = writer
 	if err != nil || row != nil {
@@ -239,11 +239,12 @@ type replayed struct {
 func (w *requestSave) replay(txApp App, row *Record, data map[string]any, applied map[*patchOpID]bool) (target *Record, replaced, derived map[string]any, ops []*patchOpID, err error) {
 	target = row.Clone()
 	own := w.record.ownOps(txApp)
+	relative := w.record.relativeModifiers(txApp, w.others)
 	r := &replayed{replaced: map[string]any{}, derived: map[string]any{}}
 
 	for _, field := range w.record.collection.Fields {
 		if _, written := data[field.GetName()]; written {
-			ops = append(ops, w.replayColumn(r, field, row, target, data, applied, own)...)
+			ops = append(ops, w.replayColumn(r, field, row, target, data, relative, applied, own)...)
 		}
 	}
 
@@ -256,10 +257,13 @@ func (w *requestSave) replay(txApp App, row *Record, data map[string]any, applie
 
 // replayColumn puts the value to write in target and returns the applied
 // modifier operations.
-func (w *requestSave) replayColumn(r *replayed, field Field, row, target *Record, data map[string]any, applied, own map[*patchOpID]bool) []*patchOpID {
+func (w *requestSave) replayColumn(
+	r *replayed, field Field, row, target *Record, data map[string]any,
+	relative map[string]fieldModifier, applied, own map[*patchOpID]bool,
+) []*patchOpID {
 	name := field.GetName()
 	file, isFile := field.(*FileField)
-	modifier, isModified := w.record.modifiers[name]
+	modifier, isModified := relative[name]
 
 	var ids []*patchOpID
 	if isModified {

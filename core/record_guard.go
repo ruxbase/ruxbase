@@ -141,7 +141,7 @@ func (m *Record) resolveGuarded(app App, data map[string]any, others *copyStores
 		value, ok := data[column]
 		current, _ := stored.value(column)
 		return ok && !m.chosenByModel(column, value) &&
-			(others.replaced(column, value, current) || m.replacedOwnWrite(app, column, value, current))
+			(m.replacedWrite(app, column, value, current, others) || m.replacedOwnWrite(app, column, value, current))
 	}
 
 	dropped, changed := false, false
@@ -214,10 +214,10 @@ type derivedWrite struct {
 
 // fieldModifier are the relative modifiers that produced the current value of a field.
 type fieldModifier struct {
-	ops  []RecordPatchOp
-	ids  []*patchOpID // of the ops, the same in all copies of the record
-	base any          // the stored value from which the current one was computed
-	over *baseWrite   // the open write that stored base as a plain value
+	ops   []RecordPatchOp
+	ids   []*patchOpID // of the ops, the same in all copies of the record
+	base  any          // the value from which the current one was computed
+	plain columnChange // under the ops, the same in all copies of the record
 }
 
 // ArmRecordWrite makes the next successful save of a freshly loaded record
@@ -342,7 +342,7 @@ func (m *Record) restoreDerived(name string, derived, previous any, ids []*patch
 	defer m.keepChange(name) // the change isn't stored, its value can be another
 
 	switch {
-	case isModified && !isFile && !modifier.lostBase():
+	case isModified && !isFile:
 		// on top of the previous value, unless the modifiers were replaced
 		if len(modifier.ids) >= len(ids) && slices.Equal(modifier.ids[:len(ids)], ids) {
 			modifier.base, modifier.ops = previous, modifier.ops[len(ids):]
@@ -503,10 +503,9 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 	old, ok := m.modifiers[name]
 	_, relative := IsRelativeModifier(m.collection, key)
 
-	// a modifier that a hook sets on a request record is applied to the stored
-	// value, unless the record has set another value before
-	if relative && !ok && m.isRequestRecord() && m.hasBaseValue(name) {
-		old, ok = fieldModifier{base: m.GetRaw(name), over: m.openAbsoluteWrite(name)}, true
+	// a modifier that a hook sets on a request record starts a history
+	if relative && !ok && m.isRequestRecord() {
+		old, ok = fieldModifier{base: m.GetRaw(name), plain: m.plainChange(name)}, true
 	}
 
 	setter(m, value)
@@ -514,7 +513,7 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 	if ok && relative {
 		ops := append(slices.Clone(old.ops), RecordPatchOp{key, value})
 		ids := append(slices.Clone(old.ids), new(patchOpID))
-		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base, over: old.over})
+		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base, plain: old.plain})
 		m.holdModifiers()
 	}
 	m.settleAgain(pending)

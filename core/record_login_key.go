@@ -129,11 +129,13 @@ func writeLoginChecked(
 	data map[string]any,
 	write func(App) error,
 	affected *int64,
+	written *recordWrite,
 ) error {
 	if record != nil && record.changesCredentials(data) {
 		return writeCredentialsChecked(app, record, model, data, write, func() *recordWrite {
 			if *affected > 0 {
-				return &recordWrite{columns: data}
+				// the order of the write, as in the base of the instance
+				return &recordWrite{columns: data, seq: written.seq}
 			}
 			return &recordWrite{}
 		})

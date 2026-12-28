@@ -28,11 +28,27 @@ type accountState struct {
 	emails          []string
 	pairs           map[accountPair]bool // the ones that somebody stored
 	stored          map[int]bool         // the changes that were stored
+	known           map[int]knowledge    // by instance
+}
+
+// knowledge is the address that an instance has last read or stored.
+type knowledge struct {
+	email string
+	at    int // the number of addresses that were stored until then
+}
+
+// knows reports whether the instance knows the current address: nobody has
+// stored another one since its last read or write.
+func (s accountState) knows(i int) bool {
+	k, ok := s.known[i]
+	return ok && k.email == s.email &&
+		!slices.ContainsFunc(s.emails[k.at:], func(email string) bool { return email != k.email })
 }
 
 func (s accountState) clone() accountState {
 	return accountState{
 		s.password, s.email, slices.Clone(s.passwords), slices.Clone(s.emails), maps.Clone(s.pairs), maps.Clone(s.stored),
+		maps.Clone(s.known),
 	}
 }
 
@@ -117,6 +133,15 @@ func (m *accountModel) save(app core.App, i int) {
 	// the pair that this save could have stored
 	m.state.pairs[accountPair{address, verified}] = true
 	password, email := "", ""
+	// an address that was stored before, by anyone, is stored again; it can be
+	// left out only if the instance doesn't know the current one
+	if !m.state.stored[in.email.id] && !m.state.knows(i) && slices.Contains(m.state.emails, in.email.value) {
+		row, err := app.FindRecordById("users", m.id)
+		m.f.must(err)
+		if row.Email() != in.email.value {
+			in = &accountInstance{record: in.record, password: in.password}
+		}
+	}
 	if in.password.id != 0 && !m.state.stored[in.password.id] {
 		password, m.state.stored[in.password.id] = in.password.value, true
 	}
@@ -124,10 +149,61 @@ func (m *accountModel) save(app core.App, i int) {
 		email, m.state.stored[in.email.id] = in.email.value, true
 	}
 	m.stored(password, email)
+	if email != "" {
+		m.state.known[i] = knowledge{email, len(m.state.emails)}
+	}
 	m.observe(app)
 	if in.record.Verified() && !m.state.pairs[accountPair{in.record.Email(), true}] {
 		m.failf("the instance %d shows %q as verified", i, in.record.Email())
 	}
+}
+
+// copy clones an instance, which keeps what it knows.
+func (m *accountModel) copy(i int) {
+	c := *m.instances[i]
+	c.record = c.record.Clone()
+	if k, ok := m.state.known[i]; ok {
+		m.state.known[len(m.instances)] = k
+	}
+	m.instances = append(m.instances, &c)
+	m.logf("copy %d -> %d", i, len(m.instances)-1)
+}
+
+// saveName saves another column of an instance.
+func (m *accountModel) saveName(app core.App, i int) {
+	m.t.Helper()
+	m.ids++
+	m.instances[i].record.Set("name", fmt.Sprintf("name%d", m.ids))
+	m.logf("name %d", i)
+	m.save(app, i)
+}
+
+// saveWithCopy copies an instance, saves it and then another column of the
+// copy, and sets an earlier address.
+func (m *accountModel) saveWithCopy(app core.App, i int) {
+	m.t.Helper()
+	if len(m.instances) >= 4 {
+		return
+	}
+	m.copy(i)
+	m.save(app, i)
+	m.saveName(app, len(m.instances)-1)
+	m.setEarlier(i)
+	m.save(app, i)
+}
+
+// setEarlier sets an address that was stored before, the original one too.
+func (m *accountModel) setEarlier(i int) {
+	in := m.instances[i]
+	email := m.state.emails[m.rnd.Intn(len(m.state.emails))]
+	if email == in.record.Email() {
+		return
+	}
+	m.ids++
+	in.email = accountChange{id: m.ids, value: email}
+	in.record.SetEmail(email)
+	in.record.SetVerified(false)
+	m.logf("email again %d %s", i, email)
 }
 
 // other changes the account through another instance.
@@ -158,30 +234,33 @@ func (m *accountModel) step(app core.App, depth int) {
 	m.t.Helper()
 	i := m.rnd.Intn(len(m.instances))
 	in := m.instances[i]
-	switch m.rnd.Intn(10) {
+	switch m.rnd.Intn(13) {
 	case 0:
 		m.ids++
-		in.password = accountChange{m.ids, fmt.Sprintf("Own!password-%d", m.ids)}
+		in.password = accountChange{id: m.ids, value: fmt.Sprintf("Own!password-%d", m.ids)}
 		in.record.SetPassword(in.password.value)
 		m.logf("password %d %s", i, in.password.value)
 	case 1:
 		m.ids++
-		in.email = accountChange{m.ids, fmt.Sprintf("own%d@example.com", m.ids)}
+		in.email = accountChange{id: m.ids, value: fmt.Sprintf("own%d@example.com", m.ids)}
 		in.record.SetEmail(in.email.value)
 		in.record.SetVerified(false)
 		m.logf("email %d %s", i, in.email.value)
 	case 2:
-		if len(m.instances) == 3 {
+		if len(m.instances) >= 4 {
 			return
 		}
-		c := *in
-		c.record = in.record.Clone()
-		m.instances = append(m.instances, &c)
-		m.logf("copy %d -> %d", i, len(m.instances)-1)
+		m.copy(i)
 	case 3, 4, 5:
 		m.save(app, i)
 	case 6:
 		m.other(app)
+	case 7:
+		m.setEarlier(i)
+	case 8:
+		m.saveName(app, i)
+	case 9:
+		m.saveWithCopy(app, i)
 	default:
 		if depth == 2 {
 			return
@@ -226,6 +305,7 @@ func TestRecordSaveModelCredentials(t *testing.T) {
 		m.state = accountState{
 			password: password, email: email, passwords: []string{password}, emails: []string{email},
 			pairs: map[accountPair]bool{{email, false}: true}, stored: map[int]bool{},
+			known: map[int]knowledge{0: {email, 1}},
 		}
 		r, err := f.app.FindRecordById("users", id)
 		f.must(err)
@@ -243,27 +323,30 @@ func TestRecordSaveModelCredentials(t *testing.T) {
 				err := core.RunInScopedTransaction(f.app, core.TransactionScope{Role: core.RLSAuthenticatedRole}, func(tx core.App) error {
 					i := rnd.Intn(len(m.instances))
 					in := m.instances[i]
-					switch rnd.Intn(4) {
+					switch rnd.Intn(5) {
 					case 0:
 						m.ids++
-						in.password = accountChange{m.ids, fmt.Sprintf("Own!password-%d", m.ids)}
+						in.password = accountChange{id: m.ids, value: fmt.Sprintf("Own!password-%d", m.ids)}
 						in.record.SetPassword(in.password.value)
 						m.logf("password %d %s", i, in.password.value)
 					case 1:
 						m.ids++
-						in.email = accountChange{m.ids, fmt.Sprintf("own%d@example.com", m.ids)}
+						in.email = accountChange{id: m.ids, value: fmt.Sprintf("own%d@example.com", m.ids)}
 						in.record.SetEmail(in.email.value)
 						in.record.SetVerified(false)
 						m.logf("email %d %s", i, in.email.value)
+					case 3:
+						m.setEarlier(i)
 					case 2:
-						if len(m.instances) < 3 {
-							c := *in
-							c.record = in.record.Clone()
-							m.instances = append(m.instances, &c)
-							m.logf("copy %d -> %d", i, len(m.instances)-1)
+						if len(m.instances) < 4 {
+							m.copy(i)
 						}
 					}
 					m.save(tx, rnd.Intn(len(m.instances)))
+					if rnd.Intn(2) == 0 {
+						m.saveName(tx, rnd.Intn(len(m.instances)))
+						m.save(tx, rnd.Intn(len(m.instances)))
+					}
 					if rolledBack {
 						return errAbort
 					}

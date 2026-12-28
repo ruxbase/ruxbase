@@ -98,11 +98,7 @@ func (f *FileField) interceptExecute(app App, record *Record, actionFunc func() 
 	oldValue := f.getLatestOldValue(app, record)
 	uploads := f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name)))
 
-	stores, removed := f.beginStores(record)
-	err := f.restoreFiles(app.Context(), app, record, removed)
-	if err == nil {
-		err = f.processFilesToUpload(app.Context(), app, record, stores)
-	}
+	stores, err := f.upload(app, record)
 	if err != nil {
 		stores.set(storeDropped)
 		return err
@@ -132,6 +128,21 @@ func (f *FileField) interceptExecute(app App, record *Record, actionFunc func() 
 	f.afterRecordExecuteSuccess(context.Background(), app, record)
 
 	return nil
+}
+
+// upload uploads the files that the save of the record needs, unless it leaves
+// the column out: a file that was replaced meanwhile doesn't come back then.
+func (f *FileField) upload(app App, record *Record) (fileStores, error) {
+	if record.leftOut(app, f.Name) {
+		return fileStores{}, nil
+	}
+
+	stores, removed := f.beginStores(record)
+	if err := f.restoreFiles(app.Context(), app, record, removed); err != nil {
+		return stores, err
+	}
+
+	return stores, f.processFilesToUpload(app.Context(), app, record, stores)
 }
 
 // executeFailed handles the failure of the write, or of a step after

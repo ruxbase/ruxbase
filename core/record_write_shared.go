@@ -23,8 +23,7 @@ import (
 // patchOpID identifies one modifier operation or one change of a column (not of
 // size 0, so that every allocation is distinct).
 type patchOpID struct {
-	unknown atomic.Bool  // of a write that stores it, see record_modifier_unknown.go
-	covers  []*patchOpID // the change and operations whose values this change has taken over
+	unknown atomic.Bool // of a write that stores it, see record_modifier_unknown.go
 }
 
 // shareModifiers is called when the record is copied to clone.
@@ -245,7 +244,7 @@ func (a *recordArm) register(ops []*patchOpID, row string, writer opWriter) {
 // or nil if there is none.
 func lockSharedRow(txApp App, model Model, record *Record, data map[string]any) (*Record, error) {
 	read := map[string]bool{}
-	for name := range record.pendingModifiers(txApp) {
+	for name := range record.modifiers {
 		read[name] = true
 	}
 	if record.sharedSet() != nil {
@@ -281,13 +280,10 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plai
 	if err != nil {
 		return nil, err
 	}
-	if err := record.dropUnstoredBases(txApp, others); err != nil {
-		return nil, err
-	}
 	plain.changes = record.omitBaseValues(txApp, data, others)
 
 	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: txApp, plain: true}
-	w.shared, w.others = record.sharesModifiers(txApp), others
+	w.shared, w.others = record.sharesModifiers(), others
 	applied, err := w.appliedOps(txApp)
 	if err != nil {
 		return nil, err
@@ -298,11 +294,13 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plai
 	}
 
 	// a column that another copy has stored shows the stored value
-	for name := range record.pendingModifiers(txApp) {
+	for name := range record.pendingModifiers(txApp, others) {
 		if _, written := data[name]; !written && record.collection.Fields.GetByName(name) != nil {
 			derived[name] = row.GetRaw(name)
 		}
 	}
+
+	plain.ops = record.takenOps(txApp, ops, others)
 
 	return func(holder App, written int64) error {
 		if written == 0 { // eg. suppressed by a trigger

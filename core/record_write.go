@@ -51,9 +51,8 @@ type requestSave struct {
 
 func (app *BaseApp) saveRequestRecord(writeApp App, model Model, record *Record, validate bool) error {
 	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: writeApp}
-	record.dropRolledBackBases()
-	w.shared = record.sharesModifiers(writeApp)
-	lock := w.shared || record.needsLock(writeApp) || record.awaitsBase(writeApp)
+	w.shared = record.sharesModifiers()
+	lock := w.shared || record.needsLock(writeApp) || record.awaitsOpenWrite(writeApp)
 	w.claimed = record.claimArm()
 
 	if err := w.run(lock); err != nil {
@@ -108,7 +107,9 @@ func (w *requestSave) fast(app App) error {
 	if err := w.conditional(app, data); err != nil {
 		// a single statement can have been committed
 		if appTx(app) == nil && isOutcomeUnknownError(err) {
-			unknown := &recordWrite{columns: data, changes: w.changes, seq: writeSeq.Add(1)}
+			// the plain changes under the modifiers, see takenOps
+			ops := w.record.takenOps(app, nil, nil)
+			unknown := &recordWrite{columns: data, changes: w.changes, seq: writeSeq.Add(1), ops: ops}
 			w.record.shareUnknown(unknown, opWriter{}, &writeOutcome{})
 		}
 		return err
@@ -121,7 +122,7 @@ func (w *requestSave) fast(app App) error {
 }
 
 func (w *requestSave) conditional(app App, data map[string]any) error {
-	pending := w.record.pendingModifiers(app)
+	pending := w.record.pendingModifiers(app, nil)
 	conditions, replaced, current, err := w.conditions(app, data, pending)
 	if err != nil {
 		return err
@@ -147,7 +148,7 @@ func (w *requestSave) conditional(app App, data map[string]any) error {
 		return err
 	}
 	if row != nil {
-		w.done(data, replaced, map[string]any{}, row, allOps(pending))
+		w.done(data, replaced, map[string]any{}, row, w.record.takenOps(app, allOps(pending), nil))
 		return nil
 	}
 	if len(conditions) == 0 {
@@ -194,6 +195,7 @@ func (w *requestSave) locked(txApp App) ([]recordReference, error) {
 		return nil, err
 	}
 
+	ops = w.record.takenOps(txApp, ops, w.others)
 	if stored, err := w.store(txApp, data, replaced, derived, ops); err != nil || !stored {
 		return nil, err
 	}
@@ -240,9 +242,6 @@ func (w *requestSave) lockedData(txApp App, row *Record) (map[string]any, error)
 		return nil, err
 	}
 	w.others = others
-	if err := w.record.dropUnstoredBases(txApp, others); err != nil {
-		return nil, err
-	}
 
 	data, err := w.export(txApp, others)
 	if err != nil {
