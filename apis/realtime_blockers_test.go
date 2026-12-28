@@ -82,6 +82,7 @@ type rtStream struct {
 	cancel   context.CancelFunc
 	mu       sync.Mutex
 	events   []rtEvent
+	done     chan struct{} // closed when the stream ends
 }
 
 func (s *rtStream) snapshot() []rtEvent {
@@ -116,9 +117,10 @@ func rtConnect(t *testing.T, base, lastEventID string) *rtStream {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &rtStream{cancel: cancel}
+	s := &rtStream{cancel: cancel, done: make(chan struct{})}
 	connected := make(chan string, 1)
 	go func() {
+		defer close(s.done)
 		defer resp.Body.Close()
 		scanner := bufio.NewScanner(resp.Body)
 		scanner.Buffer(make([]byte, 64*1024), 1<<20)

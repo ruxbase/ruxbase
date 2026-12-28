@@ -368,6 +368,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 				}
 			}
 
+			var written map[string]any
 			err := baseLockRetry(func(attempt int) error {
 				if m, ok := e.Model.(DBExporter); ok {
 					data, err := m.DBExport(e.App)
@@ -380,23 +381,34 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 						return errors.New("primary key change is not allowed")
 					}
 
-					// ruxbase: see record_cascade.go
-					if !isForAuxDB {
-						if err := mergeStoredRecord(e.App, e.Model, data); err != nil {
-							return err
+					if record != nil {
+						record.omitUnchangedIdentity(data) // ruxbase
+						written = data
+					}
+
+					return writeLoginChecked(e.App, record, e.Model, data, func(writeApp App) error { // ruxbase
+						// ruxbase: see record_cascade.go
+						if !isForAuxDB {
+							if err := mergeStoredRecord(writeApp, e.Model, data); err != nil {
+								return err
+							}
 						}
-					}
 
-					// ruxbase: see record_references.go
-					if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
-						return app.updateRecordRow(e.App, e.Model, record, data)
-					}
+						// ruxbase: see record_references.go
+						if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
+							return app.updateRecordRow(writeApp, e.Model, record, data)
+						}
 
-					_, err = db.Update(e.Model.TableName(), data, dbx.HashExp{
-						idColumn: e.Model.LastSavedPK(),
-					}).Execute()
+						writeDB := db
+						if writeApp != e.App {
+							writeDB = writeApp.NonconcurrentDB()
+						}
+						_, err := writeDB.Update(e.Model.TableName(), data, dbx.HashExp{
+							idColumn: e.Model.LastSavedPK(),
+						}).Execute()
 
-					return err
+						return err
+					})
 				}
 
 				return db.Model(e.Model).Update()
@@ -406,6 +418,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			}
 			if err == nil && record != nil {
 				record.markSaved()
+				record.settleIdentity(e.App, written)
 			}
 
 			return err

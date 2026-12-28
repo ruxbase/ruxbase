@@ -75,6 +75,9 @@ func recordAuthWithPassword(e *core.RequestEvent) error {
 		return e.InternalServerError("", foundErr)
 	}
 
+	// ruxbase: the saves of the login hooks don't restore changed identity values
+	core.GuardLoginIdentity(foundRecord)
+
 	event := new(core.RecordAuthWithPasswordRequestEvent)
 	event.RequestEvent = e
 	event.Collection = collection

@@ -51,6 +51,10 @@ type Record struct {
 	ignoreEmailVisibility bool
 	ignoreUnchangedFields bool
 
+	// ruxbase: the changed identity columns of a record guarded by a login (else nil)
+	changedIdentity *store.Store[string, bool]
+	loginKey        *loginKey // shared with the copies
+
 	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
 	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
 	// ruxbase: see record_write.go
@@ -615,6 +619,10 @@ func (m *Record) PostScan() error {
 	m.originalData = m.FieldsData()
 	// ruxbase: loaded again
 	m.arm, m.modifiers, m.saved, m.derived = nil, nil, false, nil
+	if m.changedIdentity != nil {
+		m.changedIdentity = store.New[string, bool](nil)
+		m.loginKey = &loginKey{committed: m.TokenKey()}
+	}
 	m.epoch++
 
 	return nil
@@ -645,6 +653,10 @@ func (m *Record) Original() *Record {
 	newRecord := NewRecord(m.collection)
 
 	newRecord.originalData = maps.Clone(m.originalData)
+	if m.changedIdentity != nil {
+		newRecord.changedIdentity = store.New[string, bool](nil) // ruxbase
+		newRecord.loginKey = m.loginKey
+	}
 
 	if newRecord.originalData[FieldNameId] != nil {
 		newRecord.lastSavedPK = cast.ToString(newRecord.originalData[FieldNameId])
@@ -672,6 +684,7 @@ func (m *Record) Fresh() *Record {
 	// ruxbase: after the data, which would drop the modifiers
 	newRecord.arm, newRecord.modifiers, newRecord.saved = m.arm, m.modifiers, m.saved
 	newRecord.setDerived(derived)
+	newRecord.copyIdentityGuard(m)
 
 	return newRecord
 }
@@ -705,6 +718,8 @@ func (m *Record) Clone() *Record {
 	if m.expand != nil {
 		newRecord.SetExpand(m.expand.GetAll())
 	}
+
+	newRecord.copyIdentityGuard(m) // ruxbase: after the data
 
 	return newRecord
 }
@@ -894,6 +909,7 @@ func (m *Record) SetRaw(key string, value any) {
 
 	m.settle()                 // ruxbase
 	m.dropModifier(key, value) // ruxbase
+	m.markIdentityChange(key, value)
 	m.data.Set(key, value)
 }
 
@@ -1533,7 +1549,9 @@ func onRecordSaveExecute(e *RecordEvent) error {
 			}
 
 			// ensure that the token key is regenerated on password change or email change
-			if e.Record.isArmed() {
+			if e.Record.changedIdentity != nil {
+				e.Record.refreshGuardedTokenKey(lastSavedRecord) // ruxbase
+			} else if e.Record.isArmed() {
 				e.Record.refreshTokenKeyOnArmedSave(lastSavedRecord) // ruxbase
 			} else if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
 				(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||

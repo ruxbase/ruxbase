@@ -357,6 +357,18 @@ A function is exposed and called by its schema and name:
 | `GET /api/ruxbase/rpc/functions/{name}` | `400` when ambiguous, `404` when missing |
 | `POST /api/ruxbase/rpc/expose` | `400` |
 
+### Errors and the request body
+
+Send the arguments as a JSON object. An empty body means no arguments; a malformed body
+or an unsupported content type answers `400`.
+
+A failed call answers `400 Function execution failed.`, and `503` when the database is
+unavailable. The database text is in the request log and is returned only to superusers.
+To tell the caller why a function refused, use `RAISE EXCEPTION 'insufficient balance'`
+without an `ERRCODE`: non-superusers receive that message (code `P0001`), never the
+detail, hint or context. Don't put `SQLERRM` or private values in the message, because
+they would reach the caller. The table gateway never returns such messages.
+
 ### Check exposures before and after upgrading
 
 This query only reads. Run it in the Ruxbase database with the application role. An error
@@ -423,6 +435,56 @@ curl -X POST "$RUXBASE_URL/api/ruxbase/rpc/unexpose" \
   -H "Authorization: $SUPERUSER_TOKEN" -H "Content-Type: application/json" \
   -d '{"name":"old_report"}'
 ```
+
+## Orphaned relation values
+
+A relation field can hold the id of a record that doesn't exist. Earlier versions could
+leave such values when a record was written while the related one was deleted (see
+[relations and concurrent deletes](COMPATIBILITY.md#relations-and-concurrent-deletes)).
+`SaveNoValidate()` and direct SQL don't check relations either. Updating Ruxbase doesn't
+change existing values.
+
+[`scripts/check-orphaned-relations.sql`](https://github.com/ruxbase/ruxbase/blob/main/scripts/check-orphaned-relations.sql) counts them.
+It runs in one read-only transaction and creates nothing:
+
+```sh
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/check-orphaned-relations.sql
+```
+
+**When.** After upgrading from a version that could leave them, after imports or direct SQL,
+or when an application reports a relation that leads nowhere. It reads every table that has a
+relation field, once for each field. For a large database run it on a restored copy or at a
+quiet time. It doesn't block writes, but schema changes wait until it ends. It stops after 15
+minutes (`statement_timeout` in the file), and after 2 seconds of waiting for a lock.
+
+**Role.** Use a role that sees all rows: a superuser or a role with `BYPASSRLS`. The owner of
+the tables, such as `ruxbase_app`, works unless row level security is forced on one of them.
+With a role that a policy would restrict, the script stops with an error: a partial view
+would give wrong counts.
+
+**Result.** One row for each relation field of the base and auth collections (view
+collections are skipped), and rows for the `recordRef` values of the system collections
+`_authOrigins`, `_externalAuths`, `_mfas` and `_otps`, grouped by the auth collection.
+
+| Column | Meaning |
+| --- | --- |
+| `collection`, `field` | where the values are |
+| `target_collection` | where the related records should be |
+| `records` | records that hold at least one id without a record; `0` is good |
+| `missing_ids` | different ids without a record |
+| `sample_record_ids` | some ids of the affected records; empty unless asked for |
+| `note` | why a field was not checked, or what is missing. Empty counts mean not checked, not zero |
+
+To get up to 5 sample ids, set `PGOPTIONS="-c ruxbase.sample=5"` before the command. Record
+ids can be personal data: treat the report like the data itself. The script prints no other
+field values.
+
+Ids stored in other field types, such as text or JSON, are not checked.
+
+**Nothing is repaired automatically**, and there is no repair script. What is right depends on
+the field: an empty value can be wrong for a required field or for one that an API rule reads,
+and the related record may have to be restored instead. Before any change, make a backup
+that you have tested, then decide for each field.
 
 ## Unread metrics
 

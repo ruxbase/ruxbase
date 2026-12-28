@@ -1,5 +1,45 @@
 ## Unreleased
 
+- **Behaviour change:** saving the record of a login or auth refresh (for example in a
+  hook) no longer writes its unchanged email, password, token key and verified state,
+  and an OTP login whose account changed during the request fails with `400`, as does a
+  save of the identity of that record after its token key was replaced. See
+  [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
+- Logs: the values of credential parameters and JWTs are removed from the stored request
+  address and referer. A secret inside a `filter` expression or an ordinary path segment
+  is still stored. The output printed when a log batch can't be stored now keeps only the
+  scheme and host of absolute URLs.
+- **Behaviour change:** SQL RPC, the table gateway and the AI knowledge and agent
+  endpoints no longer return raw database error text to non-superusers, and answer `503`
+  when the database is unavailable. SQL RPC still returns the message of a plain
+  `RAISE EXCEPTION` (code `P0001`), without its detail, hint or context.
+- **Behaviour change:** SQL RPC answers `400` to a body that is malformed or of an
+  unsupported content type, instead of running without arguments. An empty body still
+  means no arguments.
+- **Behaviour change:** a sign-up can't choose an id under which AI agents, AI knowledge
+  or storage data of an earlier account is still stored (a superuser still can). A new
+  migration indexes the storage tables by owner. Collections that keep a user id as plain
+  text aren't checked: use relation fields, or don't let sign-up choose ids.
+- **Behaviour change:** a realtime stream is closed when the auth token of its last
+  subscribe request expires. Clients reconnect and subscribe with their current token.
+  See [stream lifetime](docs/REALTIME.md#stream-lifetime).
+- **Behaviour change:** a realtime stream whose session is revoked (token key or
+  collection token secret change, deletion of the account or its collection, loss of
+  the tenant membership or suspension of the tenant) is closed
+  and its queued messages are dropped. Before, it stayed open as a guest. Clients
+  reconnect and subscribe with a new token. See
+  [revoked sessions](docs/REALTIME.md#revoked-sessions).
+- Realtime: a subscriber that stops reading is disconnected. Each message now has one
+  minute to be written, so a very large message over a very slow link (for example 5 MB
+  below about 85 KB/s) is cut off and can repeat after each reconnect.
+- Operations: `scripts/check-orphaned-relations.sql` is a read-only check for relation values
+  that hold the id of a record that doesn't exist. It changes and repairs nothing. See
+  [orphaned relation values](docs/OPERATIONS.md#orphaned-relation-values).
+- Docs: the restore steps of the [single VPS guide](docs/public/operations/single-vps.md#8-restore)
+  keep the old database and data directory under names with a time, say how to return to them
+  from a stopped preparation or restore, and ask for checks and a backup before anything is
+  removed. The systemd form keeps the service disabled until a restore succeeded. If you followed the earlier steps and have `ruxbase_old` or
+  `/var/lib/ruxbase.old`, see what they hold before you remove them.
 - **Action required for `docker-compose.yml`:** it now requires `POSTGRES_PASSWORD` and
   publishes the application on `127.0.0.1` only. An existing database volume keeps the
   password it was created with: set that one as `POSTGRES_PASSWORD`, or change it in the

@@ -58,7 +58,7 @@ func TestRecordVerifiedOnlyForProvenEmail(t *testing.T) {
 			return "/api/collections/users/confirm-password-reset",
 				`{"token":"` + token + `","password":"Reset!2026-abc","passwordConfirm":"Reset!2026-abc"}`
 		}},
-		{"otp", http.StatusOK, func(t *testing.T, app *tests.TestApp, user *core.Record) (string, string) {
+		{"otp", http.StatusBadRequest, func(t *testing.T, app *tests.TestApp, user *core.Record) (string, string) {
 			otp := core.NewOTP(app)
 			otp.Id = strings.Repeat("a", 15)
 			otp.SetCollectionRef(user.Collection().Id)

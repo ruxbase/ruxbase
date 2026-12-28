@@ -19,7 +19,8 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 GUIDE="$REPO/docs/public/operations/single-vps.md"
 BLOCKS="packages values database build install env-file unit certificate proxy \
 superuser settings backup-user backup-config backup-run cron metrics-token \
-restore-prepare restore compose-install compose-origins compose-proxy \
+restore-prepare restore restore-state restore-return restore-verify \
+restore-cleanup compose-state compose-return compose-verify compose-cleanup compose-install compose-origins compose-proxy \
 compose-superuser compose-backup-user compose-backup-run compose-new-project \
 compose-restore compose-upgrade"
 
@@ -105,6 +106,22 @@ pasted() {
   (
     set +eu +o pipefail
     eval "$(block "$1")"
+  )
+}
+
+# interrupted runs a block in which the first sudo command that holds the given
+# words fails, as if the preparation stopped there.
+interrupted() {
+  local words="$1" name="$2"
+  (
+    sudo() {
+      if [[ "$*" == *"$words"* ]]; then
+        echo "interrupted before: $words" >&2
+        return 1
+      fi
+      command sudo "$@"
+    }
+    pasted "$name"
   )
 }
 
@@ -420,31 +437,108 @@ no_password_in_logs() {
   fi
 }
 
+# verify_old checks that the old installation is back with all its data. It
+# writes nothing.
+verify_old() {
+  wait_ready
+  login
+  [[ "$(records)" == "$expected_records" ]] || fail "records are missing in the old installation"
+  [[ "$(file_checksum)" == "$checksum" ]] || fail "the file of the old installation differs"
+}
+
+add_record() {
+  api -H "Content-Type: application/json" -d '{"title":"newer"}' -o /dev/null "$BASE/api/collections/docs/records"
+  expected_records="$(records)"
+}
+
+current_project() {
+  sudo docker compose config --format json | jq -er .name
+}
+
 finish_compose() {
   RUXBASE_BACKUP_FILE="$(backups | tail -n 1)"
   export RUXBASE_BACKUP_FILE
-  local backup_records="$expected_records" first_project first_records
-  step compose-new-project
-  step compose-restore
-  verify_restored # writes a record that is newer than the backup
-  first_project="$(sudo sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env | tail -n 1)"
-  first_records="$expected_records"
+  local backup_records="$expected_records" good_archive="$RUXBASE_BACKUP_FILE"
+  local original first_project first_records status
+  original="$(current_project)"
 
-  check "a second restore keeps the data of the first"
+  check "a preparation that stops after the stop returns to the old project"
+  status=0
+  interrupted "tee -a .env" compose-new-project || status=$?
+  [[ "$status" -ne 0 ]] || fail "the interrupted preparation succeeded"
+  step compose-state
+  export RUXBASE_OLD_PROJECT="$original"
+  step compose-return
+  verify_old
+
+  check "a failed restore returns to the old project"
+  step compose-new-project
+  sudo head -c 1000 "$good_archive" >"$work/damaged.zip"
+  RUXBASE_BACKUP_FILE="$work/damaged.zip"
+  status=0
+  pasted compose-restore || status=$?
+  [[ "$status" -ne 0 ]] || fail "the restore of a damaged archive succeeded"
+  RUXBASE_BACKUP_FILE="$good_archive"
+  step compose-return
+  verify_old
+
+  check "a return to a project without volumes is refused"
+  status=0
+  RUXBASE_OLD_PROJECT=no-such-project pasted compose-return || status=$?
+  [[ "$status" -ne 0 && "$(current_project)" == "$original" ]] || fail "the project was changed"
+
   sleep 1 # the project name holds the time in seconds
   step compose-new-project
   step compose-restore
+  verify_restored # writes a record that is newer than the backup
+  first_project="$(current_project)"
+  add_record
+  first_records="$expected_records"
+
+  check "a second restore keeps the data of the first"
+  sleep 1
+  step compose-new-project
+  [[ "$RUXBASE_OLD_PROJECT" == "$first_project" ]] || fail "the old project is not the first restore"
+  step compose-restore
   expected_records="$backup_records"
   verify_restored
-  [[ "$(sudo sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env | tail -n 1)" != "$first_project" ]] ||
+  [[ "$(current_project)" != "$first_project" ]] ||
     fail "the second restore used the project of the first"
+
+  check "a repeated restore that fails after a success refuses the cleanup"
+  RUXBASE_BACKUP_FILE="$work/damaged.zip"
+  status=0
+  pasted compose-restore || status=$?
+  [[ "$status" -ne 0 ]] || fail "the restore of a damaged archive succeeded"
+  status=0
+  pasted compose-cleanup || status=$?
+  [[ "$status" -ne 0 ]] || fail "the cleanup ran after a failed repeated restore"
   [[ "$(sudo docker volume ls -q -f name="${first_project}_" | wc -l)" -eq 2 ]] ||
-    fail "the volumes of the first restored project are gone"
-  sudo docker compose -p "$first_project" up -d --wait postgres
-  [[ "$(sudo docker compose -p "$first_project" exec -T postgres \
-    psql -X -qAt -v ON_ERROR_STOP=1 -U postgres -d ruxbase -c 'SELECT count(*) FROM docs' </dev/null)" == "$first_records" ]] ||
-    fail "the first restored project lost its newer record"
-  sudo docker compose -p "$first_project" stop
+    fail "the cleanup removed the old volumes"
+  RUXBASE_BACKUP_FILE="$good_archive"
+  step compose-restore
+  expected_records="$backup_records"
+  verify_restored
+  local report
+  report="$(step compose-verify)"
+  echo "$report"
+  grep -qx "docs|$first_records" <<<"$report" || fail "the first restored project lost its newer record"
+  grep -qx "docs|$expected_records" <<<"$report" || fail "no record count of the current project"
+
+  check "the cleanup refuses the project in use"
+  status=0
+  RUXBASE_OLD_PROJECT="$(current_project)" pasted compose-cleanup || status=$?
+  [[ "$status" -ne 0 ]] || fail "the cleanup accepted the project in use"
+  verify_old
+
+  check "the cleanup removes only the old project"
+  sleep 4 # the authentication rate limit
+  step compose-cleanup
+  [[ -z "$(sudo docker volume ls -q -f name="${first_project}_")" ]] ||
+    fail "the volumes of the old project are still there"
+  [[ "$(sudo docker volume ls -q -f name="$(current_project)_" | wc -l)" -eq 2 ]] ||
+    fail "the volumes of the current project are gone"
+  verify_old
 
   check "the upgrade replaces the image and the proxy still answers"
   export RUXBASE_VERSION=next RUXBASE_CHECKOUT="$REPO"
@@ -457,6 +551,13 @@ finish_compose() {
     fail "the application does not run the new image"
   login
   [[ "$(records)" == "$expected_records" ]] || fail "records are missing after the upgrade"
+}
+
+# old_copies prints the databases and directories that a preparation or a return
+# created.
+old_copies() {
+  sql "SELECT datname FROM pg_database WHERE datname LIKE 'ruxbase\\_%' ORDER BY 1"
+  sudo find /var/lib -maxdepth 1 -name 'ruxbase.*'
 }
 
 finish_systemd() {
@@ -486,19 +587,66 @@ finish_systemd() {
   RUXBASE_BACKUP_FILE="$(backups | tail -n 1)"
   export RUXBASE_BACKUP_FILE
 
-  check "a failed rename of the old data changes nothing else"
-  sudo mkdir -p /var/lib/ruxbase.old/occupied
+  local backup_records="$expected_records" good_archive="$RUXBASE_BACKUP_FILE"
+  local status output words first_old first_records
+
+  check "old copies in the way stop the preparation before it changes anything"
+  sudo mkdir /var/lib/ruxbase.old
+  status=0
+  pasted restore-prepare || status=$?
+  [[ "$status" -ne 0 ]] || fail "the preparation ignored /var/lib/ruxbase.old"
+  sudo rmdir /var/lib/ruxbase.old
+  sudo -u postgres createdb ruxbase_old
+  status=0
+  pasted restore-prepare || status=$?
+  [[ "$status" -ne 0 ]] || fail "the preparation ignored the database ruxbase_old"
+  sudo -u postgres dropdb ruxbase_old
+  systemctl is-active --quiet ruxbase || fail "the refused preparation stopped the application"
+  [[ "$(old_copies)" == "" ]] || fail "the refused preparation renamed something: $(old_copies)"
+
+  check "a connected session makes the rename fail and nothing is renamed"
+  sudo -u postgres psql -X -q -d ruxbase -c 'SELECT pg_sleep(120)' </dev/null >/dev/null 2>&1 &
+  local session=$!
+  for _ in $(seq 1 20); do
+    [[ -n "$(sql "SELECT 1 FROM pg_stat_activity WHERE query = 'SELECT pg_sleep(120)'")" ]] && break
+    sleep 0.5
+  done
   status=0
   pasted restore-prepare || status=$?
   [[ "$status" -ne 0 ]] || fail "the preparation succeeded although the rename failed"
-  [[ -z "$(sudo -u postgres psql -X -qAt -c "SELECT 1 FROM pg_database WHERE datname = 'ruxbase_old'" </dev/null)" ]] ||
-    fail "the database was renamed after the failed rename of the data directory"
-  sudo rmdir /var/lib/ruxbase.old/occupied /var/lib/ruxbase.old
+  [[ "$(old_copies)" == "" ]] || fail "something was renamed: $(old_copies)"
+  sql "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE query = 'SELECT pg_sleep(120)'" >/dev/null
+  wait "$session" || true
+  step restore-state
+  sudo systemctl enable --now ruxbase
+  verify_old
 
-  step restore-prepare
+  # every later step of the preparation
+  for words in "mv -T /var/lib/ruxbase" "install -d -m 0750" "CREATE DATABASE" "CREATE EXTENSION"; do
+    check "a preparation that stops before '$words' returns to the old installation"
+    sleep 1 # the names hold the time in seconds
+    status=0
+    output="$(interrupted "$words" restore-prepare 2>&1)" || status=$?
+    echo "$output"
+    [[ "$status" -ne 0 ]] || fail "the interrupted preparation succeeded"
+    RUXBASE_OLD="$(sed -n 's/^Old copies: database ruxbase_old_\([0-9]*\),.*/\1/p' <<<"$output")"
+    [[ -n "$RUXBASE_OLD" ]] || fail "the names of the old copies were not printed"
+    export RUXBASE_OLD
+    status=0
+    pasted restore-prepare || status=$?
+    [[ "$status" -ne 0 ]] || fail "a second preparation ran on a half prepared installation"
+    step restore-state
+    step restore-return
+    verify_old
+    status=0
+    pasted restore-return || status=$?
+    [[ "$status" -ne 0 ]] || fail "a second return found an old copy"
+    systemctl is-active --quiet ruxbase || fail "the refused return stopped the application"
+  done
 
   check "a failed restore leaves the application stopped and the archive in place"
-  good_archive="$RUXBASE_BACKUP_FILE"
+  sleep 1
+  step restore-prepare
   sudo head -c 1000 "$good_archive" >"$work/damaged.zip"
   RUXBASE_BACKUP_FILE="$work/damaged.zip"
   status=0
@@ -508,10 +656,80 @@ finish_systemd() {
     fail "the application was started after the failed restore"
   fi
   sudo test -f /var/lib/restore.zip || fail "the archive was removed after the failed restore"
+  if systemctl is-enabled --quiet ruxbase; then
+    fail "a reboot would start the application after the failed restore"
+  fi
+  # also a started application must not let the cleanup delete the old data
+  local start
+  for start in "start" "enable --now"; do
+    # shellcheck disable=SC2086
+    sudo systemctl $start ruxbase
+    status=0
+    pasted restore-cleanup || status=$?
+    [[ "$status" -ne 0 ]] || fail "the cleanup ran after a failed restore ($start)"
+    [[ "$(sql "SELECT 1 FROM pg_database WHERE datname = 'ruxbase_old_$RUXBASE_OLD'")" == "1" ]] ||
+      fail "the cleanup removed the old database"
+    sudo test -d "/var/lib/ruxbase.old-$RUXBASE_OLD" || fail "the cleanup removed the old directory"
+  done
   RUXBASE_BACKUP_FILE="$good_archive"
+  step restore-return
+  verify_old
 
+  sleep 1
+  step restore-prepare
   step restore
+  first_old="$RUXBASE_OLD"
+  verify_restored # writes a record that is newer than the backup
+  add_record
+  first_records="$expected_records"
+
+  check "a second restore keeps the copies of the first"
+  sleep 1
+  step restore-prepare
+  step restore
+  expected_records="$backup_records"
   verify_restored
+
+  check "a repeated restore that fails after a success refuses the cleanup"
+  RUXBASE_BACKUP_FILE="$work/damaged.zip"
+  status=0
+  pasted restore || status=$?
+  [[ "$status" -ne 0 ]] || fail "the restore of a damaged archive succeeded"
+  if systemctl is-enabled --quiet ruxbase; then
+    fail "a reboot would start the application after the failed restore"
+  fi
+  for start in "" "enable --now"; do
+    # shellcheck disable=SC2086
+    [[ -z "$start" ]] || sudo systemctl $start ruxbase
+    status=0
+    pasted restore-cleanup || status=$?
+    [[ "$status" -ne 0 ]] || fail "the cleanup ran after a failed repeated restore"
+    [[ "$(sql "SELECT 1 FROM pg_database WHERE datname = 'ruxbase_old_$RUXBASE_OLD'")" == "1" ]] ||
+      fail "the cleanup removed the old database"
+    sudo test -d "/var/lib/ruxbase.old-$RUXBASE_OLD" || fail "the cleanup removed the old directory"
+  done
+  RUXBASE_BACKUP_FILE="$good_archive"
+  step restore
+  expected_records="$backup_records"
+  verify_restored
+  [[ "$RUXBASE_OLD" != "$first_old" ]] || fail "the second restore used the names of the first"
+  local report
+  report="$(step restore-verify)"
+  echo "$report"
+  grep -q "The old copy is not in use" <<<"$report" || fail "the old copy was not checked"
+  grep -qx "docs|$first_records" <<<"$report" || fail "the old database lost its newer record"
+  grep -qx "docs|$expected_records" <<<"$report" || fail "no record count of the current database"
+
+  check "the cleanup removes only the named copies"
+  sleep 4 # the authentication rate limit
+  step restore-cleanup
+  [[ -z "$(sql "SELECT 1 FROM pg_database WHERE datname = 'ruxbase_old_$RUXBASE_OLD'")" ]] ||
+    fail "the old database is still there"
+  sudo test ! -e "/var/lib/ruxbase.old-$RUXBASE_OLD" || fail "the old directory is still there"
+  [[ "$(sql "SELECT 1 FROM pg_database WHERE datname = 'ruxbase_old_$first_old'")" == "1" ]] ||
+    fail "another old database was removed"
+  sudo test -d "/var/lib/ruxbase.old-$first_old" || fail "another old directory was removed"
+  verify_old
 
   check "the environment file is not written a second time"
   local env_sum

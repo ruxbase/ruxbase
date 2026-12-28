@@ -69,7 +69,7 @@ func TestAuthRecordCreatePreservesTenantMembershipLookupFailure(t *testing.T) {
 		scenario.Test(t)
 	}
 
-	request("database error", true, http.StatusInternalServerError)
+	request("database error", true, http.StatusServiceUnavailable)
 	if !fault.failed.Load() {
 		t.Fatal("the auth creation guard did not exercise the failed membership-table probe")
 	}

@@ -71,7 +71,7 @@ func sqlTableQuery(e *core.RequestEvent) error {
 			}
 			return e.ForbiddenError("Access to this table is forbidden.", err)
 		}
-		return e.BadRequestError("Failed to query table: "+err.Error(), err)
+		return sqlFailure(e, "Failed to query table", err)
 	}
 
 	return e.JSON(http.StatusOK, res)
@@ -107,7 +107,7 @@ func sqlTableBulkInsert(e *core.RequestEvent) error {
 			}
 			return e.ForbiddenError("Bulk operation forbidden on this table.", err)
 		}
-		return e.BadRequestError("Bulk insert failed: "+err.Error(), err)
+		return sqlFailure(e, "Bulk insert failed", err)
 	}
 
 	return e.JSON(http.StatusOK, res)
@@ -145,7 +145,7 @@ func sqlTableBulkDelete(e *core.RequestEvent) error {
 			}
 			return e.ForbiddenError("Bulk operation forbidden on this table.", err)
 		}
-		return e.BadRequestError("Bulk delete failed: "+err.Error(), err)
+		return sqlFailure(e, "Bulk delete failed", err)
 	}
 
 	return e.JSON(http.StatusOK, res)

@@ -245,6 +245,7 @@ func loadAuthToken() *hook.Handler[*core.RequestEvent] {
 				rememberAuthLookupFailure(e, err) // ruxbase
 			} else if record != nil {
 				e.Auth = record
+				rememberAuthTokenExpiry(e, token, record) // ruxbase
 			}
 
 			return e.Next()
@@ -458,7 +459,7 @@ func logRequest(event *core.RequestEvent, err error) {
 	}
 
 	method := cutStr(strings.ToUpper(event.Request.Method), 50)
-	requestUri := cutStr(event.Request.URL.RequestURI(), 3000)
+	requestUri := cutStr(redactURL(event.Request.URL.RequestURI()), 3000) // ruxbase: no credentials in logs
 
 	// note: typed slog.Attr values are passed to LogAttrs to avoid boxing each attribute into an interface
 	attrs := make([]slog.Attr, 0, 15)
@@ -468,7 +469,7 @@ func logRequest(event *core.RequestEvent, err error) {
 		slog.String("type", "request"),
 		slog.String("url", requestUri),
 		slog.String("method", method),
-		slog.String("referer", cutStr(event.Request.Referer(), 2000)),
+		slog.String("referer", cutStr(redactURL(event.Request.Referer()), 2000)), // ruxbase
 		slog.String("userAgent", cutStr(event.Request.UserAgent(), 2000)),
 	)
 

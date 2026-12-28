@@ -277,6 +277,9 @@ func realtimePresence(e *core.RequestEvent) error {
 	mu := realtimeGetClientLock(client.Id())
 	mu.Lock()
 	defer mu.Unlock()
+	if realtimeRevoked(client) { // ruxbase: a revoked client is as if it were missing
+		return e.NotFoundError("Missing or invalid client id.", nil)
+	}
 	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 	if realtimeSessionStamp(bound) != realtimeSessionStamp(e.Auth) || !ephemeralClientAllowed(e.App, client, tenant, "presence:"+form.Channel, true) {
 		return e.ForbiddenError("The presence session is not owned by this authorization.", nil)

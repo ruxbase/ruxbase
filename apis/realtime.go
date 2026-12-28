@@ -2,6 +2,7 @@ package apis
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json/v2"
 	"errors"
@@ -117,10 +118,14 @@ func realtimeConnect(e *core.RequestEvent) error {
 	return e.App.OnRealtimeConnectRequest().Trigger(connectEvent, func(ce *core.RealtimeConnectRequestEvent) error {
 		// register new subscription client
 		ce.App.SubscriptionsBroker().Register(ce.Client)
+		writer := &realtimeWriter{timeout: realtimeWriteTimeout} // ruxbase: every message write has a deadline
 		defer func() {
 			e.App.SubscriptionsBroker().Unregister(ce.Client.Id())
+			realtimeStopAuthExpiry(ce.Client) // ruxbase: after the client is discarded
 			realtimeCleanupClientPresence(e.App, ce.Client.Id())
 			realtimeClientLocks.Delete(ce.Client.Id())
+			// ruxbase: bound also the final flush of the response
+			_ = setRealtimeWriteDeadline(rc, time.Now().Add(writer.timeout))
 		}()
 
 		// ruxbase: validate and store pending reconnect cursor BEFORE flushing PB_CONNECT
@@ -145,11 +150,10 @@ func realtimeConnect(e *core.RequestEvent) error {
 			Data: []byte(`{"clientId":"` + ce.Client.Id() + `"}`),
 		}
 		connectMsgErr := ce.App.OnRealtimeMessageSend().Trigger(connectMsgEvent, func(me *core.RealtimeMessageEvent) error {
-			err := me.Message.WriteSSE(me.Response, me.Client.Id())
-			if err != nil {
-				return err
+			if realtimeClosed(me.Client) {
+				return errRealtimeClosed
 			}
-			return me.Flush()
+			return writer.write(me.Response, me.Client, me.Message) // ruxbase
 		})
 		if connectMsgErr != nil {
 			ce.App.Logger().Debug(
@@ -160,11 +164,8 @@ func realtimeConnect(e *core.RequestEvent) error {
 			return nil
 		}
 
-		if pendingResyncMsg != nil {
-			err := pendingResyncMsg.WriteSSE(ce.Response, ce.Client.Id())
-			if err == nil {
-				err = ce.Flush()
-			}
+		if pendingResyncMsg != nil && !realtimeClosed(ce.Client) {
+			err := writer.write(ce.Response, ce.Client, pendingResyncMsg)
 			// ruxbase: this pre-bind control bypasses the message hook to preserve its contract.
 			if o := realtimeObserverFor(ce.App); o != nil {
 				o.written(ce.Client.Id(), pendingResyncMsg, err)
@@ -199,16 +200,22 @@ func realtimeConnect(e *core.RequestEvent) error {
 					return nil
 				}
 
+				// ruxbase: nothing is written after the session was revoked or
+				// the token expired, also not the messages that are already queued
+				if realtimeClosed(ce.Client) {
+					return nil
+				}
+
 				msgEvent := new(core.RealtimeMessageEvent)
 				msgEvent.RequestEvent = ce.RequestEvent
 				msgEvent.Client = ce.Client
 				msgEvent.Message = &msg
 				msgErr := ce.App.OnRealtimeMessageSend().Trigger(msgEvent, func(me *core.RealtimeMessageEvent) error {
-					err := me.Message.WriteSSE(me.Response, me.Client.Id())
-					if err != nil {
-						return err
+					// ruxbase: checked again because the hooks could have waited
+					if realtimeClosed(me.Client) {
+						return errRealtimeClosed
 					}
-					return me.Flush()
+					return writer.write(me.Response, me.Client, me.Message) // ruxbase
 				})
 				if msgErr != nil {
 					ce.App.Logger().Debug(
@@ -284,6 +291,11 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		return e.NotFoundError("Missing or invalid client id.", err)
 	}
 
+	// ruxbase: a revoked client is closing and is as if it were missing
+	if realtimeRevoked(client) {
+		return e.NotFoundError("Missing or invalid client id.", nil)
+	}
+
 	// for now allow only guest->auth upgrades and any other auth change is forbidden
 	clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
 	if clientAuth != nil && !isSameAuth(clientAuth, e.Auth) {
@@ -314,8 +326,16 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 			return e.ForbiddenError("Invalid or unauthorized tenant context.", nil)
 		}
 
+		// ruxbase: an expired connection is closing and can't be extended: the
+		// client has to reconnect so that the events it didn't get are replayed
+		if realtimeClosed(e.Client) {
+			return e.NotFoundError("Missing or invalid client id.", nil)
+		}
+
 		// update auth state
-		e.Client.Set(RealtimeClientAuthKey, e.Auth)
+		if !realtimeBindClientAuth(e.Client, e.Auth, authTokenExpiry(e.RequestEvent)) { // ruxbase
+			return e.NotFoundError("Missing or invalid client id.", nil) // revoked meanwhile
+		}
 		e.Client.Set(RealtimeClientTenantKey, activeTenant)
 
 		// unsubscribe from any previous existing subscriptions
@@ -381,27 +401,36 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 
 // realtimeUpdateClientsAuth updates the auth state of all clients related to the provided authRecord.
 //
-// Realtime connections has short lifetime by design, but to minimize abuse
-// if the new record has a different tokenKey (e.g. in case of password reset)
-// the auth state of the related realtime connections is also cleared
-// (aka. they remain active but unauthenticated, allowing to reauthenicate with the next subscription).
+// ruxbase: a client whose session has another tokenKey than the stored one (e.g.
+// after a password reset) is revoked and its connection closed.
 func realtimeUpdateClientsAuth(app core.App, authRecord *core.Record) error {
-	chunks := app.SubscriptionsBroker().ChunkedClients(clientsChunkSize)
+	// authRecord can be an outdated instance (e.g. saved by a login hook), so
+	// a different key is confirmed with the stored record before closing
+	storedKey := sync.OnceValues(func() (string, error) {
+		stored, err := app.FindRecordById(authRecord.Collection().Name, authRecord.Id)
+		if err != nil {
+			return "", err
+		}
+		return stored.TokenKey(), nil
+	})
+	same := func(bound *core.Record) bool {
+		return bound.Id == authRecord.Id && bound.Collection().Name == authRecord.Collection().Name
+	}
+	stale := func(bound *core.Record) bool {
+		if !same(bound) || bound.TokenKey() == authRecord.TokenKey() {
+			return false
+		}
+		key, err := storedKey()
+		return err != nil || key != bound.TokenKey() // an unverifiable session is closed
+	}
 
 	group := new(errgroup.Group)
 
-	for _, chunk := range chunks {
+	for _, chunk := range app.SubscriptionsBroker().ChunkedClients(clientsChunkSize) {
 		group.Go(routine.SafeWrap(func() error {
 			for _, client := range chunk {
-				clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-				if clientAuth != nil &&
-					clientAuth.Id == authRecord.Id &&
-					clientAuth.Collection().Name == authRecord.Collection().Name {
-					if clientAuth.TokenKey() != authRecord.TokenKey() {
-						client.Unset(RealtimeClientAuthKey)
-					} else {
-						client.Set(RealtimeClientAuthKey, authRecord)
-					}
+				if !realtimeRevokeClient(client, stale) {
+					realtimeRefreshClientRecord(client, authRecord)
 				}
 			}
 
@@ -412,74 +441,38 @@ func realtimeUpdateClientsAuth(app core.App, authRecord *core.Record) error {
 	return group.Wait()
 }
 
-// realtimeUnsetClientsAuthByRecordModelOrProxy unsets the auth state of all clients that have the provided auth model.
+// realtimeRefreshClientRecord replaces the auth record of a client bound to the
+// same session.
+func realtimeRefreshClientRecord(client subscriptions.Client, authRecord *core.Record) {
+	realtimeAuthMu.Lock()
+	defer realtimeAuthMu.Unlock()
+
+	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
+	// not of a session whose collection secret was replaced, see the delivery check
+	if bound != nil && realtimeSessionStamp(bound) == realtimeSessionStamp(authRecord) {
+		client.Set(RealtimeClientAuthKey, authRecord)
+	}
+}
+
+// realtimeUnsetClientsAuthByRecordModelOrProxy revokes the sessions of all clients that have the provided auth model.
 func realtimeUnsetClientsAuthByRecordModelOrProxy(app core.App, authModel core.Model) error {
-	chunks := app.SubscriptionsBroker().ChunkedClients(clientsChunkSize)
-
-	group := new(errgroup.Group)
-
-	for _, chunk := range chunks {
-		group.Go(routine.SafeWrap(func() error {
-			for _, client := range chunk {
-				clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-				if clientAuth != nil &&
-					clientAuth.Id == authModel.PK() &&
-					clientAuth.Collection().Name == authModel.TableName() {
-					client.Unset(RealtimeClientAuthKey)
-				}
-			}
-
-			return nil
-		}))
-	}
-
-	return group.Wait()
+	return realtimeRevokeClients(app, func(bound *core.Record) bool {
+		return bound.Id == authModel.PK() && bound.Collection().Name == authModel.TableName()
+	})
 }
 
-// realtimeUnsetClientsAuthByCollection unsets the auth state of all authenticated clients related to the collection.
+// realtimeUnsetClientsAuthByCollection revokes the sessions of all authenticated clients related to the collection.
 func realtimeUnsetClientsAuthByCollection(app core.App, collection *core.Collection) error {
-	chunks := app.SubscriptionsBroker().ChunkedClients(clientsChunkSize)
-
-	group := new(errgroup.Group)
-
-	for _, chunk := range chunks {
-		group.Go(routine.SafeWrap(func() error {
-			for _, client := range chunk {
-				clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-				if clientAuth != nil && clientAuth.Collection().Name == collection.Name {
-					client.Unset(RealtimeClientAuthKey)
-				}
-			}
-
-			return nil
-		}))
-	}
-
-	return group.Wait()
+	return realtimeRevokeClients(app, func(bound *core.Record) bool {
+		return bound.Collection().Name == collection.Name
+	})
 }
 
-// realtimeUnsetClientsAuthById unsets the auth state of all clients matching the given collection name and record ID.
+// realtimeUnsetClientsAuthById revokes the sessions of all clients matching the given collection name and record ID.
 func realtimeUnsetClientsAuthById(app core.App, collectionName string, recordId string) error {
-	chunks := app.SubscriptionsBroker().ChunkedClients(clientsChunkSize)
-
-	group := new(errgroup.Group)
-
-	for _, chunk := range chunks {
-		group.Go(routine.SafeWrap(func() error {
-			for _, client := range chunk {
-				clientAuth, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
-				if clientAuth != nil &&
-					clientAuth.Id == recordId &&
-					clientAuth.Collection().Name == collectionName {
-					client.Unset(RealtimeClientAuthKey)
-				}
-			}
-
-			return nil
-		}))
-	}
-
-	return group.Wait()
+	return realtimeRevokeClients(app, func(bound *core.Record) bool {
+		return bound.Id == recordId && bound.Collection().Name == collectionName
+	})
 }
 
 func bindRealtimeEvents(app core.App) {
@@ -501,13 +494,18 @@ func bindRealtimeEvents(app core.App) {
 				// ruxbase: the clients of the other app instances (nodes) too
 				realtimeNotifyAuthCollectionChange(e.App, e.Collection.Name)
 
-				if err := realtimeUnsetClientsAuthByCollection(e.App, e.Collection); err != nil {
-					app.Logger().Warn(
-						"Failed to remove client(s) associated to the changed auth collection",
-						slog.String("collectionName", e.Collection.Name),
-						slog.String("error", err.Error()),
-					)
-				}
+				// after the commit: until then the old tokens are valid
+				collection := e.Collection
+				_ = execAfterSuccessTx(true, e.App, func() error {
+					if err := realtimeUnsetClientsAuthByCollection(app, collection); err != nil {
+						app.Logger().Warn(
+							"Failed to remove client(s) associated to the changed auth collection",
+							slog.String("collectionName", collection.Name),
+							slog.String("error", err.Error()),
+						)
+					}
+					return nil
+				})
 			}
 
 			return nil
@@ -1422,13 +1420,19 @@ type realtimeAuthStamp struct {
 	collection string
 	id         string
 	tokenKey   string
+	secret     [sha256.Size]byte // hash of the token secret of the auth collection
 }
 
 func realtimeSessionStamp(auth *core.Record) realtimeAuthStamp {
 	if auth == nil {
 		return realtimeAuthStamp{}
 	}
-	return realtimeAuthStamp{collection: auth.Collection().Id, id: auth.Id, tokenKey: auth.TokenKey()}
+	return realtimeAuthStamp{
+		collection: auth.Collection().Id,
+		id:         auth.Id,
+		tokenKey:   auth.TokenKey(),
+		secret:     sha256.Sum256([]byte(auth.Collection().AuthToken.Secret)),
+	}
 }
 
 type realtimePendingDelivery struct {
@@ -1440,6 +1444,28 @@ type realtimePendingDelivery struct {
 	sub string
 	// ruxbase: the collection id of a delete resynchronization request
 	resync string
+}
+
+// realtimeRevokeObserved revokes the client if a delivery check found that its
+// session isn't valid anymore. tenant is set if the lookup also required a
+// membership of it, the loss of which revokes the clients bound to that tenant.
+func realtimeRevokeObserved(app core.App, client subscriptions.Client, expected realtimeAuthStamp, current *core.Record, err error, tenant string) {
+	lost := false
+	if err != nil && tenant != "" {
+		boundTenant, _ := client.Get(RealtimeClientTenantKey).(string)
+		lost = boundTenant == tenant && errors.Is(err, sql.ErrNoRows)
+		current, err = app.FindRecordById(expected.collection, expected.id)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			client.Discard()
+			return
+		}
+	}
+	if !lost && err == nil && current != nil && realtimeSessionStamp(current) == expected {
+		return
+	}
+	realtimeRevokeClient(client, func(bound *core.Record) bool {
+		return realtimeSessionStamp(bound) == expected
+	})
 }
 
 // Read the current identity for each delivery. Do not write a fetched record
@@ -1479,6 +1505,14 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 		return nil, false
 	}
 	if err != nil || current == nil || realtimeSessionStamp(current) != expected {
+		// ruxbase: a transaction could see changes that are not committed
+		if !app.IsTransactional() {
+			filtered := ""
+			if len(filters) > 0 {
+				filtered = tenant
+			}
+			realtimeRevokeObserved(app, client, expected, current, err, filtered)
+		}
 		return nil, false
 	}
 	bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record)
@@ -1498,7 +1532,7 @@ func realtimeRefreshClientAuthForTenant(app core.App, client subscriptions.Clien
 // message (including post-commit delete messages). This is not an atomic
 // database-revocation/SSE-write fence; already queued bytes cannot be recalled.
 func realtimeDeliveryAuthorized(app core.App, client subscriptions.Client, expected realtimeAuthStamp, tenant, sub string) bool {
-	if client.IsDiscarded() || !client.HasSubscription(sub) {
+	if client.IsDiscarded() || !client.HasSubscription(sub) || realtimeExpireClient(client) {
 		return false
 	}
 	current, authorized := realtimeRefreshClientAuthForTenant(app, client, tenant)

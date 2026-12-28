@@ -150,6 +150,7 @@ func recordAuthWithOAuth2(e *core.RequestEvent) error {
 	if authRecord != nil {
 		core.ArmRecordWrite(authRecord)
 		core.RequireUnchanged(authRecord, core.FieldNameEmail)
+		core.GuardLoginIdentity(authRecord)
 	}
 
 	event := new(core.RecordAuthWithOAuth2RequestEvent)

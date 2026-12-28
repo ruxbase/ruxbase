@@ -110,6 +110,69 @@ SELECT pg_drop_replication_slot(slot_name) FROM pg_replication_slots
 WHERE database = current_database() AND slot_name LIKE 'ruxbase\_rt\_%';
 ```
 
+## Stream lifetime
+
+The server closes a stream after 30 minutes, after 5 minutes without a message,
+and when the auth token of its last `POST /api/realtime` expires. An
+`OnRealtimeConnectRequest` hook can change the first two.
+
+- At the token expiry the connection is closed, not downgraded to a guest one,
+  and nothing more is written to it, also not messages that were already queued.
+  Events that weren't written are replayed after a reconnect with
+  `Last-Event-ID`, within the limits below.
+- A later `POST /api/realtime` of the same account replaces the expiry with the
+  one of its token. Refreshing a token without subscribing again changes nothing:
+  the stream closes at the expiry of the old token.
+- Reconnect and subscribe with a valid token. `POST /api/realtime` with an
+  expired token answers `401` and subscribes nothing: refresh the token, or send
+  none to subscribe as a guest. The PocketBase JavaScript SDK reconnects by
+  itself with its current token, but without `Last-Event-ID`: reload on
+  `PB_CONNECT` (see below).
+- Auth state that wasn't loaded from the request token, for example set by a
+  custom middleware or hook, has no known expiry and isn't closed because of it.
+  The same applies to service account keys, which don't set an auth record.
+- Each message has one minute to be written, otherwise the stream is closed. An
+  `OnRealtimeMessageSend` hook that writes to the response itself, without calling
+  `e.Next()`, has no such deadline and must set its own.
+
+### Revoked sessions
+
+A stream is also closed, and nothing more is written to it, once its server has
+seen that its session was revoked:
+
+- the token key of the auth record changed (for example after a password or email
+  change), or the record was deleted;
+- the token secret of its auth collection changed, or the collection was deleted;
+- the check before a delivery found the stored record gone, or with another token
+  key or collection token secret (this also covers a change of the record made
+  directly in SQL, and a missed notification; a collection token secret changed
+  directly in SQL is only seen after the collections are reloaded, which SQL
+  doesn't trigger);
+- that check found that the account lost its membership of the tenant of the
+  stream, or that the tenant was suspended.
+
+Messages already queued are dropped, and the client ID answers like a missing one.
+Clients reconnect and subscribe with a new token; `Last-Event-ID` replays what the
+new session may see, within the limits below. Updates of the record that keep the
+token key, and streams of other accounts, are not affected.
+
+What can't be prevented:
+
+- Bytes already given to the network, and a message that is being written at that
+  moment, can still arrive.
+- A message can be written between the commit of a change and its observation:
+  on the same node the hooks after the commit, on other nodes the delay of the
+  cluster notification.
+- A node that misses the notification (for example while it is partitioned)
+  observes the change at its next delivery check for that client; a changed
+  collection token secret once it has reloaded its collections. Messages that were
+  queued before can still be written until then, at the latest until the token
+  expiry or the 30 minutes of the stream. Changes of a record made directly in SQL
+  are observed the same way.
+- Tenant membership and status changes are only observed by the delivery check,
+  which runs for the records of that tenant. A stream without such a delivery
+  stays open and keeps what it has queued. A stream without a tenant is not closed.
+
 ## Reconnect, Cursor Replay & Authorization
 
 For the hooks source, the ordered release loop can process independent clients

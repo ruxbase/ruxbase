@@ -12,6 +12,9 @@ func recordAuthRefresh(e *core.RequestEvent) error {
 		return e.NotFoundError("Missing auth record context.", nil)
 	}
 
+	// ruxbase: the saves of the login hooks don't restore changed identity values
+	core.GuardLoginIdentity(record)
+
 	event := new(core.RecordAuthRefreshRequestEvent)
 	event.RequestEvent = e
 	event.Collection = record.Collection()

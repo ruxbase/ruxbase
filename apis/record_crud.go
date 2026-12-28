@@ -356,9 +356,20 @@ func recordCreate(responseWriteAfterTx bool, optFinalizer func(data any) error) 
 		if !hasSuperuserAuth && collection.IsAuth() {
 			isTenantMember, memberErr := core.CheckTenantMemberId(e.App, record.Id)
 			if memberErr != nil {
-				return e.InternalServerError("Failed to verify tenant membership.", memberErr)
+				return writeError(memberErr, e.InternalServerError("Failed to verify tenant membership.", memberErr)) // ruxbase
 			}
 			if isTenantMember {
+				return e.BadRequestError("Failed to create record", validation.Errors{
+					core.FieldNameId: validation.NewError("validation_not_unique", "Value must be unique"),
+				})
+			}
+
+			// ruxbase: the same applies to the data stored under an owner id
+			hasData, dataErr := core.CheckOwnerDataId(e.App, record.Id)
+			if dataErr != nil {
+				return writeError(dataErr, e.InternalServerError("Failed to verify the record id.", dataErr))
+			}
+			if hasData {
 				return e.BadRequestError("Failed to create record", validation.Errors{
 					core.FieldNameId: validation.NewError("validation_not_unique", "Value must be unique"),
 				})

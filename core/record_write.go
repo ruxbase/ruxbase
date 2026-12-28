@@ -38,10 +38,11 @@ type armedWrite struct {
 	record   *Record
 	validate bool
 	result   *recordWrite
+	writeApp App
 }
 
 func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record, validate bool) error {
-	w := &armedWrite{app: app, model: model, record: record, validate: validate}
+	w := &armedWrite{app: app, model: model, record: record, validate: validate, writeApp: writeApp}
 
 	err := baseLockRetry(func(int) error {
 		w.result = nil
@@ -55,6 +56,7 @@ func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record,
 	record.markSaved()
 	record.lastWrite = w.result
 	w.finish(writeApp, w.result)
+	record.settleIdentity(writeApp, w.result.columns)
 
 	return nil
 }
@@ -91,6 +93,8 @@ func (w *armedWrite) export(app App) (map[string]any, error) {
 			data[name] = all[name]
 		}
 	}
+
+	w.record.omitUnchangedIdentity(data)
 
 	return data, nil
 }
@@ -163,6 +167,12 @@ func (w *armedWrite) conditions(data map[string]any) ([]dbx.Expression, map[stri
 		key := "__cas_" + name
 		result = append(result, dbx.NewExp("[["+name+"]] IS NOT DISTINCT FROM {:"+key+"}", dbx.Params{key: param}))
 		replaced[name] = base
+	}
+
+	// see record_login_key.go
+	if w.record.writesIdentity(data) {
+		result = append(result, dbx.NewExp("[["+FieldNameTokenKey+"]] = {:__loginKey}",
+			dbx.Params{"__loginKey": w.record.loginKey.expected(w.writeApp)}))
 	}
 
 	return result, replaced, nil
@@ -259,6 +269,10 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 	data, err := w.export(txApp)
 	if err != nil {
 		return nil, err
+	}
+
+	if w.record.writesIdentity(data) && row.TokenKey() != w.record.loginKey.expected(txApp) {
+		return nil, ErrRecordChanged
 	}
 
 	target, replaced, derived, err := w.replay(txApp, row, data)
@@ -459,6 +473,10 @@ func (m *Record) loader(result *recordWrite) func() {
 	current := map[string]any{}
 	for _, field := range m.collection.Fields {
 		name := field.GetName()
+		// a login never gets the key of others, its token stays invalid
+		if m.loginKey != nil && name == FieldNameTokenKey {
+			continue
+		}
 		if _, written := result.columns[name]; !written && name != idColumn {
 			current[name] = m.GetRaw(name)
 		}

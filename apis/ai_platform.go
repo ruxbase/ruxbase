@@ -3,6 +3,7 @@ package apis
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -54,10 +55,34 @@ func aiRegisterAgent(e *core.RequestEvent) error {
 	return e.JSON(http.StatusCreated, agent)
 }
 
+// aiCallerErrors are the failures whose text is written for the caller.
+var aiCallerErrors = []error{
+	core.ErrAgentNotFound,
+	core.ErrAgentSuspended,
+	core.ErrAgentScopeDenied,
+	core.ErrAgentPromptInjection,
+	core.ErrAgentApprovalRequired,
+	core.ErrAgentApprovalInvalid,
+}
+
+// aiFailure returns the error text of the other failures only to the
+// superusers, because it can contain database details.
+func aiFailure(e *core.RequestEvent, newError func(string, any) *router.ApiError, message string, err error) error {
+	isCallerError := slices.ContainsFunc(aiCallerErrors, func(known error) bool { return errors.Is(err, known) })
+	if isCallerError || e.HasSuperuserAuth() {
+		message = err.Error()
+	}
+
+	return writeError(err, newError(message, err))
+}
+
 func checkAgentCallerAccess(e *core.RequestEvent, agentId string) (*core.AgentIdentity, error) {
 	agent, err := core.GetAgent(e.Request.Context(), e.App, agentId)
 	if err != nil {
-		return nil, err
+		if errors.Is(err, core.ErrAgentNotFound) {
+			return nil, err
+		}
+		return nil, writeError(err, e.BadRequestError("", err))
 	}
 	if !e.HasSuperuserAuth() && agent.OwnerId != "" && (e.Auth == nil || agent.OwnerId != e.Auth.Id) {
 		return nil, e.ForbiddenError("Cross-tenant AI agent access denied.", nil)
@@ -76,7 +101,7 @@ func aiDiscoverTools(e *core.RequestEvent) error {
 
 	tools, err := core.DiscoverAgentTools(e.Request.Context(), e.App, agentId)
 	if err != nil {
-		return e.BadRequestError(err.Error(), err)
+		return aiFailure(e, e.BadRequestError, "Failed to list the agent tools.", err)
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"agentId": agentId,
@@ -105,7 +130,7 @@ func aiRequestApproval(e *core.RequestEvent) error {
 
 	req, err := core.RequestToolApproval(e.Request.Context(), e.App, agentId, body.ToolName, body.Classification, body.TargetResource, body.Payload)
 	if err != nil {
-		return e.BadRequestError("Failed to create approval request.", err)
+		return writeError(err, e.BadRequestError("Failed to create approval request.", err))
 	}
 	return e.JSON(http.StatusCreated, req)
 }
@@ -165,7 +190,7 @@ func aiInvokeTool(e *core.RequestEvent) error {
 		body.ApprovalId,
 	)
 	if err != nil {
-		return e.ForbiddenError(err.Error(), err)
+		return aiFailure(e, e.ForbiddenError, "Tool invocation failed.", err)
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"allowed":  true,
@@ -210,7 +235,7 @@ func aiIndexKnowledge(e *core.RequestEvent) error {
 		Metadata:  body.Metadata,
 	})
 	if err != nil {
-		return e.BadRequestError("Failed to index knowledge chunk.", err)
+		return writeError(err, e.BadRequestError("Failed to index knowledge chunk.", err))
 	}
 	return e.JSON(http.StatusCreated, chunk)
 }
@@ -226,7 +251,7 @@ func aiSearchKnowledge(e *core.RequestEvent) error {
 
 	chunks, err := core.SearchKnowledgeChunks(e.Request.Context(), e.App, ownerId, ns, q, limit)
 	if err != nil {
-		return e.BadRequestError(err.Error(), err)
+		return aiFailure(e, e.BadRequestError, "Failed to search knowledge.", err)
 	}
 	return e.JSON(http.StatusOK, map[string]any{
 		"count": len(chunks),
