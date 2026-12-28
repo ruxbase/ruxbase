@@ -175,9 +175,11 @@ func TestRecordSaveKeepsReplacedIdentity(t *testing.T) {
 			core.ArmRecordWrite(old)
 			old.SetPassword(identityPassword2)
 			f.must(f.app.Save(old))
+			issued := f.tokens(old)
 			f.revoke()
 			old.SetEmailVisibility(!old.EmailVisibility())
 			f.must(f.app.Save(old))
+			f.refused(issued)
 		}},
 		{"saved after a rolled back save", false, func(f *identityFixture, old *core.Record) {
 			err := f.app.RunInTransaction(func(tx core.App) error {
