@@ -242,10 +242,9 @@ func TestRealtimeRenameParams(t *testing.T) {
 	}
 }
 
-// fill takes every free slot of the budget and keeps it until release is called.
-// The slots that are freed later go to it too, before those that ask after it.
-func (r *combinerRun) fill(taken chan<- struct{}) (release func()) {
-	done := make(chan struct{})
+// fill takes every free slot of the budget and keeps it until done is closed. The
+// slots that are freed later go to it too, before those that ask after it.
+func (r *combinerRun) fill(taken chan<- struct{}, done <-chan struct{}) {
 	for range cap(r.c.budget) {
 		r.wg.Add(1)
 		go func() {
@@ -260,7 +259,6 @@ func (r *combinerRun) fill(taken chan<- struct{}) (release func()) {
 			<-r.c.budget
 		}()
 	}
-	return sync.OnceFunc(func() { close(done) })
 }
 
 // combinerAnswered runs two waiting requests in one statement, during which others
@@ -271,10 +269,11 @@ func combinerAnswered(t *testing.T, queueing bool, hold time.Duration) (singles 
 	r := newCombinerRun()
 	releaseFirst, releaseSecond := r.block(t)
 
-	var release func()
+	done := make(chan struct{})
+	release := sync.OnceFunc(func() { close(done) })
 	taken := make(chan struct{}, 8)
 	r.combined = func() error {
-		release = r.fill(taken)
+		r.fill(taken, done)
 		time.Sleep(20 * time.Millisecond) // the others wait for the next free slot
 		return nil
 	}
