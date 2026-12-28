@@ -53,9 +53,11 @@ type lostModel struct {
 	state     lostState
 	instances []*lostInstance
 	ids       int
-	open      map[int]bool // held by a write that wasn't stored
-	lost      map[int]bool // operations of a write with a lost answer
-	log       []string
+	// held by a write that wasn't stored, with the writes of its column that the
+	// writer had seen: the oldest, if several weren't stored
+	open map[int]int
+	lost map[int]bool // operations of a write with a lost answer
+	log  []string
 }
 
 func (m *lostModel) nextID() int { m.ids++; return m.ids }
@@ -103,12 +105,13 @@ func (m *lostModel) titleResults(in *lostInstance, s lostState) []lostState {
 	write := s.clone()
 	write.title, write.stored[id] = in.title, true
 	write.titleWrites++
-	if !m.open[id] {
+	since, open := m.open[id]
+	if !open {
 		return []lostState{write}
 	}
 
 	result := []lostState{write}
-	if s.titleWrites != in.titleSeen { // another one wrote: given up
+	if s.titleWrites != since { // another one wrote: given up
 		left := s.clone()
 		left.stored[id] = true
 		result = append(result, left)
@@ -139,18 +142,19 @@ func (m *lostModel) numberResults(in *lostInstance, s lostState) []lostState {
 	for _, op := range in.numberOps {
 		write.number, write.stored[op.id] = write.number+op.delta, true
 	}
-	if !m.open[id] {
+	since, open := m.open[id]
+	if !open {
 		return []lostState{write}
 	}
 
 	result := []lostState{write}
-	if s.numberWrites != in.numberSeen { // another one wrote: given up
+	if s.numberWrites != since { // another one wrote: given up
 		left := s.clone()
 		left.stored[id] = true
 		result = append(result, relative(in, left.clone()))
 		// the oldest operations of the open writes can be given up with it
 		for _, op := range in.numberOps {
-			if m.open[op.id] && !left.stored[op.id] {
+			if _, open := m.open[op.id]; open && !left.stored[op.id] {
 				left.stored[op.id] = true
 				result = append(result, relative(in, left.clone()))
 			}
@@ -203,13 +207,11 @@ func (m *lostModel) refused(in *lostInstance, err error) bool {
 		(slices.ContainsFunc(in.numberOps, lost) || slices.ContainsFunc(in.tagOps, lost))
 }
 
-func (m *lostModel) see(in *lostInstance, depth int) {
-	if depth == 0 {
-		in.titleSeen, in.numberSeen = m.state.titleWrites, m.state.numberWrites
-	}
+func (m *lostModel) see(in *lostInstance) {
+	in.titleSeen, in.numberSeen = m.state.titleWrites, m.state.numberWrites
 }
 
-func (m *lostModel) save(app core.App, i, depth int) {
+func (m *lostModel) save(app core.App, i int) {
 	m.t.Helper()
 	in := m.instances[i]
 	m.logf("save %d", i)
@@ -222,7 +224,7 @@ func (m *lostModel) save(app core.App, i, depth int) {
 		return
 	}
 	m.take(m.results(in), m.row(app))
-	m.see(in, depth)
+	m.see(in)
 }
 
 // fault makes the answer of the next save get lost and returns what removes it.
@@ -275,7 +277,7 @@ func (m *lostModel) lostSave(i int) {
 		m.take([]lostState{m.state}, m.row(m.app))
 	case err == nil: // nothing was written
 		m.take(m.results(in), m.row(m.app))
-		m.see(in, 0)
+		m.see(in)
 	default:
 		m.lostWrite(in, written)
 	}
@@ -294,13 +296,16 @@ func (m *lostModel) lostWrite(in *lostInstance, written bool) {
 		return
 	}
 	m.take([]lostState{m.state}, m.row(m.app))
-	if pending(in.titleID) {
-		m.open[in.titleID] = true
+	hold := func(id, since int) {
+		if old, ok := m.open[id]; pending(id) && (!ok || since < old) {
+			m.open[id] = since
+		}
 	}
+	hold(in.titleID, in.titleSeen)
 	if pending(in.numberID) {
-		m.open[in.numberID] = true
+		hold(in.numberID, in.numberSeen)
 		for _, op := range in.numberOps {
-			m.open[op.id] = m.open[op.id] || pending(op.id)
+			hold(op.id, in.numberSeen)
 		}
 	}
 }
@@ -348,26 +353,46 @@ func (m *lostModel) change(i, kind int) {
 	}
 }
 
+func (m *lostModel) addCopy(i int) {
+	if len(m.instances) == 5 {
+		return
+	}
+	record := m.instances[i].record
+	if m.rnd.Intn(2) == 0 {
+		record = record.Clone()
+	} else {
+		record = record.Fresh()
+	}
+	m.instances = append(m.instances, m.instances[i].copy(record))
+	m.logf("copy %d -> %d", i, len(m.instances)-1)
+}
+
+// olderCopy starts with a copy that is older than what the original has read,
+// and a lost save of a change of the original, after which the copy is saved.
+func (m *lostModel) olderCopy(app core.App) {
+	m.t.Helper()
+	m.addCopy(0)
+	m.other(app)
+	m.save(app, 0)
+	m.change(0, m.rnd.Intn(6))
+	m.lostSave(0)
+	m.save(app, 1)
+}
+
 func (m *lostModel) step(app core.App, depth int) {
 	m.t.Helper()
 	i := m.rnd.Intn(len(m.instances))
-	switch kind := m.rnd.Intn(16); kind {
+	switch kind := m.rnd.Intn(17); kind {
 	case 0, 1, 2, 3, 4, 5:
 		m.change(i, kind)
 	case 6, 7, 8:
-		m.save(app, i, depth)
+		m.save(app, i)
 	case 9:
-		if len(m.instances) == 5 {
-			return
-		}
-		record := m.instances[i].record
-		if m.rnd.Intn(2) == 0 {
-			record = record.Clone()
-		} else {
-			record = record.Fresh()
-		}
-		m.instances = append(m.instances, m.instances[i].copy(record))
-		m.logf("copy %d -> %d", i, len(m.instances)-1)
+		m.addCopy(i)
+	case 16: // an older copy: another one writes and the instance reads it
+		m.addCopy(i)
+		m.other(app)
+		m.save(app, i)
 	case 10, 11:
 		m.other(app)
 	case 12:
@@ -384,6 +409,10 @@ func (m *lostModel) step(app core.App, depth int) {
 func (m *lostModel) transaction(app core.App, depth int) {
 	m.t.Helper()
 	before := m.state.clone()
+	seen := map[*lostInstance][2]int{}
+	for _, in := range m.instances {
+		seen[in] = [2]int{in.titleSeen, in.numberSeen}
+	}
 	m.logf("begin")
 	rolledBack := randomTx(m.t, m.rnd, app, func(tx core.App) {
 		for range 1 + m.rnd.Intn(6) {
@@ -393,6 +422,10 @@ func (m *lostModel) transaction(app core.App, depth int) {
 	m.logf("end rolled back %v", rolledBack)
 	if rolledBack {
 		m.state = before
+		// what the instances have read in it is undone as well
+		for in, writes := range seen {
+			in.titleSeen, in.numberSeen = writes[0], writes[1]
+		}
 	}
 }
 
@@ -405,7 +438,7 @@ func (m *lostModel) start() {
 	}
 	core.ArmRecordWrite(record)
 	m.state = lostState{modelState: modelState{number: 5, tags: map[string]bool{}, stored: map[int]bool{}}}
-	m.open, m.lost = map[int]bool{}, map[int]bool{}
+	m.open, m.lost = map[int]int{}, map[int]bool{}
 	in := &lostInstance{}
 	in.record = record
 	m.instances = []*lostInstance{in}
@@ -422,6 +455,9 @@ func TestRecordSaveModelLostAnswers(t *testing.T) {
 		m := &lostModel{t: t, app: f.app, proxy: f.proxy, id: f.id, rnd: rand.New(rand.NewSource(int64(seed)))}
 		m.start()
 		m.logf("seed %d", seed)
+		if m.rnd.Intn(2) == 0 {
+			m.olderCopy(f.app)
+		}
 		for range 16 {
 			m.step(f.app, 0)
 			m.take([]lostState{m.state}, m.row(f.app))

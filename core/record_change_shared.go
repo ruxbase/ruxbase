@@ -31,6 +31,7 @@ type changeMark struct {
 	seq         uint64
 	writer      opWriter // empty without a transaction, or if it wasn't read
 	outcome     *writeOutcome
+	known       baseValue // the value that the writer knew, see knownValues
 }
 
 // markKey identifies a mark of one write.
@@ -205,8 +206,9 @@ func (m *Record) copyStores(txApp App, stored func(column string) (any, bool)) (
 
 // foundStored reports whether a write with an unknown result, of which only the
 // values can tell, counts as stored for the column of mark: if the row no longer
-// has the base value, or a committed save has found that before. So all that the
-// write stored in the column gets the same answer from then on.
+// has the value that its writer knew, or a committed save has found that
+// before. The answer is the same for every copy, so all that the write stored in
+// the column gets it from then on.
 func (m *Record) foundStored(txApp App, mark changeMark, stored func(column string) (any, bool)) bool {
 	if _, ok := mark.outcome.found.Load(mark.column); ok {
 		return true
@@ -215,7 +217,8 @@ func (m *Record) foundStored(txApp App, mark changeMark, stored func(column stri
 	if !ok {
 		return true // the column wasn't read, nothing was found
 	}
-	if m.equalsBaseValue(txApp, mark.column, raw) {
+	value, err := m.driverForm(mark.column, raw)
+	if err == nil && m.equalsValue(mark.column, value, mark.known) {
 		return false
 	}
 	if info := mainTxInfo(txApp); info != nil {
@@ -232,10 +235,4 @@ func (m *Record) foundStored(txApp App, mark changeMark, stored func(column stri
 // rowValues returns the values of a locked row for copyStores.
 func rowValues(row *Record) func(string) (any, bool) {
 	return func(column string) (any, bool) { return row.GetRaw(column), true }
-}
-
-// equalsBaseValue reports whether the raw stored value is the base one.
-func (m *Record) equalsBaseValue(app App, column string, raw any) bool {
-	value, err := m.driverForm(column, raw)
-	return err == nil && m.equalsBase(app, column, value)
 }
