@@ -11,6 +11,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tests"
+	"github.com/AbdullahZaher/ruxbase/tools/security"
 )
 
 type deployGuidance struct {
@@ -124,9 +125,7 @@ func TestCLI_DeployGuidanceIsEffective(t *testing.T) {
 	if err := db.NewQuery("SELECT value::text FROM _params WHERE id = 'settings'").Row(&stored); err != nil {
 		t.Fatal(err)
 	}
-	if stored == "" || strings.Contains(stored, "smtp") {
-		t.Fatal("the settings are not stored encrypted")
-	}
+	checkEncryptedSettings(t, stored, key)
 
 	if out, err := run(key); err != nil {
 		t.Fatalf("restart with the same key failed: %v\n%s", err, out)
@@ -141,5 +140,29 @@ func TestCLI_SingleVPSGuideBlocks(t *testing.T) {
 	script := filepath.Join("..", "..", "scripts", "test-single-vps.sh")
 	if out, err := exec.Command("bash", script, "--check").CombinedOutput(); err != nil {
 		t.Fatalf("the guide and the script differ: %v\n%s", err, out)
+	}
+}
+
+// checkEncryptedSettings verifies that the stored settings are a ciphertext of
+// the key. The failures don't print the value.
+func checkEncryptedSettings(t *testing.T, stored, key string) {
+	t.Helper()
+
+	var object map[string]any
+	if json.Unmarshal([]byte(stored), &object) == nil {
+		t.Fatalf("the stored settings are a plain JSON object (length %d)", len(stored))
+	}
+
+	decrypted, err := security.Decrypt(stored, key)
+	if err != nil {
+		t.Fatalf("the stored settings can't be decrypted with the key (length %d): %v", len(stored), err)
+	}
+
+	var settings map[string]any
+	if err := json.Unmarshal(decrypted, &settings); err != nil {
+		t.Fatalf("the decrypted settings aren't a JSON object (length %d)", len(decrypted))
+	}
+	if _, ok := settings["smtp"]; !ok {
+		t.Fatalf("the decrypted settings have no smtp entry (length %d)", len(decrypted))
 	}
 }
