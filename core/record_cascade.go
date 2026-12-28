@@ -181,7 +181,7 @@ func mergeStoredRecord(app App, model Model, data map[string]any) error {
 			return errCascadeChanged
 		}
 		data[name] = current[name]
-		record.SetRaw(name, stored.GetRaw(name))
+		record.setStoredValue(name, stored.GetRaw(name))
 	}
 
 	return nil

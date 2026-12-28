@@ -1,58 +1,25 @@
 package core
 
-// ruxbase: an email or password change that a record and its copies share is not
-// stored again by one of them after another writer replaced it.
+// ruxbase: a change that a record and its copies share is not stored again by
+// one of them after another writer replaced it.
 //
-// The values that they write are kept in a set, which is created only when a
-// record with an unstored email or password change is copied, or when the result
-// of a commit is unknown.
+// The values that they write are kept in a set, which is created when a request
+// record is copied, when a record with an unstored email or password is, or when
+// the result of a commit is unknown.
 
 import (
+	"slices"
 	"sync"
 	"sync/atomic"
 )
 
-type sharedValue struct{ column, value string }
-
-// sharedWrites are the identity values written by a record and its copies.
+// sharedWrites are the writes of a record and its copies (see
+// record_change_shared.go).
 type sharedWrites struct {
-	mu sync.Mutex
-	// one mark per write, set when its transaction is rolled back
-	marks map[sharedValue][]*atomic.Bool
-}
-
-func (s *sharedWrites) add(data map[string]any, rolledBack *atomic.Bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	for _, column := range []string{FieldNameEmail, FieldNamePassword, FieldNameTokenKey} {
-		if value, ok := data[column].(string); ok {
-			if s.marks == nil {
-				s.marks = map[sharedValue][]*atomic.Bool{}
-			}
-			key := sharedValue{column, value}
-			s.marks[key] = append(s.marks[key], rolledBack)
-		}
-	}
-}
-
-// wrote reports whether the value was written and not rolled back.
-func (s *sharedWrites) wrote(column string, value any) bool {
-	text, ok := value.(string)
-	if s == nil || !ok {
-		return false
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	for _, rolledBack := range s.marks[sharedValue{column, text}] {
-		if !rolledBack.Load() {
-			return true
-		}
-	}
-
-	return false
+	mu    sync.Mutex
+	marks []changeMark
+	seen  map[markKey]bool
+	held  atomic.Bool // the record was copied with a value that wasn't stored
 }
 
 func (m *Record) sharedSet() *sharedWrites {
@@ -60,19 +27,44 @@ func (m *Record) sharedSet() *sharedWrites {
 	return s
 }
 
-// holdsIdentityChange reports whether the email or password of the record
-// differs from its committed base.
-func (m *Record) holdsIdentityChange() bool {
-	for _, column := range []string{FieldNameEmail, FieldNamePassword} {
-		var base any
-		var found bool
-		if m.identityBase != nil {
-			base, found = m.identityBase.committed[column]
+// guardsColumn reports whether the column is an identity one that a guarded
+// record must not store again after it was replaced.
+func (m *Record) guardsColumn(column string) bool {
+	return m.changedIdentity != nil && m.collection.IsAuth() &&
+		column != FieldNameVerified && slices.Contains(loginIdentityFields, column)
+}
+
+// sharesColumn reports whether a change of the column is tracked in the set.
+func (m *Record) sharesColumn(column string) bool {
+	if m.guardsColumn(column) {
+		return true
+	}
+	if m.isRequestRecord() {
+		return m.tracks(column)
+	}
+
+	return m.keepsIdentity() && (column == FieldNameEmail || column == FieldNamePassword)
+}
+
+// holdsChange reports whether a value of the record differs from its committed
+// base.
+func (m *Record) holdsChange() bool {
+	for _, field := range m.collection.Fields {
+		column := field.GetName()
+		if !m.sharesColumn(column) {
+			continue
+		}
+		var base baseValue
+		found := false
+		if m.base != nil {
+			base, found = m.base.committed[column]
 		}
 		if !found {
-			base = identityValue(m.originalData[column])
+			base = m.loadedValue(column)
 		}
-		if !areValuesEqual(identityValue(m.GetRaw(column)), base) {
+		value, err := m.driverForm(column, m.GetRaw(column))
+		known, knownErr := m.driverForm(column, base.sent)
+		if err != nil || knownErr != nil || !areValuesEqual(value, known) {
 			return true
 		}
 	}
@@ -80,62 +72,160 @@ func (m *Record) holdsIdentityChange() bool {
 	return false
 }
 
-// shareIdentityWrites is called when the record is copied to clone, which can
-// happen in several goroutines at the same time.
-func (m *Record) shareIdentityWrites(clone *Record) {
-	if !m.keepsIdentity() {
+// shareWrites is called when the record is copied to clone, which can happen in
+// several goroutines at the same time. The writes that are still open go to the
+// set, so that a copy which is saved on its own asks the database about them.
+func (m *Record) shareWrites(clone *Record) {
+	if !m.keepsIdentity() && !m.isRequestRecord() {
 		return
 	}
 	clone.generatedKey = m.generatedKey
 
 	s := m.sharedSet()
-	if s == nil {
-		if !m.holdsIdentityChange() {
-			return
-		}
-		s = &sharedWrites{}
-		// the writes of an open transaction that were made before the copy
-		if m.identityBase != nil {
-			for _, p := range m.identityBase.pending {
-				s.add(p.values, p.rolledBack)
-			}
-		}
-		if !m.sharedIdentity.CompareAndSwap(nil, s) {
-			s = m.sharedSet()
-		}
+	held := s != nil && s.held.Load()
+	if !held {
+		held = m.holdsChange()
 	}
+	// the copies of a request record always share what they store
+	if s == nil && (held || m.isRequestRecord()) {
+		m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
+		s = m.sharedSet()
+	}
+	if s == nil {
+		return
+	}
+	if held {
+		s.held.Store(true)
+	}
+	m.addOpenWrites(s)
 	clone.sharedIdentity.Store(s)
 }
 
-// markSharedWrite registers the written values. It must be called by the
-// transaction that holds the row, so that a copy which waits for it sees them.
-//
-// Without copies they are registered only if the result of the commit is unknown:
-// then the record doesn't take them as stored and doesn't write them again over a
-// later value.
-func (m *Record) markSharedWrite(txApp App, data map[string]any) {
-	if !m.keepsIdentity() {
+// addOpenWrites adds the writes that weren't completed when the copy was taken.
+func (m *Record) addOpenWrites(s *sharedWrites) {
+	if m.base == nil {
 		return
 	}
-	written := m.ownValues(data)
-	if len(written) == 0 {
-		return
+	for _, w := range m.base.writes {
+		if w.state.Load() != writeOpen {
+			continue
+		}
+		var marks []changeMark
+		for column, value := range w.values {
+			sent, err := m.driverForm(column, value.sent)
+			row, rowErr := m.driverForm(column, value.stored)
+			if err == nil && rowErr == nil && m.marked(s, column) {
+				mark := changeMark{
+					value.change, w.row, column, sent, row, value.seq, w.writer, w.outcome, w.known[column],
+				}
+				marks = append(append(marks, mark), m.historyMarks(w.ops, mark)...)
+			}
+		}
+		s.add(marks)
+		if m.arm != nil {
+			m.arm.register(w.ops, w.row, w.writer)
+		}
+	}
+}
+
+// marked reports whether a write of the column is kept in the set: the identity
+// values only for a record that was copied with an unstored one.
+func (m *Record) marked(s *sharedWrites, column string) bool {
+	if m.collection.IsAuth() && slices.Contains(loginIdentityFields, column) {
+		// a guarded record has no base that would tell it what it stored
+		return m.guardsColumn(column) || (s.held.Load() && m.tracks(column))
 	}
 
-	rolledBack := new(atomic.Bool)
+	return m.changeableField(column) != nil
+}
+
+// storedValues returns the written values that the record holds, without the
+// ones that only its model chose.
+func (m *Record) storedValues(data map[string]any) map[string]any {
+	values := map[string]any{}
+	for name, value := range data {
+		if (m.tracks(name) || m.guardsColumn(name)) && !m.chosenByModel(name, value) {
+			values[name] = value
+		}
+	}
+
+	return values
+}
+
+// share adds the write to the set.
+func (m *Record) share(s *sharedWrites, write *recordWrite, writer opWriter, outcome *writeOutcome) {
+	var marks []changeMark
+	row := m.rowKey()
+	for column, value := range m.storedValues(write.stored()) {
+		if !m.marked(s, column) {
+			continue
+		}
+		stored := value
+		if write.row != nil {
+			if form, err := m.driverForm(column, write.row.GetRaw(column)); err == nil {
+				stored = form
+			}
+		}
+		mark := changeMark{
+			write.changes[column], row, column, privateValue(value), privateValue(stored), write.seq, writer, outcome,
+			write.known[column],
+		}
+		marks = append(append(marks, mark), m.historyMarks(write.ops, mark)...)
+	}
+	s.add(marks)
+}
+
+// shareUnknown registers a write whose commit has an unknown result: the record
+// doesn't take it as stored, and doesn't write it again over a later value.
+func (m *Record) shareUnknown(write *recordWrite, writer opWriter, outcome *writeOutcome) {
+	outcome.unknown.Store(true)
+	if write.known == nil {
+		write.known = knownValues(m, write.columns)
+	}
+	m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
+	s := m.sharedSet()
+	s.held.Store(true)
+	m.share(s, write, writer, outcome)
+}
+
+// markSharedWrite registers the write of the row for the copies of the record.
+// It must be called by the transaction that holds the row, so that a copy which
+// waits for it sees it.
+//
+// Without copies it is registered only if the result of the commit is unknown.
+func (m *Record) markSharedWrite(txApp App, table string, id any, write *recordWrite) error {
+	outcome := &writeOutcome{}
+	var writer opWriter
+	write.known = knownValues(m, write.columns) // before the write is the base
+
+	info := mainTxInfo(txApp)
 	s := m.sharedSet()
 	if s != nil {
-		s.add(written, rolledBack)
+		if info != nil {
+			if write.writer.sub == "" {
+				var err error
+				if write.writer, _, err = writerOfRow(txApp, table, id); err != nil {
+					return err
+				}
+			}
+			writer = write.writer
+		}
+		m.share(s, write, writer, outcome)
 	}
-
-	txApp.TxInfo().onSettle(func(txErr error) {
+	if info == nil {
+		return nil
+	}
+	info.onSettle(func(txErr error) {
 		switch {
 		case txErr == nil:
 		case !isUnknownCommitError(txErr):
-			rolledBack.Store(true)
+			outcome.rolledBack.Store(true)
 		case s == nil:
-			m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
-			m.sharedSet().add(written, rolledBack)
+			m.shareUnknown(write, writer, outcome)
+		default:
+			outcome.unknown.Store(true)
 		}
 	})
+
+	return nil
 }

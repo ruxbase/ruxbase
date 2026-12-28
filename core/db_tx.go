@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -125,10 +126,10 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 			childTxApp.txInfo.mu.Lock()
 			app.txInfo.afterFuncs = append(app.txInfo.afterFuncs, childTxApp.txInfo.afterFuncs...)
 			childTxApp.txInfo.afterFuncs = nil
-			app.txInfo.settles = append(app.txInfo.settles, childTxApp.txInfo.settles...) // ruxbase
-			childTxApp.txInfo.settles = nil
 			childTxApp.txInfo.mu.Unlock()
 			app.txInfo.mu.Unlock()
+			childTxApp.txInfo.promoteSettles(app.txInfo.main) // ruxbase
+			childTxApp.txInfo.ended.Store(true)               // ruxbase
 		}
 
 		return nil
@@ -200,6 +201,7 @@ func (app *BaseApp) createTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 		isForAuxDB: isForAuxDB,
 	}
 	if app.txInfo != nil {
+		clone.txInfo.main = app.txInfo.main // ruxbase
 		clone.txInfo.mainFailure = app.txInfo.mainFailure
 		clone.txInfo.auxFailure = app.txInfo.auxFailure
 	}
@@ -208,6 +210,7 @@ func (app *BaseApp) createTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 	} else {
 		clone.txInfo.mainFailure = &txFailureState{}
 		clone.mainTx = &mainTxState{info: clone.txInfo} // ruxbase
+		clone.txInfo.main = clone.txInfo                // ruxbase
 	}
 
 	return &clone
@@ -231,14 +234,26 @@ func (app *BaseApp) createNestedTxApp(tx *dbx.Tx, isForAuxDB bool) *BaseApp {
 	}
 	clone.txInfo.mainFailure = app.txInfo.mainFailure
 	clone.txInfo.auxFailure = app.txInfo.auxFailure
+	// ruxbase: see TxAppInfo.main
+	clone.txInfo.main = app.txInfo.main
+	if !isForAuxDB {
+		clone.txInfo.main = clone.txInfo
+	}
 
 	return &clone
+}
+
+// ruxbase: lateRegistration is called for a callback that is registered on a
+// transaction or savepoint that has ended, which would never run.
+var lateRegistration = func() {
+	slog.Warn("a callback was registered on a transaction that has ended")
 }
 
 // TxAppInfo represents an active transaction context associated to an existing app instance.
 type TxAppInfo struct {
 	parent      *BaseApp
 	completed   atomic.Bool // ruxbase: the after callbacks have started
+	ended       atomic.Bool // ruxbase: no more callbacks are run, also after a release
 	reload      func()      // ruxbase: collections reload that runs before the after callbacks
 	afterFuncs  []func(txErr error) error
 	settles     []func(txErr error) // ruxbase: see onSettle
@@ -247,6 +262,28 @@ type TxAppInfo struct {
 	isForAuxDB  bool
 	mainFailure *txFailureState
 	auxFailure  *txFailureState
+
+	// ruxbase: the state of the main database transaction (or savepoint) that
+	// contains this one, itself if it is one, nil if there is none
+	main *TxAppInfo
+}
+
+// ruxbase: promoteSettles moves the steps of a released savepoint to the
+// enclosing main database transaction, which isn't the parent if the savepoint
+// was opened through the app of an auxiliary transaction. Those of an auxiliary
+// savepoint are none.
+func (a *TxAppInfo) promoteSettles(parent *TxAppInfo) {
+	a.mu.Lock()
+	settles := a.settles
+	a.settles = nil
+	a.mu.Unlock()
+
+	if parent == nil || len(settles) == 0 {
+		return
+	}
+	parent.mu.Lock()
+	defer parent.mu.Unlock()
+	parent.settles = append(parent.settles, settles...)
 }
 
 // OnComplete registers the provided callback that will be invoked
@@ -256,6 +293,7 @@ type TxAppInfo struct {
 // Any additional errors returned by the OnComplete callbacks will be
 // joined together with txErr when returning the final transaction result.
 func (a *TxAppInfo) OnComplete(fn func(txErr error) error) {
+	a.checkOpen() // ruxbase
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -266,10 +304,17 @@ func (a *TxAppInfo) OnComplete(fn func(txErr error) error) {
 // runs when the transaction ends (or its savepoint is rolled back), before all
 // OnComplete callbacks, so that they see that state.
 func (a *TxAppInfo) onSettle(fn func(txErr error)) {
+	a.checkOpen()
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	a.settles = append(a.settles, fn)
+}
+
+func (a *TxAppInfo) checkOpen() {
+	if a.ended.Load() {
+		lateRegistration()
+	}
 }
 
 // ruxbase: BeforeComplete registers a function that is called after the
@@ -295,6 +340,7 @@ func (a *TxAppInfo) runAfterFuncs(txErr error) error {
 	}
 
 	a.completed.Store(true) // ruxbase
+	a.ended.Store(true)     // ruxbase
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

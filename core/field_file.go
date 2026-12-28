@@ -257,6 +257,11 @@ func (f *FileField) ValidateValue(app App, record *Record) error {
 	if record.isArmed() {
 		oldExistingStrings = append(oldExistingStrings, f.toSliceValue(record.Original().GetRaw(f.Name))...)
 	}
+	// ruxbase: and so may a later save of a request record that doesn't change
+	// the files (its write leaves the column out)
+	if record.isRequestRecord() && record.hasBaseValue(f.Name) {
+		oldExistingStrings = append(oldExistingStrings, files...)
+	}
 	existingStrings := list.ToInterfaceSlice(f.extractPlainStrings(files))
 	addedStrings := f.excludeFiles(existingStrings, oldExistingStrings)
 
@@ -347,38 +352,10 @@ func (f *FileField) Intercept(
 ) error {
 	switch actionName {
 	case InterceptorActionCreateExecute, InterceptorActionUpdateExecute:
-		oldValue := f.getLatestOldValue(app, record)
-		uploads := f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))) // ruxbase
-
-		err := f.processFilesToUpload(app.Context(), app, record)
-		if err != nil {
-			return err
-		}
-
-		err = actionFunc()
-		if err != nil {
-			// ruxbase: without a transaction of the caller the write commits by
-			// itself, so after a lost connection the row may exist
-			if !app.IsTransactional() && (isOutcomeUnknownError(err) || isUnknownCommitError(err)) {
-				f.warnKeptFiles(app, record, f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name))), err)
-				return err
-			}
-
-			return errors.Join(err, f.afterRecordExecuteFailure(context.Background(), app, record))
-		}
-
-		if record.lastWrite != nil { // ruxbase: an armed write reports what it replaced
-			f.rememberArmedWrite(app, record, uploads)
-		} else {
-			f.rememberFilesToDelete(app, record, oldValue, record.GetRaw(f.Name))
-		}
-
-		f.afterRecordExecuteSuccess(context.Background(), app, record)
-
-		return nil
+		return f.interceptExecute(app, record, actionFunc)
 	case InterceptorActionAfterCreateError, InterceptorActionAfterUpdateError:
 		// when in transaction we assume that the error was handled by afterRecordExecuteFailure
-		if app.IsTransactional() {
+		if mainTxInfo(app) != nil { // ruxbase: an auxiliary one doesn't count
 			return actionFunc()
 		}
 
@@ -487,7 +464,7 @@ func (f *FileField) afterRecordExecuteFailure(ctx context.Context, app App, reco
 	}
 
 	// delete previously uploaded files
-	failedToDelete, deleteErr := f.deleteFilesByNamesList(ctx, app, record, list.ToUniqueStringSlice(toDelete))
+	failedToDelete, deleteErr := f.removeUnused(ctx, app, record, list.ToUniqueStringSlice(toDelete))
 
 	if len(failedToDelete) > 0 {
 		app.Logger().Warn(
@@ -570,9 +547,10 @@ func (f *FileField) deleteEmptyRecordDir(app App, record *Record) error {
 	return nil
 }
 
-// ruxbase: rememberArmedWrite marks for deletion the files that an armed
-// write replaced, according to the stored values.
-func (f *FileField) rememberArmedWrite(app App, record *Record, uploads []*filesystem.File) {
+// ruxbase: rememberRequestWrite marks for deletion the files that a save of a
+// request record replaced, according to the stored values (to oldValue for the
+// plain write of a scoped role).
+func (f *FileField) rememberRequestWrite(app App, record *Record, oldValue any, uploads []*filesystem.File) {
 	write := record.lastWrite
 
 	if write.missing {
@@ -587,12 +565,16 @@ func (f *FileField) rememberArmedWrite(app App, record *Record, uploads []*files
 		return
 	}
 
-	if _, ok := write.columns[f.Name]; !ok {
-		return // no file was replaced
-	}
+	_, written := write.columns[f.Name]
 
-	stored := f.toSliceValue(write.row.GetRaw(f.Name))
-	replaced := f.toSliceValue(write.replaced[f.Name])
+	stored, replaced := f.toSliceValue(oldValue), []any(nil)
+	switch {
+	case write.row != nil:
+		stored = f.toSliceValue(write.row.GetRaw(f.Name))
+		replaced = f.toSliceValue(write.replaced[f.Name])
+	case written:
+		stored, replaced = f.toSliceValue(record.GetRaw(f.Name)), stored
+	}
 
 	// the write may have dropped an upload, eg. when the stored value changed
 	pending, _ := record.GetRaw(uploadedFilesPrefix + f.Name).([]*filesystem.File)
@@ -641,14 +623,15 @@ func (f *FileField) processFilesToDelete(ctx context.Context, app App, record *R
 		toDelete[i] = f.getFileName(del)
 	}
 
-	failedToDelete, err := f.deleteFilesByNamesList(ctx, app, record, list.ToUniqueStringSlice(toDelete))
+	failedToDelete, err := f.deleteFilesByNamesList(ctx, app, record,
+		f.replacedFiles(app, record, list.ToUniqueStringSlice(toDelete)))
 
 	record.SetRaw(deletedFilesPrefix+f.Name, failedToDelete)
 
 	return err
 }
 
-func (f *FileField) processFilesToUpload(ctx context.Context, app App, record *Record) error {
+func (f *FileField) processFilesToUpload(ctx context.Context, app App, record *Record, stores fileStores) error {
 	uploads := f.extractUploadableFiles(f.toSliceValue(record.GetRaw(f.Name)))
 	if len(uploads) == 0 {
 		return nil
@@ -683,7 +666,10 @@ func (f *FileField) processFilesToUpload(ctx context.Context, app App, record *R
 
 	if len(failed) > 0 {
 		// cleanup - try to delete the successfully uploaded files (if any)
-		_, cleanupErr := f.deleteFilesByNamesList(newContextIfInvalid(ctx), app, record, succeeded)
+		// the caller has dropped no store yet, so the ones of this save are
+		// dropped first
+		stores.set(storeDropped)
+		_, cleanupErr := f.removeUnused(newContextIfInvalid(ctx), app, record, succeeded)
 
 		failed = append(failed, cleanupErr)
 
@@ -704,7 +690,7 @@ func (f *FileField) deleteNewlyUploadedFiles(ctx context.Context, app App, recor
 		names[i] = file.Name
 	}
 
-	failed, err := f.deleteFilesByNamesList(ctx, app, record, list.ToUniqueStringSlice(names))
+	failed, err := f.removeUnused(ctx, app, record, list.ToUniqueStringSlice(names))
 	if err != nil {
 		return failed, err
 	}

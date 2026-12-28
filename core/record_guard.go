@@ -33,6 +33,7 @@ func GuardLoginIdentity(record *Record) {
 		}
 	}
 	record.changedIdentity = changed
+	record.trackChanges()
 	record.loginKey = &loginKey{committed: original.TokenKey()}
 }
 
@@ -95,15 +96,15 @@ func (m *Record) settleIdentity(app App, data map[string]any) {
 		}
 	}
 
-	if !app.IsTransactional() {
+	info := mainTxInfo(app)
+	if info == nil {
 		forget()
 		return
 	}
-	app.TxInfo().OnComplete(func(txErr error) error {
+	info.onSettle(func(txErr error) {
 		if txErr == nil {
 			forget()
 		}
-		return nil
 	})
 }
 
@@ -117,6 +118,57 @@ func (m *Record) refreshGuardedTokenKey(stored *Record) {
 
 	if changed && (!m.changedIdentity.Get(FieldNameTokenKey) || m.TokenKey() == stored.TokenKey()) {
 		m.RefreshTokenKey()
+		m.generatedKey = m.TokenKey()
+	}
+}
+
+// replacedOwnWrite reports whether the instance has stored value and the row
+// has another one now, eg. of a later save in the same transaction.
+func (m *Record) replacedOwnWrite(app App, column string, value, current any) bool {
+	base, written := m.baseOf(app, column)
+	return written && identityValue(base.stored) == value && value != current
+}
+
+// resolveGuarded leaves out of data the email, password and token key that the
+// guarded record or one of its copies has stored and that were replaced since.
+// Another change of the email or password gets a fresh token key. stored are the
+// locked values of the row.
+func (m *Record) resolveGuarded(app App, data map[string]any, others *copyStores, stored *storedCredentials) {
+	if m.changedIdentity == nil {
+		return
+	}
+	replaced := func(column string) bool {
+		value, ok := data[column]
+		current, _ := stored.value(column)
+		return ok && !m.chosenByModel(column, value) &&
+			(m.replacedWrite(app, column, value, current, others) || m.replacedOwnWrite(app, column, value, current))
+	}
+
+	dropped, changed := false, false
+	for _, column := range []string{FieldNameEmail, FieldNamePassword} {
+		if replaced(column) {
+			delete(data, column)
+			dropped = true
+		} else if value, ok := data[column]; ok {
+			current, _ := stored.value(column)
+			changed = changed || !areValuesEqual(value, current)
+		}
+	}
+	// the state belongs to the address that was left out
+	if _, ok := data[FieldNameEmail]; !ok && dropped && m.Email() != stored.email {
+		delete(data, FieldNameVerified)
+	}
+
+	key, hasKey := data[FieldNameTokenKey]
+	generated := hasKey && key == m.generatedKey && m.generatedKey != ""
+	switch {
+	case !hasKey || (!replaced(FieldNameTokenKey) && (!dropped || !generated)):
+	case changed:
+		m.RefreshTokenKey()
+		m.generatedKey = m.TokenKey()
+		data[FieldNameTokenKey] = m.TokenKey()
+	default:
+		delete(data, FieldNameTokenKey)
 	}
 }
 
@@ -154,15 +206,18 @@ type recordArm struct {
 type derivedWrite struct {
 	derived    map[string]any
 	previous   map[string]any
+	ids        map[string][]*patchOpID // of the modifiers that were applied
+	earlier    *derivedWrite           // the one before in an open transaction
 	rolledBack atomic.Bool
 	mu         sync.Mutex // the concurrent readers of a record
 }
 
 // fieldModifier are the relative modifiers that produced the current value of a field.
 type fieldModifier struct {
-	ops  []RecordPatchOp
-	ids  []*patchOpID // of the ops, the same in all copies of the record
-	base any          // the stored value from which the current one was computed
+	ops   []RecordPatchOp
+	ids   []*patchOpID // of the ops, the same in all copies of the record
+	base  any          // the value from which the current one was computed
+	plain columnChange // under the ops, the same in all copies of the record
 }
 
 // ArmRecordWrite makes the next successful save of a freshly loaded record
@@ -173,6 +228,7 @@ type fieldModifier struct {
 func ArmRecordWrite(record *Record) {
 	if record.arm == nil && !record.saved && !record.IsNew() && record.Original().Id != "" {
 		record.arm = &recordArm{row: record.rowKey()}
+		record.trackChanges()
 	}
 }
 
@@ -201,11 +257,14 @@ func (m *Record) settlePlainClaim(app App, writeErr error) {
 		arm.spent.Store(false)
 		return
 	}
-	app.TxInfo().OnComplete(func(txErr error) error {
+	info := mainTxInfo(app)
+	if info == nil {
+		return
+	}
+	info.onSettle(func(txErr error) {
 		if txErr != nil {
 			arm.spent.Store(false)
 		}
-		return nil
 	})
 }
 
@@ -253,13 +312,16 @@ func (m *Record) settleRolledBack() {
 	write.mu.Lock()
 	defer write.mu.Unlock()
 
-	if m.derived.Load() == nil {
+	if m.derived.Load() != write {
 		return // by another reader
 	}
-	for name, derived := range write.derived {
-		m.restoreDerived(name, derived, write.previous[name])
+	rest := write
+	for ; rest != nil && rest.rolledBack.Load(); rest = rest.earlier {
+		for name, derived := range rest.derived {
+			m.restoreDerived(name, derived, rest.previous[name], rest.ids[name])
+		}
 	}
-	m.derived.Store(nil)
+	m.derived.Store(rest)
 }
 
 // settleAgain settles the values set by an operation during which the write was
@@ -271,14 +333,20 @@ func (m *Record) settleAgain(write *derivedWrite) {
 	}
 }
 
-func (m *Record) restoreDerived(name string, derived, previous any) {
+func (m *Record) restoreDerived(name string, derived, previous any, ids []*patchOpID) {
 	field := m.collection.Fields.GetByName(name)
 	current := m.rawValue(name) // GetRaw would settle again
 	file, isFile := field.(*FileField)
 	modifier, isModified := m.modifiers[name]
 
+	defer m.keepChange(name) // the change isn't stored, its value can be another
+
 	switch {
 	case isModified && !isFile:
+		// on top of the previous value, unless the modifiers were replaced
+		if len(modifier.ids) >= len(ids) && slices.Equal(modifier.ids[:len(ids)], ids) {
+			modifier.base, modifier.ops = previous, modifier.ops[len(ids):]
+		}
 		m.data.Set(name, m.applyOps(name, modifier))
 	case sameValue(field, current, derived):
 		m.data.Set(name, previous)
@@ -334,11 +402,13 @@ func KeepRecordValues(record *Record, names ...string) (putBack func()) {
 	for i, name := range names {
 		values[i] = record.GetRaw(name)
 	}
+	putChanges := record.keepChanges()
 
 	return func() {
 		for i, name := range names {
 			record.SetRaw(name, values[i])
 		}
+		putChanges()
 	}
 }
 
@@ -404,6 +474,9 @@ func BindRecordPatch(record *Record, base *Record, ops []RecordPatchOp, check Re
 // The map is copied on write because it is shared with the clones.
 func (m *Record) setModifier(name string, modifier *fieldModifier) {
 	modifiers := maps.Clone(m.modifiers)
+	if modifiers == nil {
+		modifiers = map[string]fieldModifier{}
+	}
 	if modifier == nil {
 		delete(modifiers, name)
 	} else {
@@ -428,13 +501,20 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 	m.settle()
 	pending := m.pendingDerived()
 	old, ok := m.modifiers[name]
+	_, relative := IsRelativeModifier(m.collection, key)
+
+	// a modifier that a hook sets on a request record starts a history
+	if relative && !ok && m.isRequestRecord() {
+		old, ok = fieldModifier{base: m.GetRaw(name), plain: m.plainChange(name)}, true
+	}
 
 	setter(m, value)
 
-	if _, relative := IsRelativeModifier(m.collection, key); ok && relative {
+	if ok && relative {
 		ops := append(slices.Clone(old.ops), RecordPatchOp{key, value})
 		ids := append(slices.Clone(old.ids), new(patchOpID))
-		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base})
+		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base, plain: old.plain})
+		m.holdModifiers()
 	}
 	m.settleAgain(pending)
 }

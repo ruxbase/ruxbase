@@ -140,11 +140,11 @@ func (app *BaseApp) delete(model Model, isForAuxDB bool) error {
 		return deleteErr
 	}
 
-	if app.txInfo != nil {
+	if info := app.completionTx(event, isForAuxDB); info != nil {
 		// execute later after the transaction has completed
-		app.txInfo.OnComplete(func(txErr error) error {
-			if app.txInfo != nil && app.txInfo.parent != nil {
-				event.App = app.txInfo.parent
+		info.OnComplete(func(txErr error) error {
+			if info.parent != nil {
+				event.App = info.parent
 			}
 
 			if txErr != nil {
@@ -297,7 +297,7 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 			if record := recordOfModel(e.Model); record != nil && !isForAuxDB {
 				record.markSaved()
 				record.detachArm(e.App) // the inserted row is independent of copies
-				record.noteStoredIdentity(e.App, inserted)
+				record.noteStored(e.App, &recordWrite{columns: inserted})
 			}
 
 			return nil
@@ -316,11 +316,11 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 		return saveErr
 	}
 
-	if app.txInfo != nil {
+	if info := app.completionTx(event, isForAuxDB); info != nil {
 		// execute later after the transaction has completed
-		app.txInfo.OnComplete(func(txErr error) error {
-			if app.txInfo != nil && app.txInfo.parent != nil {
-				event.App = app.txInfo.parent
+		info.OnComplete(func(txErr error) error {
+			if info.parent != nil {
+				event.App = info.parent
 			}
 
 			if txErr != nil {
@@ -370,20 +370,23 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if !isForAuxDB {
 				record = recordOfModel(e.Model)
 			}
-			var plainClaim, shared bool
+			// a request record: see record_write.go. A scoped role keeps the plain
+			// statement, with the same columns.
+			var plainClaim, shared, request bool
 			if record != nil {
 				record.lastWrite = nil
-				shared = record.writesSharedOps() // before the claim
-				if record.claimArm() {
-					if !isRoleScoped(e.App) {
-						return app.updateArmedRecord(e.App, e.Model, record, withValidations, shared)
-					}
-					plainClaim = true // the plain write spends the arm too
+				request = record.isRequestRecord()
+				if request && !isRoleScoped(e.App) {
+					return app.saveRequestRecord(e.App, e.Model, record, withValidations)
+				}
+				if request {
+					shared = record.sharesModifiers() || record.needsLock(e.App)
+					plainClaim = record.claimArm()
 				}
 			}
 
-			var written map[string]any
-			var settleShared func(written int64) error
+			var written *recordWrite // by the plain statement
+			var settleShared func(App, int64) error
 			var affected int64 // of a record write
 			var once bool      // ruxbase: see retryUnlessOnce
 			write := func() error {
@@ -401,15 +404,19 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 						if record != nil {
 							record.omitUnchangedIdentity(data) // ruxbase
-							record.omitStoredIdentity(e.App, data)
-							written = data
+							ops := allOps(record.pendingModifiers(e.App, nil))
+							written = &recordWrite{columns: data, ops: record.takenOps(e.App, ops, nil)}
+							written.seq = writeSeq.Add(1)
+							if !shared { // else on the locked row, see replaySharedOps
+								written.changes = record.omitBaseValues(e.App, data, nil)
+							}
 							once = e.App.IsTransactional() && record.changesCredentials(data)
 						}
 
 						return writeLoginChecked(e.App, record, e.Model, data, func(writeApp App) error { // ruxbase
 							if shared {
 								var err error
-								if settleShared, err = app.replaySharedOps(writeApp, e.Model, record, data, withValidations); err != nil {
+								if settleShared, err = app.replaySharedOps(writeApp, e.Model, record, written, withValidations); err != nil {
 									return err
 								}
 							}
@@ -421,27 +428,38 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 								}
 							}
 
-							// ruxbase: see record_references.go
-							if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
-								var err error
-								affected, err = app.updateRecordRow(writeApp, e.Model, record, data)
-								return err
+							if record != nil {
+								if err := record.resolvePlainGuarded(writeApp, e.Model, data); err != nil {
+									return err
+								}
 							}
 
 							writeDB := db
 							if writeApp != e.App {
 								writeDB = writeApp.NonconcurrentDB()
 							}
-							result, err := writeDB.Update(e.Model.TableName(), data, dbx.HashExp{
-								idColumn: e.Model.LastSavedPK(),
-							}).Execute()
-							if err != nil {
-								return err
+							var ops []*patchOpID
+							if record != nil {
+								ops = record.opsIn(writeApp, data, nil)
 							}
-							affected, err = result.RowsAffected()
+							var err error
+							// ruxbase: see record_references.go
+							if validated := validatedRecord(e.Model, withValidations, isForAuxDB); validated != nil {
+								affected, err = app.updateRecordRow(writeApp, e.Model, validated, record.pairedVerified(data))
+							} else if record != nil {
+								affected, err = updatePlainRow(writeDB, e.Model, record.pairedVerified(data))
+							} else {
+								affected, err = updatePlainRow(writeDB, e.Model, data)
+							}
+							if err == nil && affected > 0 && request {
+								err = record.readWriter(writeApp, e.Model, written) // ruxbase
+							}
+							if err != nil || affected > 0 {
+								trackOutcome(writeApp, ops, err) // ruxbase
+							}
 
 							return err
-						}, &affected)
+						}, &affected, written)
 					}
 
 					return db.Model(e.Model).Update()
@@ -459,7 +477,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							return err
 						}
 						if settleShared != nil {
-							return settleShared(affected)
+							return settleShared(txApp, affected)
 						}
 						return nil
 					})
@@ -476,11 +494,21 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if plainClaim {
 				record.settlePlainClaim(e.App, err)
 			}
+			// a single statement can have been committed
+			if err != nil && request && written != nil && appTx(e.App) == nil && isOutcomeUnknownError(err) {
+				record.shareUnknown(written, opWriter{}, &writeOutcome{})
+			}
 			if err == nil && record != nil {
 				record.markSaved()
-				record.settleIdentity(e.App, written)
-				if affected > 0 {
-					record.noteStoredIdentity(e.App, written)
+				if written != nil {
+					record.settleIdentity(e.App, written.columns)
+					if request {
+						// the file field removes only the files of written columns
+						record.lastWrite = written
+					}
+					if affected > 0 {
+						record.noteStored(e.App, written)
+					}
 				}
 				if record.arm != nil && !record.isArmRow() {
 					record.detachArm(e.App)
@@ -501,11 +529,11 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 		return saveErr
 	}
 
-	if app.txInfo != nil {
+	if info := app.completionTx(event, isForAuxDB); info != nil {
 		// execute later after the transaction has completed
-		app.txInfo.OnComplete(func(txErr error) error {
-			if app.txInfo != nil && app.txInfo.parent != nil {
-				event.App = app.txInfo.parent
+		info.OnComplete(func(txErr error) error {
+			if info.parent != nil {
+				event.App = info.parent
 			}
 
 			if txErr != nil {
@@ -522,6 +550,33 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 	}
 
 	return nil
+}
+
+// updatePlainRow writes data to the row of the model with a single statement.
+func updatePlainRow(db dbx.Builder, model Model, data map[string]any) (int64, error) {
+	result, err := db.Update(model.TableName(), data, dbx.HashExp{idColumn: model.LastSavedPK()}).Execute()
+	if err != nil {
+		return 0, err
+	}
+
+	return result.RowsAffected()
+}
+
+// ruxbase: completionTx returns the transaction whose end decides the outcome
+// of the write of event, or nil if it is committed at once. For a write to the
+// main database an auxiliary transaction doesn't count; its app isn't kept for
+// the hooks, which would take their writes to it.
+func (app *BaseApp) completionTx(event *ModelEvent, isForAuxDB bool) *TxAppInfo {
+	if isForAuxDB {
+		return app.txInfo
+	}
+
+	info := mainTxInfo(app)
+	if info == nil && app.txInfo != nil {
+		event.App = app.txInfo.parent
+	}
+
+	return info
 }
 
 func validateCollectionId(app App, optTypes ...string) validation.RuleFunc {

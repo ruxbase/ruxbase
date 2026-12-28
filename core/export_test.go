@@ -106,3 +106,8 @@ func (app *BaseApp) SystemTablesReadyForTest() (iam, rbac, svc bool) {
 		app.systemTablesOnce.rbacReady.Load(),
 		app.systemTablesOnce.svcReady.Load()
 }
+
+// a registration on a transaction that has ended would never run
+func init() {
+	lateRegistration = func() { panic("a callback was registered on a transaction that has ended") }
+}

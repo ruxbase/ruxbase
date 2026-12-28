@@ -1,69 +1,65 @@
 package core
 
-// ruxbase: armed record updates, which keep the concurrent changes of others.
+// ruxbase: the updates of a request record, which keep the concurrent changes of
+// others.
 //
-// The first write of an armed record (see [ArmRecordWrite]) stores only the
-// columns that differ from the loaded ones. The columns derived from the loaded
-// state (modifiers, files and [RequireUnchanged]) are written on condition that
-// the loaded value is still the stored one, otherwise the row is locked and the
-// change is applied to the stored value.
+// Every save of a request record (see record_base.go) writes only the columns
+// that differ from their base. The columns derived from the base (modifiers,
+// files and [RequireUnchanged]) are written on condition that the base value is
+// still the stored one, otherwise the row is locked and the change is applied to
+// the stored value. The row is also locked for a record that shares an unsaved
+// change with its copies.
 
 import (
 	"errors"
-	"maps"
-	"slices"
-	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
-	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
-	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
-	"github.com/AbdullahZaher/ruxbase/tools/list"
 )
 
 // ErrRecordChanged is returned when a column protected with
 // [RequireUnchanged] has another stored value.
 var ErrRecordChanged = errors.New("the record changed during the request")
 
-// recordWrite is the result of an armed write.
+// recordWrite is the result of a save of a request record.
 type recordWrite struct {
 	missing  bool           // the record no longer exists
 	columns  map[string]any // the written values
 	replaced map[string]any // the stored values that the derived columns replaced
 	derived  map[string]any // written values that differ from the instance ones
-	row      *Record        // the stored record after the write
+	row      *Record        // the stored record after the write (nil if unknown)
+	ops      []*patchOpID   // the stored modifier operations
+	changes  map[string]*patchOpID
+	seq      uint64               // see writeSeq
+	writer   opWriter             // of the transaction that wrote the row
+	known    map[string]baseValue // of the writer, see knownValues
 }
 
-type armedWrite struct {
-	once     bool // a credential write in a transaction of the caller
+type requestSave struct {
 	app      *BaseApp
 	model    Model
 	record   *Record
 	validate bool
-	result   *recordWrite
 	writeApp App
-	shared   bool // see record_write_shared.go
-	plain    bool // a plain write, only its modifiers are replayed
+	result   *recordWrite
+	changes  map[string]*patchOpID // of the exported columns
+	claimed  bool                  // the first write of an armed record
+	once     bool                  // a credential write in a transaction of the caller
+	shared   bool                  // the modifiers are shared with copies, see record_write_shared.go
+	writer   opWriter              // of the last statement, see update
+	others   *copyStores           // of the locked row
+	plain    bool                  // a plain write of a scoped role
 }
 
-func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record, validate, shared bool) error {
-	w := &armedWrite{app: app, model: model, record: record, validate: validate, writeApp: writeApp, shared: shared}
+func (app *BaseApp) saveRequestRecord(writeApp App, model Model, record *Record, validate bool) error {
+	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: writeApp}
+	w.shared = record.sharesModifiers()
+	lock := w.shared || record.needsLock(writeApp) || record.awaitsOpenWrite(writeApp)
+	w.claimed = record.claimArm()
 
-	write := func(int) error {
-		w.result = nil
-		if w.shared {
-			return w.app.writeChecked(writeApp, w.locked)
+	if err := w.run(lock); err != nil {
+		if w.claimed {
+			record.arm.spent.Store(false)
 		}
-		return w.fast(writeApp)
-	}
-
-	var err error
-	if shared && writeApp.IsTransactional() {
-		err = write(1) // a retry in the caller's transaction would keep its locks
-	} else {
-		err = retryUnlessOnce(&w.once, write, defaultMaxLockRetries)
-	}
-	if err != nil {
-		record.arm.spent.Store(false)
 		return err
 	}
 
@@ -71,72 +67,69 @@ func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record,
 	record.lastWrite = w.result
 	w.finish(writeApp, w.result)
 	record.settleIdentity(writeApp, w.result.columns)
-	record.noteStoredIdentity(writeApp, w.result.stored())
+	if !w.result.missing {
+		record.noteStored(writeApp, w.result)
+	}
 
 	return nil
 }
 
-// export returns the columns that differ from the loaded ones.
-func (w *armedWrite) export(app App) (map[string]any, error) {
-	data, err := w.model.(DBExporter).DBExport(app)
-	if err != nil {
-		return nil, err
-	}
-
-	// note: disallowed for consistency with dbx.ModelQuery.Update()
-	if data[idColumn] != w.model.LastSavedPK() {
-		return nil, errors.New("primary key change is not allowed")
-	}
-
-	loaded, err := w.record.Original().dbExport()
-	if err != nil {
-		return nil, err
-	}
-	for name, value := range data {
-		if old, ok := loaded[name]; ok && name != idColumn && areValuesEqual(value, old) {
-			delete(data, name)
+func (w *requestSave) run(lock bool) error {
+	write := func(int) error {
+		w.result = nil
+		if lock {
+			return w.app.writeChecked(w.writeApp, w.locked)
 		}
+		return w.fast(w.writeApp)
 	}
 
-	// a modifier is written even if it doesn't change the loaded value
-	if len(w.record.modifiers) > 0 {
-		all, err := w.record.dbExport()
-		if err != nil {
-			return nil, err
-		}
-		for name := range w.record.modifiers {
-			data[name] = all[name]
-		}
+	if lock && w.writeApp.IsTransactional() {
+		return write(1) // a retry in the caller's transaction would keep its locks
 	}
 
-	w.record.omitUnchangedIdentity(data)
-	w.record.omitStoredIdentity(app, data)
-
-	return data, nil
+	return retryUnlessOnce(&w.once, write, defaultMaxLockRetries)
 }
 
 // fast writes with a single statement, on condition that the values from
 // which the written ones were derived are still the stored ones.
-func (w *armedWrite) fast(app App) error {
-	data, err := w.export(app)
+func (w *requestSave) fast(app App) error {
+	data, err := w.export(app, nil)
 	if err != nil {
 		return err
 	}
 	if w.record.changesCredentials(data) {
 		w.once = app.IsTransactional()
 		write := func(txApp App) error { return w.conditional(txApp, data) }
-		return writeCredentialsChecked(app, w.record, w.model, data, write, func() map[string]any {
-			return w.result.stored()
+		return writeCredentialsChecked(app, w.record, w.model, data, write, func() *recordWrite {
+			return w.result
 		})
 	}
 
-	return w.conditional(app, data)
+	if err := w.conditional(app, data); err != nil {
+		// a single statement can have been committed
+		if appTx(app) == nil && isOutcomeUnknownError(err) {
+			// the plain changes under the modifiers, see takenOps
+			ops := w.record.takenOps(app, nil, nil)
+			unknown := &recordWrite{columns: data, changes: w.changes, seq: writeSeq.Add(1), ops: ops}
+			w.record.shareUnknown(unknown, opWriter{}, &writeOutcome{})
+		}
+		return err
+	}
+	if (appTx(app) != nil || w.record.sharedSet() != nil) && !w.result.missing {
+		return w.record.markSharedWrite(app, w.model.TableName(), w.model.LastSavedPK(), w.result)
+	}
+
+	return nil
 }
 
-func (w *armedWrite) conditional(app App, data map[string]any) error {
-	conditions, replaced, err := w.conditions(data)
+func (w *requestSave) conditional(app App, data map[string]any) error {
+	pending := w.record.pendingModifiers(app, nil)
+	conditions, replaced, current, err := w.conditions(app, data, pending)
 	if err != nil {
 		return err
+	}
+	if !current {
+		return w.app.writeChecked(app, w.locked)
 	}
 
 	var row *Record
@@ -156,7 +149,7 @@ func (w *armedWrite) conditional(app App, data map[string]any) error {
 		return err
 	}
 	if row != nil {
-		w.done(data, replaced, map[string]any{}, row)
+		w.done(data, replaced, map[string]any{}, row, w.record.takenOps(app, allOps(pending), nil))
 		return nil
 	}
 	if len(conditions) == 0 {
@@ -167,116 +160,11 @@ func (w *armedWrite) conditional(app App, data map[string]any) error {
 	return w.app.writeChecked(app, w.locked)
 }
 
-func (w *armedWrite) conditions(data map[string]any) ([]dbx.Expression, map[string]any, error) {
-	var result []dbx.Expression
-	replaced := map[string]any{}
-	original := w.record.Original()
-
-	for _, field := range w.record.collection.Fields {
-		name := field.GetName()
-		_, written := data[name]
-		_, isFile := field.(*FileField)
-
-		var base any
-		if modifier, ok := w.record.modifiers[name]; ok {
-			base = modifier.base
-		} else if (written && isFile) || slices.Contains(w.record.arm.require, name) {
-			base = original.GetRaw(name)
-		} else {
-			continue
-		}
-
-		param, err := driverValueOf(w.record.collection, field, base)
-		if err != nil {
-			return nil, nil, err
-		}
-
-		key := "__cas_" + name
-		result = append(result, dbx.NewExp("[["+name+"]] IS NOT DISTINCT FROM {:"+key+"}", dbx.Params{key: param}))
-		replaced[name] = base
-	}
-
-	// see record_login_key.go
-	if w.record.writesIdentity(data) {
-		result = append(result, dbx.NewExp("[["+FieldNameTokenKey+"]] = {:__loginKey}",
-			dbx.Params{"__loginKey": w.record.loginKey.expected(w.writeApp)}))
-	}
-
-	return result, replaced, nil
-}
-
-func driverValueOf(collection *Collection, field Field, raw any) (any, error) {
-	f, ok := field.(DriverValuer)
-	if !ok {
-		return raw, nil
-	}
-
-	tmp := NewRecord(collection)
-	tmp.SetRaw(field.GetName(), raw)
-
-	return f.DriverValue(tmp)
-}
-
-// update returns the updated row, or nil if no row matched.
-func (w *armedWrite) update(app App, data map[string]any, conditions ...dbx.Expression) (*Record, error) {
-	data = maps.Clone(data)
-	if len(data) == 0 { // every change was left out, a statement needs a column
-		data[idColumn] = w.model.LastSavedPK()
-	}
-
-	// see updateRecordRow: the id in the SET list would block the new references
-	if w.record.collection.IsTenantScoped() && len(data) > 1 {
-		delete(data, idColumn)
-	}
-
-	// only the email that the instance knows gets verified
-	if v, ok := data[FieldNameVerified]; ok && w.record.collection.IsAuth() && w.record.Verified() {
-		if _, ok := data[FieldNameEmail]; !ok {
-			data[FieldNameVerified] = dbx.NewExp(
-				"CASE WHEN [[email]] = {:__knownEmail} THEN {:__verified} ELSE [[verified]] END",
-				dbx.Params{"__knownEmail": w.record.Email(), "__verified": v},
-			)
-		}
-	}
-
-	where := dbx.And(append([]dbx.Expression{dbx.HashExp{idColumn: w.model.LastSavedPK()}}, conditions...)...)
-
-	db := app.NonconcurrentDB()
-	q := db.Update(w.model.TableName(), data, where)
-
-	return scanRecord(w.record.collection, db.NewQuery(q.SQL()+" RETURNING *").Bind(q.Params()))
-}
-
-// scanRecord returns the first row of the query, or nil if there is none.
-//
-// Unlike dbx.Query.One it doesn't drop the errors that follow the row, eg.
-// of the commit of the statement.
-func scanRecord(collection *Collection, q *dbx.Query) (*Record, error) {
-	rows, err := q.Rows()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var result dbx.NullStringMap
-	for rows.Next() {
-		result = dbx.NullStringMap{}
-		if err := rows.ScanMap(result); err != nil {
-			return nil, err
-		}
-	}
-	if err := rows.Err(); err != nil || result == nil {
-		return nil, err
-	}
-
-	return newRecordFromNullStringMap(collection, result)
-}
-
 // locked applies the changes to the locked stored record.
 //
 // The instance isn't modified, the values of others are loaded only after the
-// commit (see loadCommittedRow).
-func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
+// commit (see loader).
+func (w *requestSave) locked(txApp App) ([]recordReference, error) {
 	id := dbx.HashExp{idColumn: w.model.LastSavedPK()}
 
 	row, err := scanRecord(w.record.collection, txApp.NonconcurrentDB().
@@ -289,14 +177,77 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 		return nil, nil
 	}
 
-	original := w.record.Original()
-	for _, name := range w.record.arm.require {
-		if !areValuesEqual(row.GetRaw(name), original.GetRaw(name)) {
-			return nil, ErrRecordChanged
+	data, err := w.lockedData(txApp, row)
+	if err != nil {
+		return nil, err
+	}
+
+	applied, err := w.appliedOps(txApp)
+	if err != nil {
+		return nil, err
+	}
+
+	target, replaced, derived, ops, err := w.replay(txApp, row, data, applied)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := w.record.refuseUnknown(ops); err != nil {
+		return nil, err
+	}
+	if err := w.check(txApp, row, target, data, ops); err != nil {
+		return nil, err
+	}
+
+	ops = w.record.takenOps(txApp, ops, w.others)
+	if stored, err := w.store(txApp, data, replaced, derived, ops); err != nil || !stored {
+		return nil, err
+	}
+
+	// the row is locked, its values are the stored ones
+	return w.references(data, fieldValues(row)), nil
+}
+
+// store writes data to the locked row and registers the write. It returns false
+// if nothing was written, eg. suppressed by a trigger.
+func (w *requestSave) store(txApp App, data, replaced, derived map[string]any, ops []*patchOpID) (bool, error) {
+	updated, err := w.update(txApp, data)
+	if err != nil {
+		return false, err
+	}
+	if updated == nil {
+		w.result = &recordWrite{missing: true}
+		return false, nil
+	}
+	w.done(data, replaced, derived, updated, ops)
+	if err := w.record.markSharedWrite(txApp, w.model.TableName(), w.model.LastSavedPK(), w.result); err != nil {
+		return false, err
+	}
+	if w.shared {
+		w.record.registerOps(w.result.writer, ops)
+	}
+
+	return true, nil
+}
+
+// lockedData returns the columns to write on the locked row.
+func (w *requestSave) lockedData(txApp App, row *Record) (map[string]any, error) {
+	if w.claimed {
+		original := w.record.Original()
+		for _, name := range w.record.arm.require {
+			if !areValuesEqual(row.GetRaw(name), original.GetRaw(name)) {
+				return nil, ErrRecordChanged
+			}
 		}
 	}
 
-	data, err := w.export(txApp)
+	others, err := w.record.copyStores(txApp, rowValues(row))
+	if err != nil {
+		return nil, err
+	}
+	w.others = others
+
+	data, err := w.export(txApp, others)
 	if err != nil {
 		return nil, err
 	}
@@ -307,283 +258,48 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 	if w.record.changesCredentials(data) {
 		w.record.resolveCredentials(txApp, data, &storedCredentials{
 			row.Email(), row.GetString(FieldNamePassword + ":hash"), row.TokenKey(),
+		}, others)
+	}
+	if w.record.writesIdentity(data) {
+		w.record.resolveGuarded(txApp, data, others, &storedCredentials{
+			row.Email(), row.GetString(FieldNamePassword + ":hash"), row.TokenKey(),
 		})
 	}
-
-	var applied map[*patchOpID]bool
-	if w.shared {
-		if applied, err = w.record.appliedOps(txApp); err != nil {
-			return nil, err
-		}
-	}
-
-	target, replaced, derived, ops, err := w.replay(txApp, row, data, applied)
-	if err != nil {
-		return nil, err
-	}
-
-	// a shared write that applies no modifier of the request isn't checked
-	if check := w.record.arm.check; check != nil && (!w.shared || w.record.arm.appliesBound(ops)) {
-		if err := check(txApp, row, target); err != nil {
-			return nil, err
-		}
-	}
-
-	updated, err := w.update(txApp, data)
-	if err != nil {
-		return nil, err
-	}
-	if updated == nil { // eg. suppressed by a trigger
-		w.result = &recordWrite{missing: true}
-		return nil, nil
-	}
-	w.done(data, replaced, derived, updated)
-	w.record.markSharedWrite(txApp, data)
-	if w.shared {
-		if err := w.record.registerOps(txApp, w.model.TableName(), w.model.LastSavedPK(), ops); err != nil {
-			return nil, err
-		}
-	}
-
-	// the row is locked, its values are the stored ones
-	return w.references(data, fieldValues(row)), nil
+	return data, nil
 }
 
-func fieldValues(record *Record) map[string]any {
-	values := map[string]any{}
-	for _, field := range record.collection.Fields {
-		values[field.GetName()] = record.GetRaw(field.GetName())
+// check runs the rule check of the request for a write that stores one of its
+// modifiers, and for the first write of a file change on a row that no longer
+// has the base files (the required columns are compared by lockedData).
+func (w *requestSave) check(txApp App, row, target *Record, data map[string]any, ops []*patchOpID) error {
+	arm := w.record.arm
+	if arm == nil || arm.check == nil {
+		return nil
 	}
 
-	return values
+	firstFileChange := w.claimed && w.writesOtherFiles(txApp, row, data)
+	if !arm.appliesBound(ops) && !firstFileChange {
+		return nil
+	}
+
+	return arm.check(txApp, row, target)
 }
 
-// replay applies the changes on top of the stored row and sets the derived
-// values in data. The modifier operations in applied are already stored, a
-// column without other ones is removed from data. ops are the applied ones.
-func (w *armedWrite) replay(txApp App, row *Record, data map[string]any, applied map[*patchOpID]bool) (target *Record, replaced, derived map[string]any, ops []*patchOpID, err error) {
-	target = row.Clone()
-	replaced, derived = map[string]any{}, map[string]any{}
-	var fields []Field
-
+// writesOtherFiles reports whether data writes a file column whose row value
+// isn't the base one.
+func (w *requestSave) writesOtherFiles(app App, row *Record, data map[string]any) bool {
 	for _, field := range w.record.collection.Fields {
 		name := field.GetName()
+		if _, ok := field.(*FileField); !ok {
+			continue
+		}
 		if _, written := data[name]; !written {
 			continue
 		}
-
-		file, isFile := field.(*FileField)
-		modifier, isModified := w.record.modifiers[name]
-		if isModified {
-			pending, ids := modifier.pending(applied)
-			if len(pending) == 0 {
-				delete(data, name) // keeps the stored value
-				continue
-			}
-			for _, op := range pending {
-				target.SetIfFieldExists(op.Key, op.Value)
-			}
-			ops = append(ops, ids...)
-		} else {
-			target.SetRaw(name, w.record.GetRaw(name))
-		}
-		if isFile && (isModified || !w.plain) {
-			target.SetRaw(name, file.pruneRemoved(target.GetRaw(name), row.GetRaw(name), w.record.GetRaw(name)))
-		}
-
-		if isModified || (isFile && !w.plain) {
-			fields = append(fields, field)
-			replaced[name] = row.GetRaw(name)
-			if !sameValue(field, w.record.GetRaw(name), target.GetRaw(name)) {
-				derived[name] = target.GetRaw(name)
-			}
+		if base, _ := w.record.baseOf(app, name); !sameValue(field, row.GetRaw(name), base.stored) {
+			return true
 		}
 	}
 
-	errs := validation.Errors{}
-	for _, field := range fields {
-		name := field.GetName()
-		if w.validate {
-			if err := field.ValidateValue(txApp, target); err != nil {
-				errs[name] = err
-			}
-		}
-		if data[name], err = driverValueOf(w.record.collection, field, target.GetRaw(name)); err != nil {
-			return nil, nil, nil, nil, err
-		}
-	}
-	if len(errs) > 0 {
-		return nil, nil, nil, nil, errs
-	}
-
-	return target, replaced, derived, ops, nil
-}
-
-// pruneRemoved drops the names of the files that are no longer stored and the
-// uploads that aren't part of the instance value (they weren't uploaded).
-func (f *FileField) pruneRemoved(value, stored, instance any) any {
-	names := f.toSliceValue(stored)
-	uploads := f.extractUploadableFiles(f.toSliceValue(instance))
-
-	return f.normalizeValue(slices.DeleteFunc(f.toSliceValue(value), func(v any) bool {
-		if upload, ok := v.(*filesystem.File); ok {
-			return !slices.Contains(uploads, upload)
-		}
-		return len(f.excludeFiles([]any{v}, names)) > 0
-	}))
-}
-
-func (w *armedWrite) done(data, replaced, derived map[string]any, row *Record) {
-	// the stored value was kept, see update
-	if _, ok := data[FieldNameVerified]; ok && w.record.collection.IsAuth() && row.Verified() != w.record.Verified() {
-		derived[FieldNameVerified] = row.GetRaw(FieldNameVerified)
-	}
-
-	w.result = &recordWrite{columns: data, replaced: replaced, derived: derived, row: row}
-}
-
-// stored returns the written values as the row has them.
-func (r *recordWrite) stored() map[string]any {
-	if r == nil || r.missing {
-		return nil
-	}
-	values := maps.Clone(r.columns)
-	// the stored value was kept, see update
-	if verified, ok := r.derived[FieldNameVerified]; ok {
-		values[FieldNameVerified] = verified
-	}
-
-	return values
-}
-
-// references returns the relation ids that the written data adds (nil for a
-// save without validations). stored has the values that the writing statement
-// proved to be the stored ones, the other written relations are new.
-func (w *armedWrite) references(data, stored map[string]any) []recordReference {
-	if !w.validate {
-		return nil
-	}
-
-	var result []recordReference
-	for _, field := range w.record.collection.Fields {
-		f, ok := field.(*RelationField)
-		if !ok {
-			continue
-		}
-		known := list.ToUniqueStringSlice(stored[f.Name])
-		for _, id := range list.ToUniqueStringSlice(data[f.Name]) {
-			if !slices.Contains(known, id) {
-				result = append(result, recordReference{
-					collectionId: w.record.collection.Id,
-					recordId:     w.record.Id,
-					fieldId:      f.Id,
-					fieldName:    f.Name,
-					parentId:     id,
-					parentColl:   f.CollectionId,
-				})
-			}
-		}
-	}
-
-	return result
-}
-
-// finish puts the written values in the record and loads the
-// values of others once the write is committed. A rollback restores both.
-func (w *armedWrite) finish(app App, result *recordWrite) {
-	record, arm := w.record, w.record.arm
-
-	load := record.loader(result)
-	write := record.setStored(app, result.derived)
-
-	if !app.IsTransactional() {
-		record.undone = nil
-		load()
-		return
-	}
-
-	undone := new(atomic.Bool)
-	record.undone = undone
-
-	app.TxInfo().OnComplete(func(txErr error) error {
-		if txErr == nil {
-			load()
-			return nil
-		}
-		if write != nil {
-			write.rolledBack.Store(true) // before the arm is released
-		}
-		undone.Store(true)
-		arm.spent.Store(false)
-		return nil
-	})
-}
-
-// setStored puts the stored values of the written columns in the record. In a
-// transaction the returned value restores them on rollback.
-func (m *Record) setStored(app App, derived map[string]any) *derivedWrite {
-	previous := map[string]any{}
-	for name, value := range derived {
-		previous[name] = m.GetRaw(name)
-		if file, ok := m.collection.Fields.GetByName(name).(*FileField); ok {
-			previous[name] = file.names(previous[name])
-		}
-		m.data.Set(name, value) // keeps the modifiers for a rollback
-	}
-
-	if !app.IsTransactional() || len(derived) == 0 {
-		return nil
-	}
-
-	write := &derivedWrite{derived: derived, previous: previous}
-	m.setDerived(write)
-
-	return write
-}
-
-// loader returns a func that shows the stored values of the columns that the
-// write didn't store, so that the success hooks, the realtime events and the
-// response have the current state.
-//
-// It skips the columns that were changed meanwhile and does nothing if the
-// record was saved or loaded again.
-func (m *Record) loader(result *recordWrite) func() {
-	if result.missing {
-		return func() {}
-	}
-
-	epoch := m.epoch
-	current := map[string]any{}
-	for _, field := range m.collection.Fields {
-		name := field.GetName()
-		// a login never gets the key of others, its token stays invalid
-		if m.loginKey != nil && name == FieldNameTokenKey {
-			continue
-		}
-		if _, written := result.columns[name]; !written && name != idColumn {
-			current[name] = m.GetRaw(name)
-		}
-	}
-
-	return func() {
-		if m.epoch > epoch {
-			return
-		}
-		for _, field := range m.collection.Fields {
-			name := field.GetName()
-			value, ok := current[name]
-			if ok && sameValue(field, m.GetRaw(name), value) && !sameValue(field, value, result.row.GetRaw(name)) {
-				m.data.Set(name, result.row.GetRaw(name))
-				if m.keepsIdentity() && slices.Contains(loginIdentityFields, name) {
-					m.setCommittedBase(map[string]any{name: identityValue(result.row.GetRaw(name))})
-				}
-			}
-		}
-	}
-}
-
-// markSaved is called after each successful update of the record.
-func (m *Record) markSaved() {
-	m.saved = true
-	m.epoch++
+	return false
 }

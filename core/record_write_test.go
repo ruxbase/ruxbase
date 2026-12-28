@@ -178,8 +178,9 @@ func TestRecordPatchModifierEndsOnAnotherValue(t *testing.T) {
 	}
 }
 
-// only the first successful write of the record or of its clones is guarded
-func TestRecordPatchGuardsOneWrite(t *testing.T) {
+// only the first successful write of the record or of its clones is guarded, the
+// later ones keep the changes of others too
+func TestRecordPatchKeepsLaterChanges(t *testing.T) {
 	f := newPatchFixture(t)
 	record := f.patched(increment(1))
 	clone := record.Clone()
@@ -191,11 +192,9 @@ func TestRecordPatchGuardsOneWrite(t *testing.T) {
 	}
 
 	f.foreign("title = 'second'")
-	f.save(f.app, record) // a regular save of the whole record
+	f.save(f.app, record)
 
-	if stored := f.find(); stored.GetString("title") != "" || stored.GetInt("n") != 6 {
-		t.Fatalf("expected a regular save, got %q and %d", stored.GetString("title"), stored.GetInt("n"))
-	}
+	f.expect("second", 6)
 }
 
 // a modifier on top of an already written one is applied to the stored value
@@ -432,8 +431,9 @@ func TestRecordInternalSaveKeepsZeroValueOfCreatedRecord(t *testing.T) {
 	}
 }
 
-// A disarmed record stays disarmed when an earlier armed save is rolled back.
-func TestRecordDisarmSurvivesRollback(t *testing.T) {
+// A record that is disarmed during a rolled back save keeps the changes of
+// others and stores its own one.
+func TestRecordDisarmedKeepsLaterChanges(t *testing.T) {
 	f := newPatchFixture(t)
 	record := f.find()
 	core.ArmRecordWrite(record)
@@ -456,7 +456,5 @@ func TestRecordDisarmSurvivesRollback(t *testing.T) {
 	if err := f.app.Save(record); err != nil {
 		t.Fatal(err)
 	}
-	if stored := f.find(); stored.GetInt("n") != 5 {
-		t.Fatalf("expected a regular save of all columns, got n=%d", stored.GetInt("n"))
-	}
+	f.expect("mine", 42)
 }
