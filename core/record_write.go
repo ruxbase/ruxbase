@@ -107,7 +107,9 @@ func (w *requestSave) fast(app App) error {
 	if err := w.conditional(app, data); err != nil {
 		// a single statement can have been committed
 		if appTx(app) == nil && isOutcomeUnknownError(err) {
-			unknown := &recordWrite{columns: data, changes: w.changes, seq: writeSeq.Add(1)}
+			// the plain changes under the modifiers, see takenOps
+			ops := w.record.takenOps(app, nil, nil)
+			unknown := &recordWrite{columns: data, changes: w.changes, seq: writeSeq.Add(1), ops: ops}
 			w.record.shareUnknown(unknown, opWriter{}, &writeOutcome{})
 		}
 		return err
