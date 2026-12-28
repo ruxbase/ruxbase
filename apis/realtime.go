@@ -1188,7 +1188,7 @@ func realtimeBoundRecordDeliverer(
 	// ruxbase: the reads of a delete belong to its transaction
 	var combine *realtimeCombiner
 	if action != "delete" {
-		combine = newRealtimeCombiner(app)
+		combine = newRealtimeCombiner(app, collection)
 	}
 	prepare := func(client subscriptions.Client) []realtimeFrame {
 		// ruxbase: filter by in-memory subscriptions FIRST to avoid O(total_clients) DB queries.
@@ -1524,7 +1524,7 @@ func realtimeRefreshClientAuth(app core.App, client subscriptions.Client, tenant
 		// An authoritative membership and tenant-status predicate in the
 		// same statement as the auth row. Missing IAM tables deny access.
 		filters = append(filters, func(q *dbx.SelectQuery) error {
-			q.AndWhere(dbx.NewExp("EXISTS (SELECT 1 FROM public._tenant_memberships m JOIN public._tenants t ON t.id = m.tenant_id WHERE m.tenant_id = {:tenant} AND m.user_id = {:user} AND m.status = 'active' AND t.status = 'active')", dbx.Params{"tenant": tenant, "user": expected.id}))
+			q.AndWhere(dbx.NewExp(realtimeMemberPredicate("{:user}"), dbx.Params{"tenant": tenant, "user": expected.id}))
 			return nil
 		})
 	}
@@ -1621,10 +1621,7 @@ func realtimeBuildCombinedMessage(
 	combine *realtimeCombiner,
 ) (subscriptions.Message, bool, error) {
 	requestInfo := realtimeRequestInfo(record, clientAuth, options)
-	// ruxbase: only this check is combined, not those of the enrich and the expand
-	requestInfo.RuleQueryRunner = combine.ruleRunner()
-	allowed, err := canAccess(record, requestInfo, rule)
-	requestInfo.RuleQueryRunner = nil
+	allowed, err := realtimeCombinedAccess(canAccess, record, requestInfo, rule, combine)
 	if err != nil || !allowed {
 		return subscriptions.Message{}, false, err
 	}
@@ -1646,6 +1643,16 @@ func realtimeBuildCombinedMessage(
 	}
 
 	return realtimeEncodeMessage(app, cleanRecord, cleanRecord, action, sub, options, eventId)
+}
+
+// ruxbase: realtimeCombinedAccess is canAccess with a rule query that can be
+// combined. Only this check is, not those of the enrich and the expand, which get
+// the same request.
+func realtimeCombinedAccess(canAccess realtimeAccessCheck, record *core.Record, requestInfo *core.RequestInfo, rule *string, combine *realtimeCombiner) (bool, error) {
+	requestInfo.RuleQueryRunner = combine.ruleRunner()
+	defer func() { requestInfo.RuleQueryRunner = nil }()
+
+	return canAccess(record, requestInfo, rule)
 }
 
 // ruxbase: realtimeRequestInfo is the request of one subscription for the record.

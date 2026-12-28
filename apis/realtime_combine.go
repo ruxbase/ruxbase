@@ -1,7 +1,6 @@
 package apis
 
 import (
-	"context"
 	"database/sql"
 	"errors"
 	"regexp"
@@ -9,7 +8,6 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/core"
@@ -31,8 +29,6 @@ const (
 	realtimeCombineStatements = 2
 	// realtimeCombineSize bounds the requests of one combined statement.
 	realtimeCombineSize = 32
-	// realtimeCombineTimeout bounds a combined rule statement.
-	realtimeCombineTimeout = 30 * time.Second
 )
 
 // realtimeCombineDisabled keeps every read on its single statement. Only the
@@ -43,6 +39,8 @@ var realtimeCombineDisabled atomic.Bool
 // runs every read on its own.
 type realtimeCombiner struct {
 	app core.App
+	// collection is that of the record of the event.
+	collection *core.Collection
 	// budget is the connection budget of the fan-out that enabled the combiner.
 	// Every caller holds one of its slots, and gives it up for its read.
 	budget chan struct{}
@@ -75,15 +73,32 @@ type realtimeCombined struct {
 	value  string
 }
 
-func newRealtimeCombiner(app core.App) *realtimeCombiner {
-	return &realtimeCombiner{app: app}
+func newRealtimeCombiner(app core.App, collection *core.Collection) *realtimeCombiner {
+	return &realtimeCombiner{app: app, collection: collection}
 }
 
 // enable must be called before the goroutines of the fan-out start.
 func (c *realtimeCombiner) enable(budget chan struct{}) {
-	if c != nil && !realtimeCombineDisabled.Load() {
+	if c != nil && !realtimeCombineDisabled.Load() && realtimeReadsAsBaseApp(c.app) {
 		c.budget = budget
 	}
+}
+
+// realtimeReadsAsBaseApp reports whether the reads of app are those of
+// core.BaseApp. A combined statement doesn't go through app.FindRecordById, so a
+// transaction, or an app that wraps another one and could replace that or any
+// other method, keeps every read on its single statement.
+func realtimeReadsAsBaseApp(app core.App) bool {
+	if app.TxInfo() != nil {
+		return false
+	}
+	switch plain := app.(type) {
+	case *core.BaseApp:
+		return true
+	case interface{ ReadsRecordsAsBaseApp(core.App) bool }:
+		return plain.ReadsRecordsAsBaseApp(app)
+	}
+	return false
 }
 
 func (c *realtimeCombiner) enabled() bool {
@@ -219,10 +234,12 @@ func (c *realtimeCombiner) findAuth(
 	return r.record, nil
 }
 
-// realtimeMemberPredicate is the membership condition of an auth row, with the
-// user id taken from the row instead of a parameter.
-const realtimeMemberPredicate = "EXISTS (SELECT 1 FROM public._tenant_memberships m JOIN public._tenants t ON t.id = m.tenant_id " +
-	"WHERE m.tenant_id = {:tenant} AND m.user_id = [[__rt_want.id]] AND m.status = 'active' AND t.status = 'active')"
+// realtimeMemberPredicate is the membership condition of an auth row: an active
+// member of an active tenant. userID is the SQL expression of the id of the row.
+func realtimeMemberPredicate(userID string) string {
+	return "EXISTS (SELECT 1 FROM public._tenant_memberships m JOIN public._tenants t ON t.id = m.tenant_id " +
+		"WHERE m.tenant_id = {:tenant} AND m.user_id = " + userID + " AND m.status = 'active' AND t.status = 'active')"
+}
 
 // readAuth reads the auth records of one collection and tenant. The requested ids
 // are joined rather than listed, so that every request gets a record of its own,
@@ -245,7 +262,7 @@ func (c *realtimeCombiner) readAuth(batch []*realtimeCombined) error {
 		From(collection.Name, "(VALUES "+strings.Join(values, ",")+") AS {{__rt_want}}([[id]])").
 		AndWhere(dbx.NewExp("[["+collection.Name+".id]] = [[__rt_want.id]]", params))
 	if tenant := batch[0].tenant; tenant != "" {
-		query.AndWhere(dbx.NewExp(realtimeMemberPredicate, dbx.Params{"tenant": tenant}))
+		query.AndWhere(dbx.NewExp(realtimeMemberPredicate("[[__rt_want.id]]"), dbx.Params{"tenant": tenant}))
 	}
 
 	records := []*core.Record{}
@@ -330,7 +347,9 @@ func realtimeRenameParams(query string, params dbx.Params, prefix string, target
 }
 
 // readRules runs every rule query of the batch as its own complete select in one
-// statement. A row comes back only for the selects that found their record.
+// statement. A row "index:value" comes back only for the selects that found their
+// record. It is built as a record query, so that it has the timeout and the lock
+// retry of the single rule queries.
 func (c *realtimeCombiner) readRules(batch []*realtimeCombined) error {
 	params := dbx.Params{}
 	selects := make([]string, len(batch))
@@ -340,27 +359,26 @@ func (c *realtimeCombiner) readRules(batch []*realtimeCombined) error {
 		if err != nil {
 			return err
 		}
-		selects[i] = "SELECT " + index + " AS [[i]], [[q.v]]::text AS [[v]] FROM (" + query + ") AS {{q}}([[v]])"
+		selects[i] = "SELECT '" + index + ":' || [[q.v]]::text AS [[r]] FROM (" + query + ") AS {{q}}([[v]])"
 	}
 
-	ctx, cancel := context.WithTimeout(c.app.Context(), realtimeCombineTimeout)
-	defer cancel()
-
-	var rows []struct {
-		I int    `db:"i"`
-		V string `db:"v"`
-	}
-	err := c.app.ConcurrentDB().
-		NewQuery(strings.Join(selects, " UNION ALL ")).
+	var rows []string
+	err := c.app.RecordQuery(c.collection).
+		Select("[[__rt_rules.r]]").
+		From("(" + strings.Join(selects, " UNION ALL ") + ") AS {{__rt_rules}}").
 		Bind(params).
-		WithContext(ctx).
-		All(&rows)
+		Column(&rows)
 	if err != nil {
 		return err
 	}
 
 	for _, row := range rows {
-		batch[row.I].found, batch[row.I].value = true, row.V
+		index, value, _ := strings.Cut(row, ":")
+		i, err := strconv.Atoi(index)
+		if err != nil || i < 0 || i >= len(batch) {
+			return errors.New("unexpected row of a combined rule statement")
+		}
+		batch[i].found, batch[i].value = true, value
 	}
 	for _, r := range batch {
 		r.answered = true

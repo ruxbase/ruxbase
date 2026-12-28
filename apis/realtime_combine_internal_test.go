@@ -28,7 +28,7 @@ type combinerRun struct {
 
 func newCombinerRun() *combinerRun {
 	r := &combinerRun{
-		c:        newRealtimeCombiner(core.NewBaseApp(core.BaseAppConfig{})),
+		c:        newRealtimeCombiner(core.NewBaseApp(core.BaseAppConfig{}), nil),
 		asked:    map[string]int{},
 		singles:  map[string]int{},
 		combined: func() error { return nil },

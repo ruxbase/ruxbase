@@ -1013,3 +1013,10 @@ func copyFile(src string, dest string) error {
 
 	return nil
 }
+
+// ruxbase: ReadsRecordsAsBaseApp lets a test app combine its realtime reads as
+// the app of a server does. A type that embeds TestApp keeps them one by one.
+func (t *TestApp) ReadsRecordsAsBaseApp(app core.App) bool {
+	self, ok := app.(*TestApp)
+	return ok && self == t
+}
