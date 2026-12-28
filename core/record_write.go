@@ -191,6 +191,9 @@ func (w *requestSave) locked(txApp App) ([]recordReference, error) {
 		return nil, err
 	}
 
+	if err := w.record.refuseUnknown(ops); err != nil {
+		return nil, err
+	}
 	if err := w.check(txApp, row, target, data, ops); err != nil {
 		return nil, err
 	}

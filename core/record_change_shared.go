@@ -8,6 +8,7 @@ package core
 import (
 	"slices"
 	"strconv"
+	"sync"
 	"sync/atomic"
 )
 
@@ -18,6 +19,7 @@ var writeSeq atomic.Uint64
 type writeOutcome struct {
 	rolledBack atomic.Bool // set unless the result of the commit isn't known
 	unknown    atomic.Bool
+	found      sync.Map // the columns for which an unknown write was found stored
 }
 
 // changeMark is one stored column.
@@ -157,7 +159,7 @@ func (m *Record) needsLock(app App) bool {
 // row. txApp must hold its lock, stored returns its values.
 //
 // A write whose transaction wasn't read and whose commit has an unknown result
-// counts as stored if the row no longer has the base value.
+// counts as stored as described for foundStored.
 func (m *Record) copyStores(txApp App, stored func(column string) (any, bool)) (*copyStores, error) {
 	s := m.sharedSet()
 	if s == nil && m.base == nil {
@@ -186,8 +188,7 @@ func (m *Record) copyStores(txApp App, stored func(column string) (any, bool)) (
 				return nil, err
 			}
 		case mark.outcome.unknown.Load():
-			raw, ok := stored(mark.column)
-			done = !ok || !m.equalsBaseValue(txApp, mark.column, raw)
+			done = m.foundStored(txApp, mark, stored)
 		}
 		if !done {
 			continue
@@ -200,6 +201,32 @@ func (m *Record) copyStores(txApp App, stored func(column string) (any, bool)) (
 	}
 
 	return result, nil
+}
+
+// foundStored reports whether a write with an unknown result, of which only the
+// values can tell, counts as stored for the column of mark: if the row no longer
+// has the base value, or a committed save has found that before. So all that the
+// write stored in the column gets the same answer from then on.
+func (m *Record) foundStored(txApp App, mark changeMark, stored func(column string) (any, bool)) bool {
+	if _, ok := mark.outcome.found.Load(mark.column); ok {
+		return true
+	}
+	raw, ok := stored(mark.column)
+	if !ok {
+		return true // the column wasn't read, nothing was found
+	}
+	if m.equalsBaseValue(txApp, mark.column, raw) {
+		return false
+	}
+	if info := mainTxInfo(txApp); info != nil {
+		info.onSettle(func(txErr error) {
+			if txErr == nil {
+				mark.outcome.found.Store(mark.column, true)
+			}
+		})
+	}
+
+	return true
 }
 
 // rowValues returns the values of a locked row for copyStores.

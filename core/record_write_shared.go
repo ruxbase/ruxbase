@@ -292,6 +292,9 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plai
 	if err != nil {
 		return nil, err
 	}
+	if err := record.refuseUnknown(ops); err != nil {
+		return nil, err
+	}
 
 	// a column that another copy has stored shows the stored value
 	for name := range record.pendingModifiers(txApp, others) {
