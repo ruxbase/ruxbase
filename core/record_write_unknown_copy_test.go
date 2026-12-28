@@ -78,3 +78,42 @@ func TestRecordOlderCopyKeepsLostChange(t *testing.T) {
 		}
 	}
 }
+
+// A scoped-role save that selects only another column must not mistake the
+// unselected zero value for a stored unknown-outcome write.
+func TestRecordScopedSaveDoesNotSettleUnselectedUnknownColumn(t *testing.T) {
+	f := newPatchFixture(t)
+	for _, q := range []string{
+		`ALTER TABLE patched DISABLE ROW LEVEL SECURITY`,
+		`GRANT SELECT, UPDATE ON patched TO ` + core.RLSAuthenticatedRole,
+	} {
+		_, err := f.app.NonconcurrentDB().NewQuery(q).Execute()
+		f.must(err)
+	}
+	f.foreign(`title = 'other', n = 50`)
+
+	record := f.find()
+	core.ArmRecordWrite(record)
+	scoped := record.Clone()
+
+	record.Set("title", "mine")
+	f.lostCommit(record, false)
+
+	scoped.Set("n", 77)
+	err := core.RunInScopedTransaction(f.app, core.TransactionScope{Role: core.RLSAuthenticatedRole}, func(tx core.App) error {
+		return tx.Save(scoped)
+	})
+	f.must(err)
+
+	mid := f.find()
+	if got := fmt.Sprintf("%s %d", mid.GetString("title"), mid.GetInt("n")); got != "other 77" {
+		t.Fatalf("after scoped save expected %q, got %q", "other 77", got)
+	}
+
+	f.save(f.app, record)
+
+	stored := f.find()
+	if got := fmt.Sprintf("%s %d", stored.GetString("title"), stored.GetInt("n")); got != "mine 77" {
+		t.Fatalf("after retry save expected %q, got %q", "mine 77", got)
+	}
+}
