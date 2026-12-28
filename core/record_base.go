@@ -42,10 +42,9 @@ type baseWrite struct {
 	ops    []*patchOpID
 	state  atomic.Int32
 
-	row     string          // see [Record.rowKey]
-	writer  opWriter        // empty without a transaction, or if it wasn't read
-	outcome *writeOutcome   // shared with the marks of the write
-	wrote   map[string]bool // the written columns, true without a modifier
+	row     string        // see [Record.rowKey]
+	writer  opWriter      // empty without a transaction, or if it wasn't read
+	outcome *writeOutcome // shared with the marks of the write
 }
 
 const (
@@ -158,8 +157,8 @@ func allOps(modifiers map[string]fieldModifier) []*patchOpID {
 
 // sharesModifiers reports whether a save of the record has to check which of its
 // modifier operations another copy has stored.
-func (m *Record) sharesModifiers(app App) bool {
-	return m.arm != nil && m.arm.shared.Load() && m.isArmRow() && len(m.pendingModifiers(app)) > 0
+func (m *Record) sharesModifiers() bool {
+	return m.arm != nil && m.arm.shared.Load() && m.isArmRow() && len(m.modifiers) > 0
 }
 
 // holdModifiers gives a record without an armed write the state that its
@@ -171,19 +170,21 @@ func (m *Record) holdModifiers() {
 	}
 }
 
-// pendingModifiers returns the modifiers of the record without the operations
-// that it has stored itself (nil fields without others).
-func (m *Record) pendingModifiers(app App) map[string]fieldModifier {
-	if len(m.modifiers) == 0 {
+// pendingModifiers returns the relative modifiers of the record without the
+// operations that it has stored itself (nil fields without others), see
+// [Record.relativeModifiers].
+func (m *Record) pendingModifiers(app App, others *copyStores) map[string]fieldModifier {
+	relative := m.relativeModifiers(app, others)
+	if len(relative) == 0 {
 		return nil
 	}
 
 	applied := m.ownOps(app)
 	result := map[string]fieldModifier{}
-	for name, modifier := range m.modifiers {
+	for name, modifier := range relative {
 		ops, ids := modifier.pending(applied)
 		if len(ops) > 0 {
-			result[name] = fieldModifier{ops: ops, ids: ids, base: modifier.base, over: modifier.over}
+			result[name] = fieldModifier{ops: ops, ids: ids, base: modifier.base, plain: modifier.plain}
 		}
 	}
 
@@ -317,7 +318,6 @@ func (m *Record) copyBase(source *Record) {
 func (m *Record) noteStored(app App, write *recordWrite) {
 	written := write.stored()
 	values := map[string]baseValue{}
-	wrote := map[string]bool{}
 	for name, value := range m.storedValues(written) {
 		sent := privateValue(m.GetRaw(name))
 		if slices.Contains(loginIdentityFields, name) && m.collection.IsAuth() {
@@ -328,8 +328,6 @@ func (m *Record) noteStored(app App, write *recordWrite) {
 			stored = privateValue(write.row.GetRaw(name))
 		}
 		values[name] = baseValue{sent, stored, write.changes[name], write.seq}
-		_, modified := m.modifiers[name]
-		wrote[name] = !modified
 	}
 	// the stored state of another address isn't the base, see loader
 	if write.row != nil && m.collection.IsAuth() && write.row.Email() != m.Email() {
@@ -342,7 +340,7 @@ func (m *Record) noteStored(app App, write *recordWrite) {
 			values[name] = base
 		}
 	}
-	w := &baseWrite{values: values, ops: write.ops, row: m.rowKey(), wrote: wrote}
+	w := &baseWrite{values: values, ops: write.ops, row: m.rowKey()}
 	if mainTxInfo(app) != nil {
 		w.writer = write.writer
 	}

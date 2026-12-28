@@ -380,7 +380,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 					return app.saveRequestRecord(e.App, e.Model, record, withValidations)
 				}
 				if request {
-					shared = record.sharesModifiers(e.App) || record.needsLock(e.App)
+					shared = record.sharesModifiers() || record.needsLock(e.App)
 					plainClaim = record.claimArm()
 				}
 			}
@@ -404,8 +404,8 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 						if record != nil {
 							record.omitUnchangedIdentity(data) // ruxbase
-							record.dropRolledBackBases()
-							written = &recordWrite{columns: data, ops: allOps(record.pendingModifiers(e.App))}
+							ops := allOps(record.pendingModifiers(e.App, nil))
+							written = &recordWrite{columns: data, ops: record.takenOps(e.App, ops, nil)}
 							written.seq = writeSeq.Add(1)
 							if !shared { // else on the locked row, see replaySharedOps
 								written.changes = record.omitBaseValues(e.App, data, nil)
@@ -440,7 +440,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							}
 							var ops []*patchOpID
 							if record != nil {
-								ops = record.opsIn(writeApp, data)
+								ops = record.opsIn(writeApp, data, nil)
 							}
 							var err error
 							// ruxbase: see record_references.go

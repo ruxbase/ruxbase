@@ -166,7 +166,7 @@ func (m *Record) copyChanges(source *Record) {
 //
 // The columns with modifiers that the record hasn't stored yet are kept.
 func (m *Record) omitBaseValues(app App, data map[string]any, others *copyStores) map[string]*patchOpID {
-	pending := m.pendingModifiers(app)
+	pending := m.pendingModifiers(app, others)
 	changes := m.currentChanges()
 	for name, value := range data {
 		if _, ok := pending[name]; ok || !m.tracks(name) || m.chosenByModel(name, value) {
@@ -192,6 +192,19 @@ func (m *Record) nothingToWrite(app App, column string, value any, change *patch
 	}
 
 	return change == nil || !others.replacedAfter(column, base.seq, value)
+}
+
+// leftOut reports whether a save of app is sure to leave the column out: the
+// record has stored its change and has no modifier to apply.
+func (m *Record) leftOut(app App, column string) bool {
+	if !m.isRequestRecord() {
+		return false
+	}
+	change := m.currentChanges()[column]
+	base, _ := m.baseOf(app, column)
+	_, pending := m.pendingModifiers(app, nil)[column]
+
+	return change != nil && base.change == change && !pending
 }
 
 // keepChanges returns a func that puts the current changes back.

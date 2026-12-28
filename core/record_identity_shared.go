@@ -115,7 +115,8 @@ func (m *Record) addOpenWrites(s *sharedWrites) {
 			sent, err := m.driverForm(column, value.sent)
 			row, rowErr := m.driverForm(column, value.stored)
 			if err == nil && rowErr == nil && m.marked(s, column) {
-				marks = append(marks, changeMark{value.change, w.row, column, sent, row, value.seq, w.writer, w.outcome})
+				mark := changeMark{value.change, w.row, column, sent, row, value.seq, w.writer, w.outcome}
+				marks = append(append(marks, mark), m.historyMarks(w.ops, mark)...)
 			}
 		}
 		s.add(marks)
@@ -163,9 +164,10 @@ func (m *Record) share(s *sharedWrites, write *recordWrite, writer opWriter, out
 				stored = form
 			}
 		}
-		marks = append(marks, changeMark{
+		mark := changeMark{
 			write.changes[column], row, column, privateValue(value), privateValue(stored), write.seq, writer, outcome,
-		})
+		}
+		marks = append(append(marks, mark), m.historyMarks(write.ops, mark)...)
 	}
 	s.add(marks)
 }
