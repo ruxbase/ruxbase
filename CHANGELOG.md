@@ -1,5 +1,11 @@
 ## Unreleased
 
+- **Behaviour change:** an update of an auth record writes its email, password, token
+  key and verified state only if the instance changed them. A token key that was
+  replaced since the instance loaded it isn't written again; if the save changes the
+  token key, email or password, a new random key is stored. The verified state is
+  only written for the address that it belongs to. See
+  [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
 - Fixed a `+` or `-` modifier being applied twice, or a change of the same field by
   another request being lost, when a record and its copies were saved.
 - Realtime, replication source: a create or update event could be missed, or carry the

@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 133,
+  "role": "secondary",
+  "candidate": {
+    "commit": "dfddf4410229382ae3358799d18182624a945dd2",
+    "tree": "15b91b2f2f3a168b1e5d886dc2637137a7878e97",
+    "base": "91795d820a58f89509fa91abef37dc28a3f2ff4f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "claude-opus-5-6",
+    "session_id": "af438173d9c9868f0",
+    "invoked_at": "2026-12-28T09:17:14Z"
+  },
+  "independence": {
+    "implementer_session_ids": [
+      "873bc86a-b3fc-437e-ac1f-43e1b3b24930",
+      "adec19969401b34e4"
+    ],
+    "participated_in_implementation": false,
+    "read_only": true
+  },
+  "scope": {
+    "critical": true,
+    "description": "Saves of auth records: which identity columns are written, row lock and role, token keys, verified state, transactions and copies."
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/record_identity_save_test.go",
+    "core/db.go",
+    "core/db_retry.go",
+    "core/db_tx.go",
+    "core/record_identity_base.go",
+    "core/record_identity_copy_test.go",
+    "core/record_identity_save_test.go",
+    "core/record_identity_shared.go",
+    "core/record_identity_state_test.go",
+    "core/record_login_key.go",
+    "core/record_model.go",
+    "core/record_references.go",
+    "core/record_write.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-133/a11-secondary.md",
+      "sha256": "695b221dbff4ba50c14813592351efc52d67abd62710b0f86d8fb352a77a9ee5"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "own probe, 300 random sequences of 60 steps on users and superusers accounts: copies, own changes, key refresh, verified state, armed and partial saves, transactions, savepoints and rollbacks, with a log of every stored version (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, six goroutines with their own instances and copies of one account, six rounds, same log (PostgreSQL 17 and 18; also with the race detector)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, auth, verification, password reset and email change tokens at their HTTP endpoints and file tokens by lookup, after a password, email or key change followed by five kinds of later saves, and after a rollback (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, download of a protected file with a file token before and after a password, email or key change and later saves (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, eleven save patterns of JavaScript hooks (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, crossed account changes of two transactions and of two batch requests: one of them ends with an error after about 1.3 seconds, the other one is stored completely (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, number of attempts of a credential save in and outside of a transaction, plain and armed (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, commit applied by the server while its answer is lost, then later changes and saves of the instance and its copy (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, account saves in a tenant transaction with a scoped role: role and visible tenant rows stay the same, also after a refused save; the tenant write guard still refuses rows of another tenant (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "own probe, batch requests, refused duplicate email, outdated instances saved twice, one time passwords after a password change, row hidden from the scoped role (PostgreSQL 17 and 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./core, the 27 tests of the three new files (PostgreSQL 17; with the race detector 13 of them on PostgreSQL 17 and 14 on PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./core, 109 selected tests of saves, copies, transactions, superusers, OTP and MFA (PostgreSQL 18)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./apis, selected tests of logins, confirmations, token refresh and concurrent updates: 22 on PostgreSQL 17, 17 on PostgreSQL 18",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet of ./core and ./apis, gofmt, and the source hash of docs/COMPATIBILITY.md",
+      "outcome": "pass"
+    },
+    {
+      "command": "full suites on PostgreSQL 17 and 18",
+      "outcome": "not_run",
+      "reason": "not run locally, they are left to the required CI jobs"
+    }
+  ],
+  "findings": [
+    {
+      "id": "S-133-1",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "An instance could hold a token key that was never stored",
+      "detail": "On the earlier commit an instance with an outdated email that was saved twice, or one whose refused email change was taken back, got a generated key that the save left out. The tokens that it issued were refused. The refresh is now decided from the values that the instance knows, and a generated key that isn't stored gives way to the known one. Both reproductions and the outdated password case pass."
+    },
+    {
+      "id": "S-133-2",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "title": "A deadlock in a transaction of the caller was repeated with its locks held",
+      "detail": "On the earlier commit two transactions that changed the same two accounts in the opposite order needed about 20 seconds until one gave up, the merge base about 1.3 seconds. A credential save in a transaction of the caller now makes one attempt, and the same test takes 1.2 seconds. Outside of a transaction the save is still repeated."
+    },
+    {
+      "id": "S-133-3",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "A value set to what the instance already knew is not written",
+      "detail": "If someone else changed the email meanwhile, setting the loaded value again and saving returns no error and keeps the stored value. The instance shows its own value until it is loaded again. This follows from the rule of the change, and docs/COMPATIBILITY.md now tells callers to reload the record before setting a value back."
+    },
+    {
+      "id": "S-133-4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "title": "The row is locked shortly before the statement that changes the key",
+      "detail": "The first lock is weaker than the one that the update of the token key needs, so another transaction that references and then updates the same row can meet it in between. With an artificial delay both saves succeeded after a repeated attempt. In a transaction of the caller one of them would end with an error."
+    },
+    {
+      "id": "S-133-5",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "title": "Several simultaneous confirmations with one password reset token all report success",
+      "detail": "Exactly one password is valid afterwards and the token is refused from then on. The merge base answers in the same way, the handler isn't part of this change. Backlog."
+    }
+  ],
+  "limitations": [
+    "Except for the runs named above, the tests ran without the race detector.",
+    "OAuth2 and MFA logins were reviewed in the source and covered only by selected existing tests, not by own probes.",
+    "Tables with forced row level security for their owner, and cascades with a forced lock order, were not set up.",
+    "Auth collections can't be tenant scoped. The tenant probe combines accounts with rows of a tenant scoped base collection.",
+    "The CI results of this commit were not reviewed for this record."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-133/a11-secondary.md",
+    "sha256": "695b221dbff4ba50c14813592351efc52d67abd62710b0f86d8fb352a77a9ee5"
+  }
+}

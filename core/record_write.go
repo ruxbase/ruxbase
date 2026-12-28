@@ -34,6 +34,7 @@ type recordWrite struct {
 }
 
 type armedWrite struct {
+	once     bool // a credential write in a transaction of the caller
 	app      *BaseApp
 	model    Model
 	record   *Record
@@ -59,7 +60,7 @@ func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record,
 	if shared && writeApp.IsTransactional() {
 		err = write(1) // a retry in the caller's transaction would keep its locks
 	} else {
-		err = baseLockRetry(write, defaultMaxLockRetries)
+		err = retryUnlessOnce(&w.once, write, defaultMaxLockRetries)
 	}
 	if err != nil {
 		record.arm.spent.Store(false)
@@ -70,6 +71,7 @@ func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record,
 	record.lastWrite = w.result
 	w.finish(writeApp, w.result)
 	record.settleIdentity(writeApp, w.result.columns)
+	record.noteStoredIdentity(writeApp, w.result.stored())
 
 	return nil
 }
@@ -108,6 +110,7 @@ func (w *armedWrite) export(app App) (map[string]any, error) {
 	}
 
 	w.record.omitUnchangedIdentity(data)
+	w.record.omitStoredIdentity(app, data)
 
 	return data, nil
 }
@@ -119,7 +122,18 @@ func (w *armedWrite) fast(app App) error {
 	if err != nil {
 		return err
 	}
+	if w.record.changesCredentials(data) {
+		w.once = app.IsTransactional()
+		write := func(txApp App) error { return w.conditional(txApp, data) }
+		return writeCredentialsChecked(app, w.record, w.model, data, write, func() map[string]any {
+			return w.result.stored()
+		})
+	}
 
+	return w.conditional(app, data)
+}
+
+func (w *armedWrite) conditional(app App, data map[string]any) error {
 	conditions, replaced, err := w.conditions(data)
 	if err != nil {
 		return err
@@ -206,6 +220,9 @@ func driverValueOf(collection *Collection, field Field, raw any) (any, error) {
 // update returns the updated row, or nil if no row matched.
 func (w *armedWrite) update(app App, data map[string]any, conditions ...dbx.Expression) (*Record, error) {
 	data = maps.Clone(data)
+	if len(data) == 0 { // every change was left out, a statement needs a column
+		data[idColumn] = w.model.LastSavedPK()
+	}
 
 	// see updateRecordRow: the id in the SET list would block the new references
 	if w.record.collection.IsTenantScoped() && len(data) > 1 {
@@ -287,6 +304,11 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 	if w.record.writesIdentity(data) && row.TokenKey() != w.record.loginKey.expected(txApp) {
 		return nil, ErrRecordChanged
 	}
+	if w.record.changesCredentials(data) {
+		w.record.resolveCredentials(txApp, data, &storedCredentials{
+			row.Email(), row.GetString(FieldNamePassword + ":hash"), row.TokenKey(),
+		})
+	}
 
 	var applied map[*patchOpID]bool
 	if w.shared {
@@ -316,6 +338,7 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 		return nil, nil
 	}
 	w.done(data, replaced, derived, updated)
+	w.record.markSharedWrite(txApp, data)
 	if w.shared {
 		if err := w.record.registerOps(txApp, w.model.TableName(), w.model.LastSavedPK(), ops); err != nil {
 			return nil, err
@@ -417,6 +440,20 @@ func (w *armedWrite) done(data, replaced, derived map[string]any, row *Record) {
 	}
 
 	w.result = &recordWrite{columns: data, replaced: replaced, derived: derived, row: row}
+}
+
+// stored returns the written values as the row has them.
+func (r *recordWrite) stored() map[string]any {
+	if r == nil || r.missing {
+		return nil
+	}
+	values := maps.Clone(r.columns)
+	// the stored value was kept, see update
+	if verified, ok := r.derived[FieldNameVerified]; ok {
+		values[FieldNameVerified] = verified
+	}
+
+	return values
 }
 
 // references returns the relation ids that the written data adds (nil for a
@@ -537,6 +574,9 @@ func (m *Record) loader(result *recordWrite) func() {
 			value, ok := current[name]
 			if ok && sameValue(field, m.GetRaw(name), value) && !sameValue(field, value, result.row.GetRaw(name)) {
 				m.data.Set(name, result.row.GetRaw(name))
+				if m.keepsIdentity() && slices.Contains(loginIdentityFields, name) {
+					m.setCommittedBase(map[string]any{name: identityValue(result.row.GetRaw(name))})
+				}
 			}
 		}
 	}
@@ -546,33 +586,4 @@ func (m *Record) loader(result *recordWrite) func() {
 func (m *Record) markSaved() {
 	m.saved = true
 	m.epoch++
-}
-
-// refreshTokenKeyOnArmedSave refreshes the key if the password or the email
-// differs from the loaded or the stored one, also if the stored key changed.
-func (m *Record) refreshTokenKeyOnArmedSave(stored *Record) {
-	const hash = FieldNamePassword + ":hash"
-
-	original := m.Original()
-	key := m.TokenKey()
-	keyUntouched := key == stored.TokenKey() || key == original.TokenKey()
-	pwChanged := m.GetString(hash) != stored.GetString(hash) || m.GetString(hash) != original.GetString(hash)
-	emailChanged := m.Email() != stored.Email() || m.Email() != original.Email()
-
-	if keyUntouched && (pwChanged || emailChanged) {
-		m.RefreshTokenKey()
-	}
-}
-
-// needsNewTokenKey reports whether a save with IgnoreUnchangedFields changes
-// the password while the loaded token key is no longer the stored one, in which
-// case the key has to be refreshed as for any other password change.
-func (m *Record) needsNewTokenKey(stored *Record) bool {
-	const hash = FieldNamePassword + ":hash"
-
-	original := m.Original()
-
-	return m.ignoreUnchangedFields &&
-		m.TokenKey() == original.TokenKey() && m.TokenKey() != stored.TokenKey() &&
-		m.GetString(hash) != original.GetString(hash) && m.GetString(hash) != stored.GetString(hash)
 }

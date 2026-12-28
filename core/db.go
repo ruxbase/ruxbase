@@ -249,6 +249,7 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 				db = e.App.NonconcurrentDB()
 			}
 
+			var inserted map[string]any // ruxbase: the data of the written row
 			dbErr := baseLockRetry(func(attempt int) error {
 				if m, ok := e.Model.(DBExporter); ok {
 					data, err := m.DBExport(e.App)
@@ -267,12 +268,22 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 
 					// ruxbase: see record_references.go
 					if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
-						return app.insertRecordRow(e.App, e.Model.TableName(), record, data)
+						affected, err := app.insertRecordRow(e.App, e.Model.TableName(), record, data)
+						if affected > 0 {
+							inserted = data
+						}
+						return err
 					}
 
-					_, err = db.Insert(e.Model.TableName(), data).Execute()
+					result, err := db.Insert(e.Model.TableName(), data).Execute()
+					if err != nil {
+						return err
+					}
+					if affected, err := result.RowsAffected(); err == nil && affected > 0 {
+						inserted = data
+					}
 
-					return err
+					return nil
 				}
 
 				return db.Model(e.Model).Insert()
@@ -286,6 +297,7 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 			if record := recordOfModel(e.Model); record != nil && !isForAuxDB {
 				record.markSaved()
 				record.detachArm(e.App) // the inserted row is independent of copies
+				record.noteStoredIdentity(e.App, inserted)
 			}
 
 			return nil
@@ -373,8 +385,9 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			var written map[string]any
 			var settleShared func(written int64) error
 			var affected int64 // of a record write
+			var once bool      // ruxbase: see retryUnlessOnce
 			write := func() error {
-				return baseLockRetry(func(attempt int) error {
+				return retryUnlessOnce(&once, func(attempt int) error {
 					if m, ok := e.Model.(DBExporter); ok {
 						data, err := m.DBExport(e.App)
 						if err != nil {
@@ -388,7 +401,9 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 						if record != nil {
 							record.omitUnchangedIdentity(data) // ruxbase
+							record.omitStoredIdentity(e.App, data)
 							written = data
+							once = e.App.IsTransactional() && record.changesCredentials(data)
 						}
 
 						return writeLoginChecked(e.App, record, e.Model, data, func(writeApp App) error { // ruxbase
@@ -426,7 +441,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							affected, err = result.RowsAffected()
 
 							return err
-						})
+						}, &affected)
 					}
 
 					return db.Model(e.Model).Update()
@@ -464,6 +479,9 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if err == nil && record != nil {
 				record.markSaved()
 				record.settleIdentity(e.App, written)
+				if affected > 0 {
+					record.noteStoredIdentity(e.App, written)
+				}
 				if record.arm != nil && !record.isArmRow() {
 					record.detachArm(e.App)
 				}

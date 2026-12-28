@@ -53,7 +53,10 @@ type Record struct {
 
 	// ruxbase: the changed identity columns of a record guarded by a login (else nil)
 	changedIdentity *store.Store[string, bool]
-	loginKey        *loginKey // shared with the copies
+	loginKey        *loginKey     // shared with the copies
+	identityBase    *identityBase // ruxbase: see record_identity_base.go
+	sharedIdentity  atomic.Value  // ruxbase: *sharedWrites, see record_identity_shared.go
+	generatedKey    string        // ruxbase: a token key generated for an email or password change
 
 	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
 	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
@@ -621,6 +624,7 @@ func (m *Record) PostScan() error {
 	m.originalData = m.FieldsData()
 	// ruxbase: loaded again
 	m.arm, m.modifiers, m.saved, m.derived, m.detached = nil, nil, false, nil, nil
+	m.identityBase, m.sharedIdentity, m.generatedKey = nil, atomic.Value{}, ""
 	if m.changedIdentity != nil {
 		m.changedIdentity = store.New[string, bool](nil)
 		m.loginKey = &loginKey{committed: m.TokenKey()}
@@ -698,6 +702,8 @@ func (m *Record) Fresh() *Record {
 	m.shareModifiers(newRecord)
 	newRecord.setDerived(derived)
 	newRecord.copyIdentityGuard(m)
+	newRecord.copyIdentityBase(m) // ruxbase
+	m.shareIdentityWrites(newRecord)
 
 	return newRecord
 }
@@ -734,6 +740,8 @@ func (m *Record) Clone() *Record {
 	}
 
 	newRecord.copyIdentityGuard(m) // ruxbase: after the data
+	newRecord.copyIdentityBase(m)  // ruxbase
+	m.shareIdentityWrites(newRecord)
 
 	return newRecord
 }
@@ -1565,14 +1573,8 @@ func onRecordSaveExecute(e *RecordEvent) error {
 			// ensure that the token key is regenerated on password change or email change
 			if e.Record.changedIdentity != nil {
 				e.Record.refreshGuardedTokenKey(lastSavedRecord) // ruxbase
-			} else if e.Record.isArmed() {
-				e.Record.refreshTokenKeyOnArmedSave(lastSavedRecord) // ruxbase
-			} else if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
-				(lastSavedRecord.Get(FieldNamePassword) != e.Record.Get(FieldNamePassword) ||
-					lastSavedRecord.Email() != e.Record.Email()) {
-				e.Record.RefreshTokenKey()
-			} else if e.Record.needsNewTokenKey(lastSavedRecord) {
-				e.Record.RefreshTokenKey() // ruxbase
+			} else {
+				e.Record.refreshKeyOfChangedCredentials(e.App) // ruxbase
 			}
 		}
 

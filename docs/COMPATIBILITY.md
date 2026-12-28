@@ -134,7 +134,24 @@ an existing user and to `RevokeUserSession`.
 Every later save of the same record instance or of its clones writes all columns,
 as in PocketBase, and so does `app.Save()` in Go and JS. So does every save in a
 transaction with a scoped role. To change a record that
-others change too, reload it inside a transaction before the change.
+others change too, reload it inside a transaction before the change. The identity
+columns of auth records are an exception.
+
+Every update of an auth record, however it is saved, writes `email`, `password`,
+`tokenKey` and `verified` only if the value differs from the one that the instance
+loaded or last stored itself (a clone keeps that knowledge). A value set to what
+the instance already knew isn't a change, so reload the record before setting a
+value back. A save that changes one of these columns locks the row first. The
+verified state belongs to its address: a save that changes the email also writes
+the instance's verified state, and another change of that state is written only if
+the row has the instance's email. If the stored email or
+password is then replaced, the token key is renewed. A token key that the record
+set itself is stored as it is only while the stored key is still the one that the
+instance knows; otherwise a new random key is stored. The new key is also set in
+the instance. Such a save doesn't fail because another writer changed the account.
+An unsaved email or password change that a record shares with its copies is left
+out of a later save if one of them already stored it and it was replaced since.
+PocketBase writes all columns.
 
 A copy of the record made with `Clone()` or `Fresh()` before that save shares its
 `+` and `-` modifiers. The first save of the record and of each copy, in or
