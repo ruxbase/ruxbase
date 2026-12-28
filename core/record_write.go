@@ -102,7 +102,7 @@ func (w *requestSave) fast(app App) error {
 	if err := w.conditional(app, data); err != nil {
 		return err
 	}
-	if app.IsTransactional() && !w.result.missing {
+	if appTx(app) != nil && !w.result.missing {
 		w.record.markSharedWrite(app, w.result.columns, w.result.row)
 	}
 
@@ -185,24 +185,32 @@ func (w *requestSave) locked(txApp App) ([]recordReference, error) {
 		return nil, err
 	}
 
-	updated, err := w.update(txApp, data)
-	if err != nil {
+	if stored, err := w.store(txApp, data, replaced, derived, ops); err != nil || !stored {
 		return nil, err
-	}
-	if updated == nil { // eg. suppressed by a trigger
-		w.result = &recordWrite{missing: true}
-		return nil, nil
-	}
-	w.done(data, replaced, derived, updated, ops)
-	w.record.markSharedWrite(txApp, w.result.stored(), updated)
-	if w.shared {
-		if err := w.record.registerOps(txApp, w.model.TableName(), w.model.LastSavedPK(), ops); err != nil {
-			return nil, err
-		}
 	}
 
 	// the row is locked, its values are the stored ones
 	return w.references(data, fieldValues(row)), nil
+}
+
+// store writes data to the locked row and registers the write. It returns false
+// if nothing was written, eg. suppressed by a trigger.
+func (w *requestSave) store(txApp App, data, replaced, derived map[string]any, ops []*patchOpID) (bool, error) {
+	updated, err := w.update(txApp, data)
+	if err != nil {
+		return false, err
+	}
+	if updated == nil {
+		w.result = &recordWrite{missing: true}
+		return false, nil
+	}
+	w.done(data, replaced, derived, updated, ops)
+	w.record.markSharedWrite(txApp, w.result.stored(), updated)
+	if !w.shared {
+		return true, nil
+	}
+
+	return true, w.record.registerOps(txApp, w.model.TableName(), w.model.LastSavedPK(), ops)
 }
 
 // lockedData returns the columns to write on the locked row.

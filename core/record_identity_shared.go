@@ -192,7 +192,11 @@ func (m *Record) markSharedWrite(txApp App, data map[string]any, row *Record) {
 		s.add(written, stored, rolledBack)
 	}
 
-	txApp.TxInfo().onSettle(func(txErr error) {
+	info := mainTxInfo(txApp)
+	if info == nil {
+		return
+	}
+	info.onSettle(func(txErr error) {
 		switch {
 		case txErr == nil:
 		case !isUnknownCommitError(txErr):

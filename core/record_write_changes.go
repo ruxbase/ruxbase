@@ -11,6 +11,7 @@ import (
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
 	"github.com/AbdullahZaher/ruxbase/tools/list"
+	"github.com/AbdullahZaher/ruxbase/tools/store"
 )
 
 // export returns the columns that differ from their base.
@@ -97,8 +98,12 @@ func driverValueOf(collection *Collection, field Field, raw any) (any, error) {
 		return raw, nil
 	}
 
-	tmp := NewRecord(collection)
-	tmp.SetRaw(field.GetName(), raw)
+	// not NewRecord, which prepares every field
+	tmp := &Record{
+		collection:   collection,
+		data:         store.New(map[string]any{field.GetName(): raw}),
+		originalData: map[string]any{},
+	}
 
 	return f.DriverValue(tmp)
 }
@@ -184,34 +189,8 @@ func (w *requestSave) replay(txApp App, row *Record, data map[string]any, applie
 	r := &replayed{replaced: map[string]any{}, derived: map[string]any{}}
 
 	for _, field := range w.record.collection.Fields {
-		name := field.GetName()
-		if _, written := data[name]; !written {
-			continue
-		}
-
-		file, isFile := field.(*FileField)
-		modifier, isModified := w.record.modifiers[name]
-		if isModified {
-			pending, ids := modifier.pending(applied)
-			if _, unstored := modifier.pending(own); len(pending) == 0 && len(unstored) > 0 {
-				delete(data, name) // another copy has stored them, keep the stored value
-				continue
-			}
-			isModified = len(pending) > 0
-			for _, op := range pending {
-				target.SetIfFieldExists(op.Key, op.Value)
-			}
-			ops = append(ops, ids...)
-		}
-		if !isModified {
-			target.SetRaw(name, w.record.GetRaw(name))
-		}
-		if isFile && (isModified || !w.plain) {
-			target.SetRaw(name, file.pruneRemoved(target.GetRaw(name), row.GetRaw(name), w.record.GetRaw(name)))
-		}
-
-		if isModified || (isFile && !w.plain) {
-			r.add(w.record, field, row, target)
+		if _, written := data[field.GetName()]; written {
+			ops = append(ops, w.replayColumn(r, field, row, target, data, applied, own)...)
 		}
 	}
 
@@ -220,6 +199,39 @@ func (w *requestSave) replay(txApp App, row *Record, data map[string]any, applie
 	}
 
 	return target, r.replaced, r.derived, ops, nil
+}
+
+// replayColumn puts the value to write in target and returns the applied
+// modifier operations.
+func (w *requestSave) replayColumn(r *replayed, field Field, row, target *Record, data map[string]any, applied, own map[*patchOpID]bool) []*patchOpID {
+	name := field.GetName()
+	file, isFile := field.(*FileField)
+	modifier, isModified := w.record.modifiers[name]
+
+	var ids []*patchOpID
+	if isModified {
+		var pending []RecordPatchOp
+		pending, ids = modifier.pending(applied)
+		if _, unstored := modifier.pending(own); len(pending) == 0 && len(unstored) > 0 {
+			delete(data, name) // another copy has stored them, keep the stored value
+			return nil
+		}
+		isModified = len(pending) > 0
+		for _, op := range pending {
+			target.SetIfFieldExists(op.Key, op.Value)
+		}
+	}
+	if !isModified {
+		target.SetRaw(name, w.record.GetRaw(name))
+	}
+	if isFile && (isModified || !w.plain) {
+		target.SetRaw(name, file.pruneRemoved(target.GetRaw(name), row.GetRaw(name), w.record.GetRaw(name)))
+	}
+	if isModified || (isFile && !w.plain) {
+		r.add(w.record, field, row, target)
+	}
+
+	return ids
 }
 
 func (r *replayed) add(record *Record, field Field, row, target *Record) {
