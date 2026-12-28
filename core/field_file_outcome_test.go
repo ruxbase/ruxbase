@@ -149,3 +149,39 @@ func TestFileFieldCleansUpDefiniteFailures(t *testing.T) {
 		}
 	}
 }
+
+// ruxbase: an auxiliary transaction doesn't delay the write of the record
+func TestFileFieldKeepsFilesOfUnknownOutcomeInAuxTransaction(t *testing.T) {
+	for _, update := range []bool{false, true} {
+		app, proxy, collection := newOutcomeApp(t)
+
+		record := core.NewRecord(collection)
+		record.Set("title", "a")
+		file := setDoc(t, record, "first")
+		reply := "INSERT 0 1\x00"
+		if update {
+			if err := app.Save(record); err != nil {
+				t.Fatal(err)
+			}
+			file, reply = setDoc(t, record, "second"), "UPDATE 1\x00"
+		}
+
+		proxy.DropOnReply("", reply)
+		var saveErr error
+		err := app.AuxRunInTransaction(func(tx core.App) error {
+			saveErr = tx.Save(record)
+			return nil
+		})
+		if err != nil || saveErr == nil || !proxy.Dropped() {
+			t.Fatalf("update=%v: expected a lost reply, got %v (%v)", update, saveErr, err)
+		}
+
+		var stored string
+		if err := app.DB().NewQuery("SELECT doc FROM outcome WHERE id={:id}").Bind(dbx.Params{"id": record.Id}).Row(&stored); err != nil {
+			t.Fatalf("update=%v: expected the record to be committed: %v", update, err)
+		}
+		if stored != file.Name || !storedFileExists(app, record, stored) {
+			t.Fatalf("update=%v: the committed record references a missing file %q", update, stored)
+		}
+	}
+}
