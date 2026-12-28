@@ -996,7 +996,7 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 		// Bound full per-client prepare+commit work by the existing database
 		// budget, and wait for every client before advancing the journal.
 		// Never share authorization or prepared frames between clients.
-		// ruxbase: a client that waits for a combined read gives up its slot
+		// ruxbase: a client waiting for a prepare read gives up its slot; a recheck keeps it
 		budget := make(chan struct{}, realtimePrepareBudget(app))
 		deliveries[0].combine.enable(budget)
 		group := new(errgroup.Group)
@@ -1022,8 +1022,8 @@ func realtimeFanOut(app core.App, deliveries []realtimeClientDelivery, fine bool
 	size := clientsChunkSize
 	// The prepare phases share a budget of half the database pool so that a
 	// burst of concurrent prepares cannot starve the writers and the commits.
-	// ruxbase: with fine, the rechecks of the commits and the combined statements
-	// of all events of the batch use the same budget.
+	// ruxbase: with fine, the rechecks of the commits (holding their slots) and
+	// the combined statements of all events of the batch use the same budget.
 	budget := make(chan struct{}, realtimePrepareBudget(app))
 	group := new(errgroup.Group)
 	if fine {

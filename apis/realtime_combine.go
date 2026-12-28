@@ -66,7 +66,8 @@ type realtimeCombiner struct {
 	collection *core.Collection
 	// budget is the connection budget of the fan-out that enabled the combiner,
 	// shared with the other events of the same batch. A caller holds one of its
-	// slots, and gives it up while it waits for a statement of another caller.
+	// slots; prepare reads give it up while waiting for a statement, while
+	// rechecks before queueing keep it.
 	budget chan struct{}
 
 	mu      sync.Mutex

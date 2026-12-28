@@ -204,7 +204,7 @@ subscriber's hook before or after its answer. Because a leader promoted ahead of
 it also holds a slot, its wait ends with running statements. For a single event,
 nothing except the recheck's own statement lies between that check and queueing;
 in a batch of events, prepared messages wait for the other events' preparation
-(and for a connection slot before commit) as before. A change committed while a
+as before, and the commit now takes a connection slot from the shared budget. A change committed while a
 recheck's statement runs may not be seen. Prepare reads (the first identity read
 and the rule check) give up their slot while waiting and discard a combined
 answer that waits more than 50 ms for a connection.
