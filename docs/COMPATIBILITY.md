@@ -136,6 +136,17 @@ as in PocketBase, and so does `app.Save()` in Go and JS. So does every save in a
 transaction with a scoped role. To change a record that
 others change too, reload it inside a transaction before the change.
 
+A copy of the record made with `Clone()` or `Fresh()` before that save shares its
+`+` and `-` modifiers. The first save of the record and of each copy, in or
+outside a transaction, locks the row and applies to the stored value only the
+modifiers that no committed save among them has stored (and the ones added to
+that copy alone), so each is stored once and the changes of others are kept. If
+the transaction of a save is rolled back, a later one applies them. Setting a
+field to another value drops its modifiers, and that value is written. Records
+loaded separately, for example by two requests, share nothing. In a scoped
+transaction the role must be able to read and lock the modified columns, and the
+access rules aren't checked again.
+
 The record of a password, OTP or OAuth2 login of an existing account and of an auth
 refresh is an exception for the `email`, `password`, `tokenKey` and `verified`
 columns. Every save of it and of its copies during the request writes such a column

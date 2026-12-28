@@ -12,6 +12,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
@@ -39,13 +40,18 @@ type armedWrite struct {
 	validate bool
 	result   *recordWrite
 	writeApp App
+	shared   bool // see record_write_shared.go
+	plain    bool // a plain write, only its modifiers are replayed
 }
 
-func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record, validate bool) error {
-	w := &armedWrite{app: app, model: model, record: record, validate: validate, writeApp: writeApp}
+func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record, validate, shared bool) error {
+	w := &armedWrite{app: app, model: model, record: record, validate: validate, writeApp: writeApp, shared: shared}
 
 	err := baseLockRetry(func(int) error {
 		w.result = nil
+		if w.shared {
+			return w.app.writeChecked(writeApp, w.locked)
+		}
 		return w.fast(writeApp)
 	}, defaultMaxLockRetries)
 	if err != nil {
@@ -275,7 +281,15 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 		return nil, ErrRecordChanged
 	}
 
-	target, replaced, derived, err := w.replay(txApp, row, data)
+	var xid string
+	var applied map[*patchOpID]bool
+	if w.shared {
+		if xid, applied, err = w.record.appliedOps(txApp); err != nil {
+			return nil, err
+		}
+	}
+
+	target, replaced, derived, ops, err := w.replay(txApp, row, data, applied)
 	if err != nil {
 		return nil, err
 	}
@@ -295,6 +309,9 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 		return nil, nil
 	}
 	w.done(data, replaced, derived, updated)
+	if w.shared {
+		w.record.arm.register(ops, xid)
+	}
 
 	// the row is locked, its values are the stored ones
 	return w.references(data, fieldValues(row)), nil
@@ -310,8 +327,9 @@ func fieldValues(record *Record) map[string]any {
 }
 
 // replay applies the changes on top of the stored row and sets the derived
-// values in data.
-func (w *armedWrite) replay(txApp App, row *Record, data map[string]any) (target *Record, replaced, derived map[string]any, err error) {
+// values in data. The modifier operations in applied are already stored, a
+// column without other ones is removed from data. ops are the applied ones.
+func (w *armedWrite) replay(txApp App, row *Record, data map[string]any, applied map[*patchOpID]bool) (target *Record, replaced, derived map[string]any, ops []*patchOpID, err error) {
 	target = row.Clone()
 	replaced, derived = map[string]any{}, map[string]any{}
 	var fields []Field
@@ -325,17 +343,23 @@ func (w *armedWrite) replay(txApp App, row *Record, data map[string]any) (target
 		file, isFile := field.(*FileField)
 		modifier, isModified := w.record.modifiers[name]
 		if isModified {
-			for _, op := range modifier.ops {
+			pending, ids := modifier.pending(applied)
+			if len(pending) == 0 {
+				delete(data, name) // keeps the stored value
+				continue
+			}
+			for _, op := range pending {
 				target.SetIfFieldExists(op.Key, op.Value)
 			}
+			ops = append(ops, ids...)
 		} else {
 			target.SetRaw(name, w.record.GetRaw(name))
 		}
-		if isFile {
+		if isFile && (isModified || !w.plain) {
 			target.SetRaw(name, file.pruneRemoved(target.GetRaw(name), row.GetRaw(name), w.record.GetRaw(name)))
 		}
 
-		if isModified || isFile {
+		if isModified || (isFile && !w.plain) {
 			fields = append(fields, field)
 			replaced[name] = row.GetRaw(name)
 			if !sameValue(field, w.record.GetRaw(name), target.GetRaw(name)) {
@@ -353,14 +377,14 @@ func (w *armedWrite) replay(txApp App, row *Record, data map[string]any) (target
 			}
 		}
 		if data[name], err = driverValueOf(w.record.collection, field, target.GetRaw(name)); err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
 		}
 	}
 	if len(errs) > 0 {
-		return nil, nil, nil, errs
+		return nil, nil, nil, nil, errs
 	}
 
-	return target, replaced, derived, nil
+	return target, replaced, derived, ops, nil
 }
 
 // pruneRemoved drops the names of the files that are no longer stored and the
@@ -423,27 +447,17 @@ func (w *armedWrite) references(data, stored map[string]any) []recordReference {
 func (w *armedWrite) finish(app App, result *recordWrite) {
 	record, arm := w.record, w.record.arm
 
-	previous := map[string]any{}
-	for name, value := range result.derived {
-		previous[name] = record.GetRaw(name)
-		if file, ok := record.collection.Fields.GetByName(name).(*FileField); ok {
-			previous[name] = file.names(previous[name])
-		}
-		record.data.Set(name, value) // keeps the modifiers for a rollback
-	}
-
 	load := record.loader(result)
+	write := record.setStored(app, result.derived)
 
 	if !app.IsTransactional() {
+		record.undone = nil
 		load()
 		return
 	}
 
-	var write *derivedWrite
-	if len(result.derived) > 0 {
-		write = &derivedWrite{derived: result.derived, previous: previous}
-		record.setDerived(write)
-	}
+	undone := new(atomic.Bool)
+	record.undone = undone
 
 	app.TxInfo().OnComplete(func(txErr error) error {
 		if txErr == nil {
@@ -453,9 +467,32 @@ func (w *armedWrite) finish(app App, result *recordWrite) {
 		if write != nil {
 			write.rolledBack.Store(true) // before the arm is released
 		}
+		undone.Store(true)
 		arm.spent.Store(false)
 		return nil
 	})
+}
+
+// setStored puts the stored values of the written columns in the record. In a
+// transaction the returned value restores them on rollback.
+func (m *Record) setStored(app App, derived map[string]any) *derivedWrite {
+	previous := map[string]any{}
+	for name, value := range derived {
+		previous[name] = m.GetRaw(name)
+		if file, ok := m.collection.Fields.GetByName(name).(*FileField); ok {
+			previous[name] = file.names(previous[name])
+		}
+		m.data.Set(name, value) // keeps the modifiers for a rollback
+	}
+
+	if !app.IsTransactional() || len(derived) == 0 {
+		return nil
+	}
+
+	write := &derivedWrite{derived: derived, previous: previous}
+	m.setDerived(write)
+
+	return write
 }
 
 // loader returns a func that shows the stored values of the columns that the

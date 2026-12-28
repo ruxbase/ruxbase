@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Fixed a `+` or `-` modifier being applied twice, or a change of the same field by
+  another request being lost, when a record and its copies were saved.
 - Realtime, replication source: a create or update event could be missed, or carry the
   values from before the update, when it was processed right after the commit. Events are
   now sent after the change is visible to other database sessions.

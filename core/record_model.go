@@ -61,6 +61,7 @@ type Record struct {
 	arm       *recordArm
 	derived   *atomic.Pointer[derivedWrite] // of an open or rolled back transaction
 	modifiers map[string]fieldModifier      // by field name
+	undone    *atomic.Bool                  // the last write of shared modifiers was rolled back
 	lastWrite *recordWrite                  // the result of the armed write
 	saved     bool                          // since it was loaded
 	epoch     int                           // counts the saves and the loads
@@ -666,6 +667,16 @@ func (m *Record) Original() *Record {
 	return newRecord
 }
 
+// copyFieldValue copies a value that a save changes in place, so that the
+// copies of a record can be saved at the same time.
+func copyFieldValue(value any) any {
+	if v, ok := value.(*PasswordFieldValue); ok && v != nil {
+		clone := *v
+		return &clone
+	}
+	return value
+}
+
 // Fresh returns a shallow copy of the current record model populated
 // with its LATEST data state and everything else reset to the defaults
 // (aka. no expand, no unknown fields and with default visibility flags).
@@ -679,10 +690,11 @@ func (m *Record) Fresh() *Record {
 	var fieldName string
 	for _, field := range m.collection.Fields {
 		fieldName = field.GetName()
-		newRecord.SetRaw(fieldName, m.GetRaw(fieldName))
+		newRecord.SetRaw(fieldName, copyFieldValue(m.GetRaw(fieldName)))
 	}
 	// ruxbase: after the data, which would drop the modifiers
 	newRecord.arm, newRecord.modifiers, newRecord.saved = m.arm, m.modifiers, m.saved
+	m.shareModifiers(newRecord)
 	newRecord.setDerived(derived)
 	newRecord.copyIdentityGuard(m)
 
@@ -708,11 +720,12 @@ func (m *Record) Clone() *Record {
 
 	data := m.data.GetAll()
 	for k, v := range data {
-		newRecord.SetRaw(k, v)
+		newRecord.SetRaw(k, copyFieldValue(v))
 	}
 
 	// ruxbase: after the data, which would drop the modifiers
 	newRecord.arm, newRecord.modifiers, newRecord.saved = m.arm, m.modifiers, m.saved
+	m.shareModifiers(newRecord)
 	newRecord.setDerived(derived)
 
 	if m.expand != nil {

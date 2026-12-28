@@ -139,6 +139,10 @@ type recordArm struct {
 	check    RecordWriteCheck
 	spent    atomic.Bool // claimed by a write, released if it fails or is rolled back
 	disarmed atomic.Bool
+
+	shared  atomic.Bool           // the record was copied with its modifiers
+	mu      sync.Mutex            // guards applied
+	applied map[*patchOpID]string // the transaction that stored a modifier operation
 }
 
 // derivedWrite holds the values that a write in a transaction has set on a
@@ -155,7 +159,8 @@ type derivedWrite struct {
 // fieldModifier are the relative modifiers that produced the current value of a field.
 type fieldModifier struct {
 	ops  []RecordPatchOp
-	base any // the stored value from which the current one was computed
+	ids  []*patchOpID // of the ops, the same in all copies of the record
+	base any          // the stored value from which the current one was computed
 }
 
 // ArmRecordWrite makes the next successful save of a freshly loaded record
@@ -382,6 +387,7 @@ func BindRecordPatch(record *Record, base *Record, ops []RecordPatchOp, check Re
 			m.base = base.GetRaw(name)
 		}
 		m.ops = append(m.ops, op)
+		m.ids = append(m.ids, new(patchOpID))
 		modifiers[name] = m
 	}
 	record.modifiers = modifiers
@@ -421,7 +427,8 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 
 	if _, relative := IsRelativeModifier(m.collection, key); ok && relative {
 		ops := append(slices.Clone(old.ops), RecordPatchOp{key, value})
-		m.setModifier(name, &fieldModifier{ops: ops, base: old.base})
+		ids := append(slices.Clone(old.ids), new(patchOpID))
+		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base})
 	}
 	m.settleAgain(pending)
 }
