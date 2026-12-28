@@ -139,9 +139,12 @@ writes it again if it was stored and another writer set that value back. A `+` o
 save that would store it fails until the record is reloaded or the field is set to
 another value (a record that was copied before reads the result instead). The `+` and
 `-` modifiers of the request, and the ones that hooks set on such a record, are
-applied on the value stored at the time of the write. To set a column to a value
-that the record already knows, reload the record first. PocketBase writes all
-columns from the value that the request read.
+applied on the value stored at the time of the write. A modifier that is set on a
+value which a save has stored in a transaction that isn't completed yet stays
+relative to it only if the transaction commits: otherwise that value with its
+modifiers is one plain value again, unless a copy has stored it. To set a column
+to a value that the record already knows, reload the record first. PocketBase
+writes all columns from the value that the request read.
 
 A record that custom code loads itself (eg. `FindRecordById` and `app.Save()` in
 Go or JS) writes all columns in every save, as in PocketBase. To change a record
@@ -155,7 +158,8 @@ the instance already knew isn't a change, so reload the record before setting a
 value back. A save that changes one of these columns locks the row first. The
 verified state belongs to its address: a save that changes the email also writes
 the instance's verified state, and another change of that state is written only if
-the row has the instance's email. If the stored email or
+the row has the instance's email. After a save a request record shows the stored
+verified state only together with the stored email. If the stored email or
 password is then replaced, the token key is renewed. A token key that the record
 set itself is stored as it is only while the stored key is still the one that the
 instance knows; otherwise a new random key is stored. The new key is also set in
@@ -174,8 +178,15 @@ value is written. A copy that is saved as a new record, or as another row, share
 nothing anymore. Records loaded separately, for example by two requests, share
 nothing.
 
+A record and its copies also share their uploads. After a failed or rolled back
+save an uploaded file is removed only if none of their saves can have stored its
+name, and a file that a save has replaced is kept while the row names it. As in
+PocketBase, a validated save refuses the name of an upload that was rolled back.
+
 A save that applies a modifier of the request which no save has stored yet checks
-the update rule of the request again on the locked row, and can be rejected. Other
+the update rule of the request again on the locked row, and can be rejected. So
+does the first save that writes a file column whose stored value isn't the loaded
+one, with or without copies. Other
 later saves aren't checked. So if a copy without one of the modifiers (its field
 was set to another value) is saved before the record, the rule also sees what that
 copy stored, and can reject the save of the record. In a transaction with a scoped
@@ -190,7 +201,11 @@ only if the record changed its value. A save that changes the email, password or
 token key, or sets `verified` to `true`, fails with `400`, and writes nothing, if
 the stored token key was replaced since the record was loaded or last saved by the
 request. Other changes of the verified state don't fail for that reason. A response
-token signed with a replaced token key stays invalid. This doesn't cover a record
+token signed with a replaced token key stays invalid. An email, password or token
+key that the record or a copy has stored and that was replaced since isn't stored
+again; another change of the email or password in that save gets a new random
+token key. A save that changes the email also writes the verified state of the
+record. This doesn't cover a record
 that a hook puts into `e.Record`, nor an account that the same OAuth2 request
 created.
 

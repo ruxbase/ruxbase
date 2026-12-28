@@ -4,6 +4,11 @@
   writes a changed column until it is stored once, so that later saves by hooks keep
   what others changed. Records that custom code loads itself write all columns as before. See
   [concurrent writes](docs/COMPATIBILITY.md#concurrent-writes).
+- Fixed saves of a record and its copies in and around transactions: a modifier on a
+  value of a rolled back save, a modifier or change applied again by a copy saved while
+  the transaction commits, the verified state shown or stored for a changed email, a
+  replaced password or token key stored again by a copy of a login record, the file rule
+  check after a copy, and the removal of an uploaded file that the saved row names.
 - A save that would apply a `+` or `-` modifier again, after a save of it whose result
   is unknown, now fails until the record is reloaded.
 - Fixed the success and error hooks, and the removal of uploaded files, of a record
