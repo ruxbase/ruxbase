@@ -257,6 +257,11 @@ func (f *FileField) ValidateValue(app App, record *Record) error {
 	if record.isArmed() {
 		oldExistingStrings = append(oldExistingStrings, f.toSliceValue(record.Original().GetRaw(f.Name))...)
 	}
+	// ruxbase: and so may a later save of a request record that doesn't change
+	// the files (its write leaves the column out)
+	if record.isRequestRecord() && record.hasBaseValue(f.Name) {
+		oldExistingStrings = append(oldExistingStrings, files...)
+	}
 	existingStrings := list.ToInterfaceSlice(f.extractPlainStrings(files))
 	addedStrings := f.excludeFiles(existingStrings, oldExistingStrings)
 
@@ -367,8 +372,8 @@ func (f *FileField) Intercept(
 			return errors.Join(err, f.afterRecordExecuteFailure(context.Background(), app, record))
 		}
 
-		if record.lastWrite != nil { // ruxbase: an armed write reports what it replaced
-			f.rememberArmedWrite(app, record, uploads)
+		if record.lastWrite != nil { // ruxbase: a request save reports what it wrote
+			f.rememberRequestWrite(app, record, oldValue, uploads)
 		} else {
 			f.rememberFilesToDelete(app, record, oldValue, record.GetRaw(f.Name))
 		}
@@ -570,9 +575,10 @@ func (f *FileField) deleteEmptyRecordDir(app App, record *Record) error {
 	return nil
 }
 
-// ruxbase: rememberArmedWrite marks for deletion the files that an armed
-// write replaced, according to the stored values.
-func (f *FileField) rememberArmedWrite(app App, record *Record, uploads []*filesystem.File) {
+// ruxbase: rememberRequestWrite marks for deletion the files that a save of a
+// request record replaced, according to the stored values (to oldValue for the
+// plain write of a scoped role).
+func (f *FileField) rememberRequestWrite(app App, record *Record, oldValue any, uploads []*filesystem.File) {
 	write := record.lastWrite
 
 	if write.missing {
@@ -587,12 +593,19 @@ func (f *FileField) rememberArmedWrite(app App, record *Record, uploads []*files
 		return
 	}
 
-	if _, ok := write.columns[f.Name]; !ok {
+	_, written := write.columns[f.Name]
+	if !written && len(uploads) == 0 {
 		return // no file was replaced
 	}
 
-	stored := f.toSliceValue(write.row.GetRaw(f.Name))
-	replaced := f.toSliceValue(write.replaced[f.Name])
+	stored, replaced := f.toSliceValue(oldValue), []any(nil)
+	switch {
+	case write.row != nil:
+		stored = f.toSliceValue(write.row.GetRaw(f.Name))
+		replaced = f.toSliceValue(write.replaced[f.Name])
+	case written:
+		stored, replaced = f.toSliceValue(record.GetRaw(f.Name)), stored
+	}
 
 	// the write may have dropped an upload, eg. when the stored value changed
 	pending, _ := record.GetRaw(uploadedFilesPrefix + f.Name).([]*filesystem.File)

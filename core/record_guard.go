@@ -154,6 +154,8 @@ type recordArm struct {
 type derivedWrite struct {
 	derived    map[string]any
 	previous   map[string]any
+	ids        map[string][]*patchOpID // of the modifiers that were applied
+	earlier    *derivedWrite           // the one before in an open transaction
 	rolledBack atomic.Bool
 	mu         sync.Mutex // the concurrent readers of a record
 }
@@ -256,13 +258,16 @@ func (m *Record) settleRolledBack() {
 	write.mu.Lock()
 	defer write.mu.Unlock()
 
-	if m.derived.Load() == nil {
+	if m.derived.Load() != write {
 		return // by another reader
 	}
-	for name, derived := range write.derived {
-		m.restoreDerived(name, derived, write.previous[name])
+	rest := write
+	for ; rest != nil && rest.rolledBack.Load(); rest = rest.earlier {
+		for name, derived := range rest.derived {
+			m.restoreDerived(name, derived, rest.previous[name], rest.ids[name])
+		}
 	}
-	m.derived.Store(nil)
+	m.derived.Store(rest)
 }
 
 // settleAgain settles the values set by an operation during which the write was
@@ -274,7 +279,7 @@ func (m *Record) settleAgain(write *derivedWrite) {
 	}
 }
 
-func (m *Record) restoreDerived(name string, derived, previous any) {
+func (m *Record) restoreDerived(name string, derived, previous any, ids []*patchOpID) {
 	field := m.collection.Fields.GetByName(name)
 	current := m.rawValue(name) // GetRaw would settle again
 	file, isFile := field.(*FileField)
@@ -282,6 +287,10 @@ func (m *Record) restoreDerived(name string, derived, previous any) {
 
 	switch {
 	case isModified && !isFile:
+		// on top of the previous value, unless the modifiers were replaced
+		if len(modifier.ids) >= len(ids) && slices.Equal(modifier.ids[:len(ids)], ids) {
+			modifier.base, modifier.ops = previous, modifier.ops[len(ids):]
+		}
 		m.data.Set(name, m.applyOps(name, modifier))
 	case sameValue(field, current, derived):
 		m.data.Set(name, previous)
@@ -407,6 +416,9 @@ func BindRecordPatch(record *Record, base *Record, ops []RecordPatchOp, check Re
 // The map is copied on write because it is shared with the clones.
 func (m *Record) setModifier(name string, modifier *fieldModifier) {
 	modifiers := maps.Clone(m.modifiers)
+	if modifiers == nil {
+		modifiers = map[string]fieldModifier{}
+	}
 	if modifier == nil {
 		delete(modifiers, name)
 	} else {
@@ -431,13 +443,21 @@ func (m *Record) applySetter(name string, setter SetterFunc, key string, value a
 	m.settle()
 	pending := m.pendingDerived()
 	old, ok := m.modifiers[name]
+	_, relative := IsRelativeModifier(m.collection, key)
+
+	// a modifier that a hook sets on a request record is applied to the stored
+	// value, unless the record has set another value before
+	if relative && !ok && m.isRequestRecord() && m.hasBaseValue(name) {
+		old, ok = fieldModifier{base: m.GetRaw(name)}, true
+	}
 
 	setter(m, value)
 
-	if _, relative := IsRelativeModifier(m.collection, key); ok && relative {
+	if ok && relative {
 		ops := append(slices.Clone(old.ops), RecordPatchOp{key, value})
 		ids := append(slices.Clone(old.ids), new(patchOpID))
 		m.setModifier(name, &fieldModifier{ops: ops, ids: ids, base: old.base})
+		m.holdModifiers()
 	}
 	m.settleAgain(pending)
 }

@@ -3,37 +3,19 @@ package core
 // ruxbase: an update of an auth record keeps the identity columns (see
 // loginIdentityFields) that the instance didn't change.
 //
-// The base of an instance are the values that it knows to be stored: the loaded
-// ones, replaced by the ones of its own committed writes. A write omits the
-// columns that have their base value. If it still changes the email, password or
-// token key, it locks the row and decides on the stored values, so that a token
-// key that was replaced meanwhile isn't stored again.
+// A write omits the columns that have their base value (see record_base.go). If
+// it still changes the email, password or token key, it locks the row and
+// decides on the stored values, so that a token key that was replaced meanwhile
+// isn't stored again.
 //
 // The records guarded by [GuardLoginIdentity] keep their own rules.
 
 import (
 	"database/sql"
 	"errors"
-	"maps"
-	"slices"
-	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 )
-
-// identityBase are the identity values stored by the writes of an instance.
-// The loaded values aren't repeated in it.
-type identityBase struct {
-	committed map[string]any // replaced on change, never modified
-	pending   []*pendingIdentity
-}
-
-// pendingIdentity are the values written by a transaction that isn't completed.
-type pendingIdentity struct {
-	tx         *dbx.Tx
-	values     map[string]any
-	rolledBack *atomic.Bool
-}
 
 // keepsIdentity reports whether the rules of this file apply to the record.
 func (m *Record) keepsIdentity() bool {
@@ -43,19 +25,8 @@ func (m *Record) keepsIdentity() bool {
 // baseValue returns the value of the identity column that the row has, as far
 // as the instance knows, when it is written by app.
 func (m *Record) baseValue(app App, name string) any {
-	if m.identityBase != nil {
-		tx := appTx(app)
-		for _, p := range slices.Backward(m.identityBase.pending) {
-			if value, ok := p.values[name]; ok && p.tx == tx {
-				return value
-			}
-		}
-		if value, ok := m.identityBase.committed[name]; ok {
-			return value
-		}
-	}
-
-	return identityValue(m.originalData[name])
+	base, _ := m.baseOf(app, name)
+	return identityValue(base.stored)
 }
 
 // identityValue returns the database form of the raw value of an identity column.
@@ -64,94 +35,6 @@ func identityValue(raw any) any {
 		return v.Hash
 	}
 	return raw
-}
-
-// copyIdentityBase gives the record the committed base of the source.
-func (m *Record) copyIdentityBase(source *Record) {
-	if source.identityBase != nil {
-		m.identityBase = &identityBase{committed: source.identityBase.committed}
-	}
-}
-
-func (m *Record) setCommittedBase(values map[string]any) {
-	if m.identityBase == nil {
-		m.identityBase = &identityBase{}
-	}
-	committed := maps.Clone(m.identityBase.committed)
-	if committed == nil {
-		committed = map[string]any{}
-	}
-	maps.Copy(committed, values)
-	m.identityBase.committed = committed
-}
-
-// noteStoredIdentity remembers the identity values of data, which app has
-// written to the row, once they are committed.
-func (m *Record) noteStoredIdentity(app App, data map[string]any) {
-	if !m.keepsIdentity() {
-		return
-	}
-
-	values := m.ownValues(data)
-	if len(values) == 0 {
-		return
-	}
-
-	info := mainTxInfo(app)
-	if info == nil {
-		m.setCommittedBase(values)
-		return
-	}
-
-	if m.identityBase == nil {
-		m.identityBase = &identityBase{}
-	}
-	base := m.identityBase
-	p := &pendingIdentity{appTx(app), values, new(atomic.Bool)}
-	base.pending = append(base.pending, p)
-
-	info.onSettle(func(txErr error) {
-		base.pending = slices.DeleteFunc(base.pending, func(other *pendingIdentity) bool { return other == p })
-		if txErr != nil && !isUnknownCommitError(txErr) {
-			p.rolledBack.Store(true)
-		}
-		// the record may have been loaded again meanwhile
-		if txErr == nil && m.identityBase == base {
-			m.setCommittedBase(values)
-		}
-	})
-}
-
-// chosenByModel reports whether value, which a model exports for the column, isn't
-// the one of its record (see [DBExporter]). Such a value is written as it is.
-func (m *Record) chosenByModel(column string, value any) bool {
-	return !areValuesEqual(value, identityValue(m.GetRaw(column)))
-}
-
-// ownValues returns the identity values of data that the record holds, without
-// the ones that only its model chose.
-func (m *Record) ownValues(data map[string]any) map[string]any {
-	values := map[string]any{}
-	for _, name := range loginIdentityFields {
-		if value, ok := data[name]; ok && !m.chosenByModel(name, value) {
-			values[name] = value
-		}
-	}
-
-	return values
-}
-
-// omitStoredIdentity removes from data the identity columns that have their
-// base value.
-func (m *Record) omitStoredIdentity(app App, data map[string]any) {
-	if !m.keepsIdentity() {
-		return
-	}
-	for _, name := range loginIdentityFields {
-		if value, ok := data[name]; ok && !m.chosenByModel(name, value) && areValuesEqual(value, m.baseValue(app, name)) {
-			delete(data, name)
-		}
-	}
 }
 
 // changesCredentials reports whether data writes the email, password, token key
@@ -231,9 +114,8 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 // replacedWrite reports whether value was written by the record or one of its
 // copies, and was replaced since.
 func (m *Record) replacedWrite(app App, column string, value, stored any) bool {
-	return !areValuesEqual(value, stored) &&
-		!areValuesEqual(m.baseValue(app, column), stored) &&
-		m.sharedSet().wrote(column, value)
+	return !areValuesEqual(m.baseValue(app, column), stored) &&
+		m.sharedSet().replaced(column, value, stored)
 }
 
 // resolveVerified decides the verified state together with the email: a new
@@ -331,7 +213,7 @@ func writeCredentialsChecked(
 		if err := write(txApp); err != nil {
 			return err
 		}
-		record.markSharedWrite(txApp, written())
+		record.markSharedWrite(txApp, written(), nil)
 		return nil
 	})
 }

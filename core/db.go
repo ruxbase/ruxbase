@@ -297,7 +297,7 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 			if record := recordOfModel(e.Model); record != nil && !isForAuxDB {
 				record.markSaved()
 				record.detachArm(e.App) // the inserted row is independent of copies
-				record.noteStoredIdentity(e.App, inserted)
+				record.noteStored(e.App, inserted, nil, nil)
 			}
 
 			return nil
@@ -370,15 +370,19 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if !isForAuxDB {
 				record = recordOfModel(e.Model)
 			}
-			var plainClaim, shared bool
+			// a request record: see record_write.go. A scoped role keeps the plain
+			// statement, with the same columns.
+			var plainClaim, shared, request bool
+			var ops []*patchOpID // stored by the plain write
 			if record != nil {
 				record.lastWrite = nil
-				shared = record.writesSharedOps() // before the claim
-				if record.claimArm() {
-					if !isRoleScoped(e.App) {
-						return app.updateArmedRecord(e.App, e.Model, record, withValidations, shared)
-					}
-					plainClaim = true // the plain write spends the arm too
+				request = record.isRequestRecord()
+				if request && !isRoleScoped(e.App) {
+					return app.saveRequestRecord(e.App, e.Model, record, withValidations)
+				}
+				if request {
+					shared = record.sharesModifiers(e.App) || record.sharedSet() != nil
+					plainClaim = record.claimArm()
 				}
 			}
 
@@ -401,7 +405,8 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 						if record != nil {
 							record.omitUnchangedIdentity(data) // ruxbase
-							record.omitStoredIdentity(e.App, data)
+							record.omitBaseValues(e.App, data)
+							ops = allOps(record.pendingModifiers(e.App))
 							written = data
 							once = e.App.IsTransactional() && record.changesCredentials(data)
 						}
@@ -479,8 +484,12 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if err == nil && record != nil {
 				record.markSaved()
 				record.settleIdentity(e.App, written)
+				if request {
+					// the file field removes only the files of written columns
+					record.lastWrite = &recordWrite{columns: written}
+				}
 				if affected > 0 {
-					record.noteStoredIdentity(e.App, written)
+					record.noteStored(e.App, written, nil, ops)
 				}
 				if record.arm != nil && !record.isArmRow() {
 					record.detachArm(e.App)

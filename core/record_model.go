@@ -53,10 +53,10 @@ type Record struct {
 
 	// ruxbase: the changed identity columns of a record guarded by a login (else nil)
 	changedIdentity *store.Store[string, bool]
-	loginKey        *loginKey     // shared with the copies
-	identityBase    *identityBase // ruxbase: see record_identity_base.go
-	sharedIdentity  atomic.Value  // ruxbase: *sharedWrites, see record_identity_shared.go
-	generatedKey    string        // ruxbase: a token key generated for an email or password change
+	loginKey        *loginKey    // shared with the copies
+	base            *recordBase  // ruxbase: see record_base.go
+	sharedIdentity  atomic.Value // ruxbase: *sharedWrites, see record_identity_shared.go
+	generatedKey    string       // ruxbase: a token key generated for an email or password change
 
 	cascadeDelete *cascadeRef // ruxbase: see record_cascade.go
 	cascadeUnset  *cascadeRef // ruxbase: see record_cascade.go
@@ -64,7 +64,6 @@ type Record struct {
 	arm       *recordArm
 	derived   *atomic.Pointer[derivedWrite] // of an open or rolled back transaction
 	modifiers map[string]fieldModifier      // by field name
-	undone    *atomic.Bool                  // the last write of shared modifiers was rolled back
 	detached  *detachedArm                  // see record_write_shared.go
 	lastWrite *recordWrite                  // the result of the armed write
 	saved     bool                          // since it was loaded
@@ -624,7 +623,7 @@ func (m *Record) PostScan() error {
 	m.originalData = m.FieldsData()
 	// ruxbase: loaded again
 	m.arm, m.modifiers, m.saved, m.derived, m.detached = nil, nil, false, nil, nil
-	m.identityBase, m.sharedIdentity, m.generatedKey = nil, atomic.Value{}, ""
+	m.base, m.sharedIdentity, m.generatedKey = nil, atomic.Value{}, ""
 	if m.changedIdentity != nil {
 		m.changedIdentity = store.New[string, bool](nil)
 		m.loginKey = &loginKey{committed: m.TokenKey()}
@@ -702,8 +701,8 @@ func (m *Record) Fresh() *Record {
 	m.shareModifiers(newRecord)
 	newRecord.setDerived(derived)
 	newRecord.copyIdentityGuard(m)
-	newRecord.copyIdentityBase(m) // ruxbase
-	m.shareIdentityWrites(newRecord)
+	newRecord.copyBase(m) // ruxbase
+	m.shareWrites(newRecord)
 
 	return newRecord
 }
@@ -740,8 +739,8 @@ func (m *Record) Clone() *Record {
 	}
 
 	newRecord.copyIdentityGuard(m) // ruxbase: after the data
-	newRecord.copyIdentityBase(m)  // ruxbase
-	m.shareIdentityWrites(newRecord)
+	newRecord.copyBase(m)          // ruxbase
+	m.shareWrites(newRecord)
 
 	return newRecord
 }

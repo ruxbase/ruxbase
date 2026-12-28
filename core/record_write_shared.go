@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/spf13/cast"
@@ -25,20 +24,9 @@ type patchOpID struct{ _ byte }
 
 // shareModifiers is called when the record is copied to clone.
 func (m *Record) shareModifiers(clone *Record) {
-	clone.undone = m.undone
 	if m.arm != nil && len(m.modifiers) > 0 {
 		m.arm.shared.Store(true)
 	}
-}
-
-// writesSharedOps reports whether the save of the record has to check which of
-// its operations are stored. The later saves of a record are plain ones.
-func (m *Record) writesSharedOps() bool {
-	if m.arm == nil || !m.arm.shared.Load() || m.arm.disarmed.Load() || len(m.modifiers) == 0 || !m.isArmRow() {
-		return false
-	}
-
-	return !m.saved || !m.arm.spent.Load() || (m.undone != nil && m.undone.Load())
 }
 
 // rowKey identifies the row that a save of the record writes.
@@ -221,23 +209,28 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 	return nil
 }
 
-// replaySharedOps locks the row and replaces in data of a plain write the values
-// of the modified columns. The returned func must be called, in the same
+// replaySharedOps locks the row for a plain write of a scoped role, leaves out
+// the changes that another copy has stored and replaces in data the values of
+// the modified columns. The returned func must be called, in the same
 // transaction, after the write succeeded, with the number of written rows.
 //
-// A scoped role reads only the modified columns and, as for its other writes,
-// the rules aren't checked again.
+// A scoped role reads only those columns and, as for its other writes, the
+// rules aren't checked again.
 func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data map[string]any, validate bool) (func(written int64) error, error) {
-	modified := slices.Sorted(maps.Keys(record.modifiers))
-	scoped := isRoleScoped(txApp)
-
-	columns := []string{"*"}
-	if scoped {
-		columns = append([]string{idColumn}, modified...)
+	read := map[string]bool{}
+	for name := range record.pendingModifiers(txApp) {
+		read[name] = true
+	}
+	if record.sharedSet() != nil {
+		for name := range data {
+			if record.sharesColumn(name) && !slices.Contains(loginIdentityFields, name) {
+				read[name] = true
+			}
+		}
 	}
 
 	row, err := scanRecord(record.collection, txApp.NonconcurrentDB().
-		Select(columns...).
+		Select(append([]string{idColumn}, slices.Sorted(maps.Keys(read))...)...).
 		From(model.TableName()).
 		AndWhere(dbx.HashExp{idColumn: model.LastSavedPK()}).
 		PostFragment("FOR NO KEY UPDATE").
@@ -245,25 +238,21 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 	if err != nil || row == nil {
 		return nil, err // without a row the write has nothing to do
 	}
+	record.dropReplaced(txApp, data, row)
 
-	applied, err := record.appliedOps(txApp)
+	w := &requestSave{app: app, model: model, record: record, validate: validate, writeApp: txApp, plain: true}
+	w.shared = record.sharesModifiers(txApp)
+	applied, err := w.appliedOps(txApp)
+	if err != nil {
+		return nil, err
+	}
+	_, _, derived, ops, err := w.replay(txApp, row, data, applied)
 	if err != nil {
 		return nil, err
 	}
 
-	w := &armedWrite{app: app, model: model, record: record, validate: validate, writeApp: txApp, plain: true}
-	target, _, derived, ops, err := w.replay(txApp, row, data, applied)
-	if err != nil {
-		return nil, err
-	}
-
-	if check := record.arm.check; check != nil && !scoped && record.arm.appliesBound(ops) {
-		if err := check(txApp, row, target); err != nil {
-			return nil, err
-		}
-	}
-
-	for _, name := range modified {
+	// a column that another copy has stored shows the stored value
+	for name := range record.pendingModifiers(txApp) {
 		if _, written := data[name]; !written && record.collection.Fields.GetByName(name) != nil {
 			derived[name] = row.GetRaw(name)
 		}
@@ -273,21 +262,38 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 		if written == 0 { // eg. suppressed by a trigger
 			return nil
 		}
-		if err := record.registerOps(txApp, model.TableName(), model.LastSavedPK(), ops); err != nil {
-			return err
+		record.markSharedWrite(txApp, data, nil)
+		if w.shared {
+			if err := record.registerOps(txApp, model.TableName(), model.LastSavedPK(), ops); err != nil {
+				return err
+			}
 		}
 
 		write := record.setStored(txApp, derived)
-		undone := new(atomic.Bool)
-		record.undone = undone
-		mainTxInfo(txApp).onSettle(func(txErr error) {
-			if txErr != nil {
-				if write != nil {
+		if write != nil {
+			mainTxInfo(txApp).onSettle(func(txErr error) {
+				if txErr != nil {
 					write.rolledBack.Store(true)
 				}
-				undone.Store(true)
-			}
-		})
+			})
+		}
 		return nil
 	}, nil
+}
+
+// appliedOps returns the modifier operations that are stored already. txApp must
+// hold the row lock.
+func (w *requestSave) appliedOps(txApp App) (map[*patchOpID]bool, error) {
+	applied := w.record.ownOps(txApp)
+	if !w.shared {
+		return applied, nil
+	}
+
+	others, err := w.record.appliedOps(txApp)
+	if err != nil {
+		return nil, err
+	}
+	maps.Copy(others, applied)
+
+	return others, nil
 }
