@@ -187,6 +187,19 @@ this does not guarantee that the client has received the bytes on the network.
 A failed single-row worker discards the affected connection rather than silently
 advancing its delivery cursor. No public protocol or replay limit is changed.
 
+The identity reads and rule checks of the subscribers of one record event that
+wait at the same time are sent to PostgreSQL as one statement (at most 32 reads
+in a statement and two statements per event). Each subscriber keeps its own
+complete query, with its own identity, request values, rule, tenant and record,
+and gets only its own answer; nothing is cached and nothing is kept after the
+event. A read is answered only by a statement that started after it was asked
+for, so the check before queueing sees a change committed before it. If a
+combined statement fails, each of its reads runs on its own, with the usual
+error handling. Up to 64 subscribers of an event are served at once within the
+same database connection budget as before. Deletes, replay, subscription
+filters, enrich and expand reads, and reads in a transaction or through an app
+that wraps another one are not combined.
+
 Clients reconnecting to `GET /api/realtime` may supply a `Last-Event-ID` header or `?lastEventId=` query parameter:
 
 - **No pre-auth or pre-subscription replay:** During `GET /api/realtime`, the server validates the cursor format and age before sending `PB_CONNECT`, and never replays record events before `POST /api/realtime` completes authentication, tenant binding, and subscription registration.
