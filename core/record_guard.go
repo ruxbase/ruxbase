@@ -141,7 +141,7 @@ func (m *Record) resolveGuarded(app App, data map[string]any, others *copyStores
 		value, ok := data[column]
 		current, _ := stored.value(column)
 		return ok && !m.chosenByModel(column, value) &&
-			(others.replaced(column, value, current) || m.replacedOwnWrite(app, column, value, current))
+			(m.replacedWrite(app, column, value, current, others) || m.replacedOwnWrite(app, column, value, current))
 	}
 
 	dropped, changed := false, false

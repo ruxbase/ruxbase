@@ -28,17 +28,20 @@ type accountState struct {
 	emails          []string
 	pairs           map[accountPair]bool // the ones that somebody stored
 	stored          map[int]bool         // the changes that were stored
+	emailBy         int                  // the instance that stored the email, or -1
 }
 
 func (s accountState) clone() accountState {
 	return accountState{
 		s.password, s.email, slices.Clone(s.passwords), slices.Clone(s.emails), maps.Clone(s.pairs), maps.Clone(s.stored),
+		s.emailBy,
 	}
 }
 
 type accountChange struct {
 	id    int
 	value string
+	again bool // an address that was stored before
 }
 
 type accountInstance struct {
@@ -96,7 +99,7 @@ func (m *accountModel) stored(password, email string) {
 		s.password, s.passwords = password, append(s.passwords, password)
 	}
 	if email != "" {
-		s.email, s.emails = email, append(s.emails, email)
+		s.email, s.emails, s.emailBy = email, append(s.emails, email), -1
 	}
 }
 
@@ -117,6 +120,15 @@ func (m *accountModel) save(app core.App, i int) {
 	// the pair that this save could have stored
 	m.state.pairs[accountPair{address, verified}] = true
 	password, email := "", ""
+	// an earlier address that is set again is stored, or left out if the
+	// instance doesn't know the current one
+	if in.email.again && !m.state.stored[in.email.id] && m.state.emailBy != i {
+		row, err := app.FindRecordById("users", m.id)
+		m.f.must(err)
+		if row.Email() != in.email.value {
+			in = &accountInstance{record: in.record, password: in.password}
+		}
+	}
 	if in.password.id != 0 && !m.state.stored[in.password.id] {
 		password, m.state.stored[in.password.id] = in.password.value, true
 	}
@@ -124,10 +136,27 @@ func (m *accountModel) save(app core.App, i int) {
 		email, m.state.stored[in.email.id] = in.email.value, true
 	}
 	m.stored(password, email)
+	if email != "" {
+		m.state.emailBy = i
+	}
 	m.observe(app)
 	if in.record.Verified() && !m.state.pairs[accountPair{in.record.Email(), true}] {
 		m.failf("the instance %d shows %q as verified", i, in.record.Email())
 	}
+}
+
+// setEarlier sets an address that was stored before, the original one too.
+func (m *accountModel) setEarlier(i int) {
+	in := m.instances[i]
+	email := m.state.emails[m.rnd.Intn(len(m.state.emails))]
+	if email == in.record.Email() {
+		return
+	}
+	m.ids++
+	in.email = accountChange{m.ids, email, true}
+	in.record.SetEmail(email)
+	in.record.SetVerified(false)
+	m.logf("email again %d %s", i, email)
 }
 
 // other changes the account through another instance.
@@ -158,15 +187,15 @@ func (m *accountModel) step(app core.App, depth int) {
 	m.t.Helper()
 	i := m.rnd.Intn(len(m.instances))
 	in := m.instances[i]
-	switch m.rnd.Intn(10) {
+	switch m.rnd.Intn(11) {
 	case 0:
 		m.ids++
-		in.password = accountChange{m.ids, fmt.Sprintf("Own!password-%d", m.ids)}
+		in.password = accountChange{id: m.ids, value: fmt.Sprintf("Own!password-%d", m.ids)}
 		in.record.SetPassword(in.password.value)
 		m.logf("password %d %s", i, in.password.value)
 	case 1:
 		m.ids++
-		in.email = accountChange{m.ids, fmt.Sprintf("own%d@example.com", m.ids)}
+		in.email = accountChange{id: m.ids, value: fmt.Sprintf("own%d@example.com", m.ids)}
 		in.record.SetEmail(in.email.value)
 		in.record.SetVerified(false)
 		m.logf("email %d %s", i, in.email.value)
@@ -182,6 +211,8 @@ func (m *accountModel) step(app core.App, depth int) {
 		m.save(app, i)
 	case 6:
 		m.other(app)
+	case 7:
+		m.setEarlier(i)
 	default:
 		if depth == 2 {
 			return
@@ -225,7 +256,7 @@ func TestRecordSaveModelCredentials(t *testing.T) {
 		m := &accountModel{t: t, f: f, rnd: rnd, id: id, kind: kinds[seed%len(kinds)]}
 		m.state = accountState{
 			password: password, email: email, passwords: []string{password}, emails: []string{email},
-			pairs: map[accountPair]bool{{email, false}: true}, stored: map[int]bool{},
+			pairs: map[accountPair]bool{{email, false}: true}, stored: map[int]bool{}, emailBy: -1,
 		}
 		r, err := f.app.FindRecordById("users", id)
 		f.must(err)
@@ -243,18 +274,20 @@ func TestRecordSaveModelCredentials(t *testing.T) {
 				err := core.RunInScopedTransaction(f.app, core.TransactionScope{Role: core.RLSAuthenticatedRole}, func(tx core.App) error {
 					i := rnd.Intn(len(m.instances))
 					in := m.instances[i]
-					switch rnd.Intn(4) {
+					switch rnd.Intn(5) {
 					case 0:
 						m.ids++
-						in.password = accountChange{m.ids, fmt.Sprintf("Own!password-%d", m.ids)}
+						in.password = accountChange{id: m.ids, value: fmt.Sprintf("Own!password-%d", m.ids)}
 						in.record.SetPassword(in.password.value)
 						m.logf("password %d %s", i, in.password.value)
 					case 1:
 						m.ids++
-						in.email = accountChange{m.ids, fmt.Sprintf("own%d@example.com", m.ids)}
+						in.email = accountChange{id: m.ids, value: fmt.Sprintf("own%d@example.com", m.ids)}
 						in.record.SetEmail(in.email.value)
 						in.record.SetVerified(false)
 						m.logf("email %d %s", i, in.email.value)
+					case 3:
+						m.setEarlier(i)
 					case 2:
 						if len(m.instances) < 3 {
 							c := *in

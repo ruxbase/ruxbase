@@ -121,6 +121,11 @@ func (c *copyStores) replacedAfter(column string, baseSeq uint64, value any) boo
 	return ok && mark.seq > baseSeq && !areValuesEqual(mark.value, value)
 }
 
+// writtenAfter reports whether a copy stored the column after the base one.
+func (c *copyStores) writtenAfter(column string, baseSeq uint64) bool {
+	return c != nil && c.latest[column].seq > baseSeq
+}
+
 // replaced reports whether the value was written and the row doesn't have it
 // anymore.
 func (c *copyStores) replaced(column string, value, stored any) bool {

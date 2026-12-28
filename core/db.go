@@ -459,7 +459,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							}
 
 							return err
-						}, &affected)
+						}, &affected, written)
 					}
 
 					return db.Model(e.Model).Update()
