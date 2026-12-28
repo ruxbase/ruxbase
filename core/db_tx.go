@@ -125,6 +125,8 @@ func (app *BaseApp) runInTransactionWithContext(ctx context.Context, db dbx.Buil
 			childTxApp.txInfo.mu.Lock()
 			app.txInfo.afterFuncs = append(app.txInfo.afterFuncs, childTxApp.txInfo.afterFuncs...)
 			childTxApp.txInfo.afterFuncs = nil
+			app.txInfo.settles = append(app.txInfo.settles, childTxApp.txInfo.settles...) // ruxbase
+			childTxApp.txInfo.settles = nil
 			childTxApp.txInfo.mu.Unlock()
 			app.txInfo.mu.Unlock()
 		}
@@ -239,7 +241,8 @@ type TxAppInfo struct {
 	completed   atomic.Bool // ruxbase: the after callbacks have started
 	reload      func()      // ruxbase: collections reload that runs before the after callbacks
 	afterFuncs  []func(txErr error) error
-	beforeAfter func() // ruxbase: see BeforeComplete
+	settles     []func(txErr error) // ruxbase: see onSettle
+	beforeAfter func()              // ruxbase: see BeforeComplete
 	mu          sync.Mutex
 	isForAuxDB  bool
 	mainFailure *txFailureState
@@ -257,6 +260,16 @@ func (a *TxAppInfo) OnComplete(fn func(txErr error) error) {
 	defer a.mu.Unlock()
 
 	a.afterFuncs = append(a.afterFuncs, fn)
+}
+
+// ruxbase: onSettle registers a step that keeps the state of records current. It
+// runs when the transaction ends (or its savepoint is rolled back), before all
+// OnComplete callbacks, so that they see that state.
+func (a *TxAppInfo) onSettle(fn func(txErr error)) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.settles = append(a.settles, fn)
 }
 
 // ruxbase: BeforeComplete registers a function that is called after the
@@ -292,6 +305,12 @@ func (a *TxAppInfo) runAfterFuncs(txErr error) error {
 		a.reload()
 		a.reload = nil
 	}
+
+	// ruxbase: see onSettle
+	for _, settle := range a.settles {
+		settle(txErr)
+	}
+	a.settles = nil
 
 	var errs []error
 

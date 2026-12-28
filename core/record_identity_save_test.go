@@ -609,8 +609,9 @@ func TestRecordSaveAfterShownValues(t *testing.T) {
 	}
 }
 
-func TestRecordSaveScopedRole(t *testing.T) {
-	f := newIdentityFixture(t, "users")
+// grantScoped lets the authenticated role write the users, without policies.
+func (f *identityFixture) grantScoped() {
+	f.t.Helper()
 	for _, q := range []string{
 		"ALTER TABLE users DISABLE ROW LEVEL SECURITY",
 		"GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + core.RLSAuthenticatedRole,
@@ -620,6 +621,11 @@ func TestRecordSaveScopedRole(t *testing.T) {
 		_, err := f.app.NonconcurrentDB().NewQuery(q).Execute()
 		f.must(err)
 	}
+}
+
+func TestRecordSaveScopedRole(t *testing.T) {
+	f := newIdentityFixture(t, "users")
+	f.grantScoped()
 	r := f.load()
 	old := f.tokens(r)
 	scope := core.TransactionScope{Role: core.RLSAuthenticatedRole}

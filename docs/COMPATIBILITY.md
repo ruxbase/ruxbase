@@ -139,8 +139,12 @@ columns of auth records are an exception.
 
 Every update of an auth record, however it is saved, writes `email`, `password`,
 `tokenKey` and `verified` only if the value differs from the one that the instance
-loaded or last stored itself (a clone keeps that knowledge). A save that changes
-the email, password or token key locks the row first. If the stored email or
+loaded or last stored itself (a clone keeps that knowledge). A value set to what
+the instance already knew isn't a change, so reload the record before setting a
+value back. A save that changes one of these columns locks the row first. The
+verified state belongs to its address: a save that changes the email also writes
+the instance's verified state, and another change of that state is written only if
+the row has the instance's email. If the stored email or
 password is then replaced, the token key is renewed. A token key that the record
 set itself is stored as it is only while the stored key is still the one that the
 instance knows; otherwise a new random key is stored. The new key is also set in

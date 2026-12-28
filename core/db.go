@@ -385,8 +385,9 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			var written map[string]any
 			var settleShared func(written int64) error
 			var affected int64 // of a record write
+			var once bool      // ruxbase: see retryUnlessOnce
 			write := func() error {
-				return baseLockRetry(func(attempt int) error {
+				return retryUnlessOnce(&once, func(attempt int) error {
 					if m, ok := e.Model.(DBExporter); ok {
 						data, err := m.DBExport(e.App)
 						if err != nil {
@@ -402,6 +403,7 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 							record.omitUnchangedIdentity(data) // ruxbase
 							record.omitStoredIdentity(e.App, data)
 							written = data
+							once = e.App.IsTransactional() && record.changesCredentials(data)
 						}
 
 						return writeLoginChecked(e.App, record, e.Model, data, func(writeApp App) error { // ruxbase

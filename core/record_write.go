@@ -34,6 +34,7 @@ type recordWrite struct {
 }
 
 type armedWrite struct {
+	once     bool // a credential write in a transaction of the caller
 	app      *BaseApp
 	model    Model
 	record   *Record
@@ -59,7 +60,7 @@ func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record,
 	if shared && writeApp.IsTransactional() {
 		err = write(1) // a retry in the caller's transaction would keep its locks
 	} else {
-		err = baseLockRetry(write, defaultMaxLockRetries)
+		err = retryUnlessOnce(&w.once, write, defaultMaxLockRetries)
 	}
 	if err != nil {
 		record.arm.spent.Store(false)
@@ -122,6 +123,7 @@ func (w *armedWrite) fast(app App) error {
 		return err
 	}
 	if w.record.changesCredentials(data) {
+		w.once = app.IsTransactional()
 		write := func(txApp App) error { return w.conditional(txApp, data) }
 		return writeCredentialsChecked(app, w.record, w.model, data, write, func() map[string]any {
 			return w.result.stored()
@@ -584,33 +586,4 @@ func (m *Record) loader(result *recordWrite) func() {
 func (m *Record) markSaved() {
 	m.saved = true
 	m.epoch++
-}
-
-// refreshTokenKeyOnArmedSave refreshes the key if the password or the email
-// differs from the loaded or the stored one, also if the stored key changed.
-func (m *Record) refreshTokenKeyOnArmedSave(stored *Record) {
-	const hash = FieldNamePassword + ":hash"
-
-	original := m.Original()
-	key := m.TokenKey()
-	keyUntouched := key == stored.TokenKey() || key == original.TokenKey()
-	pwChanged := m.GetString(hash) != stored.GetString(hash) || m.GetString(hash) != original.GetString(hash)
-	emailChanged := m.Email() != stored.Email() || m.Email() != original.Email()
-
-	if keyUntouched && (pwChanged || emailChanged) {
-		m.RefreshTokenKey()
-	}
-}
-
-// needsNewTokenKey reports whether a save with IgnoreUnchangedFields changes
-// the password while the loaded token key is no longer the stored one, in which
-// case the key has to be refreshed as for any other password change.
-func (m *Record) needsNewTokenKey(stored *Record) bool {
-	const hash = FieldNamePassword + ":hash"
-
-	original := m.Original()
-
-	return m.ignoreUnchangedFields &&
-		m.TokenKey() == original.TokenKey() && m.TokenKey() != stored.TokenKey() &&
-		m.GetString(hash) != original.GetString(hash) && m.GetString(hash) != stored.GetString(hash)
 }

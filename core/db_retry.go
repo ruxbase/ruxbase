@@ -55,6 +55,25 @@ func execLockRetry(app *BaseApp, maxRetries int) dbx.ExecHookFunc {
 	}
 }
 
+// ruxbase: retryUnlessOnce is baseLockRetry, except that it doesn't retry an
+// op that has set once: a retry inside a transaction of the caller would keep its
+// locks.
+func retryUnlessOnce(once *bool, op func(attempt int) error, maxRetries int) error {
+	var final error
+	err := baseLockRetry(func(attempt int) error {
+		err := op(attempt)
+		if err != nil && *once {
+			final = err
+			return nil
+		}
+		return err
+	}, maxRetries)
+	if final != nil {
+		return final
+	}
+	return err
+}
+
 func baseLockRetry(op func(attempt int) error, maxRetries int) error {
 	attempt := 1
 

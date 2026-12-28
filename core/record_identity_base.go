@@ -114,7 +114,7 @@ func (m *Record) noteStoredIdentity(app App, data map[string]any) {
 	p := &pendingIdentity{appTx(app), values, new(atomic.Bool)}
 	base.pending = append(base.pending, p)
 
-	app.TxInfo().OnComplete(func(txErr error) error {
+	app.TxInfo().onSettle(func(txErr error) {
 		base.pending = slices.DeleteFunc(base.pending, func(other *pendingIdentity) bool { return other == p })
 		if txErr != nil && !isUnknownCommitError(txErr) {
 			p.rolledBack.Store(true)
@@ -123,8 +123,13 @@ func (m *Record) noteStoredIdentity(app App, data map[string]any) {
 		if txErr == nil && m.identityBase == base {
 			m.setCommittedBase(values)
 		}
-		return nil
 	})
+}
+
+// chosenByModel reports whether value, which a model exports for the column, isn't
+// the one of its record (see [DBExporter]). Such a value is written as it is.
+func (m *Record) chosenByModel(column string, value any) bool {
+	return !areValuesEqual(value, identityValue(m.GetRaw(column)))
 }
 
 // omitStoredIdentity removes from data the identity columns that have their
@@ -134,19 +139,19 @@ func (m *Record) omitStoredIdentity(app App, data map[string]any) {
 		return
 	}
 	for _, name := range loginIdentityFields {
-		if value, ok := data[name]; ok && areValuesEqual(value, m.baseValue(app, name)) {
+		if value, ok := data[name]; ok && !m.chosenByModel(name, value) && areValuesEqual(value, m.baseValue(app, name)) {
 			delete(data, name)
 		}
 	}
 }
 
-// changesCredentials reports whether data writes the email, password or token
-// key of a record that the rules of this file apply to.
+// changesCredentials reports whether data writes the email, password, token key
+// or verified state of a record that the rules of this file apply to.
 func (m *Record) changesCredentials(data map[string]any) bool {
 	if !m.keepsIdentity() {
 		return false
 	}
-	for _, name := range []string{FieldNameEmail, FieldNamePassword, FieldNameTokenKey} {
+	for _, name := range loginIdentityFields {
 		if _, ok := data[name]; ok {
 			return true
 		}
@@ -183,28 +188,67 @@ func lockCredentials(txApp App, table string, id any) (*storedCredentials, error
 	return stored, nil
 }
 
-// resolveCredentials sets in data the token key to write on top of the locked
-// values, and removes the email and password that were replaced since the
-// record or one of its copies stored them. A new key is also set in the record,
-// so that the tokens that it issues are valid.
+// resolveCredentials decides on the locked values which identity columns of data
+// are written:
+//   - an email or password that was replaced since the record or one of its
+//     copies stored it is removed;
+//   - the verified state belongs to its address, see resolveVerified;
+//   - the token key is renewed if the stored email or password changes, or if the
+//     key that the caller set was replaced meanwhile, see resolveTokenKey.
 func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *storedCredentials) {
-	shared := m.sharedSet()
-	replaced := func(column string, value, stored any) bool {
-		return !areValuesEqual(value, stored) &&
-			!areValuesEqual(m.baseValue(txApp, column), stored) &&
-			shared.wrote(column, value)
-	}
+	_, hasEmail := data[FieldNameEmail]
+	_, hasPassword := data[FieldNamePassword]
+	_, hasKey := data[FieldNameTokenKey]
 
 	changed := false
 	for column, current := range map[string]string{FieldNameEmail: stored.email, FieldNamePassword: stored.password} {
 		value, ok := data[column]
 		switch {
 		case !ok:
-		case replaced(column, value, current):
+		case !m.chosenByModel(column, value) && m.replacedWrite(txApp, column, value, current):
 			delete(data, column)
 		case !areValuesEqual(value, current):
 			changed = true
 		}
+	}
+
+	m.resolveVerified(data, stored.email)
+
+	if hasEmail || hasPassword || hasKey {
+		m.resolveTokenKey(txApp, data, stored.tokenKey, changed)
+	}
+}
+
+// replacedWrite reports whether value was written by the record or one of its
+// copies, and was replaced since.
+func (m *Record) replacedWrite(app App, column string, value, stored any) bool {
+	return !areValuesEqual(value, stored) &&
+		!areValuesEqual(m.baseValue(app, column), stored) &&
+		m.sharedSet().wrote(column, value)
+}
+
+// resolveVerified decides the verified state together with the email: a new
+// address is written with the state of the instance, another change of the
+// state only if the row has the address of the instance.
+func (m *Record) resolveVerified(data map[string]any, storedEmail string) {
+	if value, ok := data[FieldNameVerified]; ok && m.chosenByModel(FieldNameVerified, value) {
+		return
+	}
+
+	email, written := data[FieldNameEmail]
+	switch {
+	case written && !areValuesEqual(email, storedEmail):
+		data[FieldNameVerified] = m.Verified()
+	case !written && m.Email() != storedEmail:
+		delete(data, FieldNameVerified)
+	}
+}
+
+// resolveTokenKey sets in data the token key to write. A new key is also set in
+// the record, so that the tokens that it issues are valid.
+func (m *Record) resolveTokenKey(txApp App, data map[string]any, stored string, changed bool) {
+	if value, ok := data[FieldNameTokenKey]; ok && m.chosenByModel(FieldNameTokenKey, value) {
+		return
 	}
 
 	key := m.TokenKey()
@@ -212,9 +256,9 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 	generated := key == m.generatedKey
 
 	// a key that the record changed, and not one of a copy that was replaced
-	own := !areValuesEqual(key, base) && !replaced(FieldNameTokenKey, key, stored.tokenKey)
-	if own && key != stored.tokenKey {
-		if areValuesEqual(base, stored.tokenKey) && (changed || !generated) {
+	own := !areValuesEqual(key, base) && !m.replacedWrite(txApp, FieldNameTokenKey, key, stored)
+	if own && key != stored {
+		if areValuesEqual(base, stored) && (changed || !generated) {
 			data[FieldNameTokenKey] = key
 			return
 		}
@@ -224,6 +268,11 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 
 	if !changed {
 		delete(data, FieldNameTokenKey)
+		// a generated key that isn't stored gives way to the known one, which
+		// issues no usable token if it was replaced
+		if known, ok := base.(string); ok && generated && key != stored && key != known {
+			m.SetTokenKey(known)
+		}
 		return
 	}
 
@@ -233,6 +282,22 @@ func (m *Record) resolveCredentials(txApp App, data map[string]any, stored *stor
 	if !own || generated {
 		m.generatedKey = m.TokenKey()
 	}
+}
+
+// refreshKeyOfChangedCredentials generates a new token key if the record changed
+// its email or password, so that the hooks before the write see it. The write
+// decides on the stored values, see resolveCredentials.
+func (m *Record) refreshKeyOfChangedCredentials(app App) {
+	if !areValuesEqual(m.TokenKey(), m.baseValue(app, FieldNameTokenKey)) {
+		return
+	}
+	if areValuesEqual(m.Email(), m.baseValue(app, FieldNameEmail)) &&
+		areValuesEqual(m.GetString(FieldNamePassword+":hash"), m.baseValue(app, FieldNamePassword)) {
+		return
+	}
+
+	m.RefreshTokenKey()
+	m.generatedKey = m.TokenKey()
 }
 
 // writeCredentialsChecked runs write, in a transaction that holds the row, after

@@ -1571,23 +1571,10 @@ func onRecordSaveExecute(e *RecordEvent) error {
 			}
 
 			// ensure that the token key is regenerated on password change or email change
-			key := e.Record.TokenKey() // ruxbase
 			if e.Record.changedIdentity != nil {
 				e.Record.refreshGuardedTokenKey(lastSavedRecord) // ruxbase
-			} else if e.Record.isArmed() {
-				e.Record.refreshTokenKeyOnArmedSave(lastSavedRecord) // ruxbase
-			} else if lastSavedRecord.TokenKey() == e.Record.TokenKey() &&
-				// ruxbase: the hashes, the plain value of a copy can outlive its save
-				(lastSavedRecord.GetString(FieldNamePassword+":hash") != e.Record.GetString(FieldNamePassword+":hash") ||
-					lastSavedRecord.Email() != e.Record.Email()) {
-				e.Record.RefreshTokenKey()
-			} else if e.Record.needsNewTokenKey(lastSavedRecord) {
-				e.Record.RefreshTokenKey() // ruxbase
-			}
-
-			// ruxbase: see resolveCredentials
-			if e.Record.keepsIdentity() && e.Record.TokenKey() != key {
-				e.Record.generatedKey = e.Record.TokenKey()
+			} else {
+				e.Record.refreshKeyOfChangedCredentials(e.App) // ruxbase
 			}
 		}
 

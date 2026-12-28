@@ -4,9 +4,11 @@ package core
 // stored again by one of them after another writer replaced it.
 //
 // The values that they write are kept in a set, which is created only when a
-// record with an unstored email or password change is copied.
+// record with an unstored email or password change is copied, or when the result
+// of a commit is unknown.
 
 import (
+	"maps"
 	"sync"
 	"sync/atomic"
 )
@@ -108,18 +110,30 @@ func (m *Record) shareIdentityWrites(clone *Record) {
 
 // markSharedWrite registers the written values. It must be called by the
 // transaction that holds the row, so that a copy which waits for it sees them.
+//
+// Without copies they are registered only if the result of the commit is unknown:
+// then the record doesn't take them as stored and doesn't write them again over a
+// later value.
 func (m *Record) markSharedWrite(txApp App, data map[string]any) {
-	s := m.sharedSet()
-	if s == nil || len(data) == 0 {
+	if !m.keepsIdentity() || len(data) == 0 {
 		return
 	}
 
 	rolledBack := new(atomic.Bool)
-	s.add(data, rolledBack)
-	txApp.TxInfo().OnComplete(func(txErr error) error {
-		if txErr != nil && !isUnknownCommitError(txErr) {
+	s := m.sharedSet()
+	if s != nil {
+		s.add(data, rolledBack)
+	}
+
+	written := maps.Clone(data)
+	txApp.TxInfo().onSettle(func(txErr error) {
+		switch {
+		case txErr == nil:
+		case !isUnknownCommitError(txErr):
 			rolledBack.Store(true)
+		case s == nil:
+			m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
+			m.sharedSet().add(written, rolledBack)
 		}
-		return nil
 	})
 }
