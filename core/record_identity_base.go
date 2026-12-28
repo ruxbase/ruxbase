@@ -92,12 +92,7 @@ func (m *Record) noteStoredIdentity(app App, data map[string]any) {
 		return
 	}
 
-	values := map[string]any{}
-	for _, name := range loginIdentityFields {
-		if value, ok := data[name]; ok {
-			values[name] = value
-		}
-	}
+	values := m.ownValues(data)
 	if len(values) == 0 {
 		return
 	}
@@ -130,6 +125,19 @@ func (m *Record) noteStoredIdentity(app App, data map[string]any) {
 // the one of its record (see [DBExporter]). Such a value is written as it is.
 func (m *Record) chosenByModel(column string, value any) bool {
 	return !areValuesEqual(value, identityValue(m.GetRaw(column)))
+}
+
+// ownValues returns the identity values of data that the record holds, without
+// the ones that only its model chose.
+func (m *Record) ownValues(data map[string]any) map[string]any {
+	values := map[string]any{}
+	for _, name := range loginIdentityFields {
+		if value, ok := data[name]; ok && !m.chosenByModel(name, value) {
+			values[name] = value
+		}
+	}
+
+	return values
 }
 
 // omitStoredIdentity removes from data the identity columns that have their

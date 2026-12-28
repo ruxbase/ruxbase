@@ -435,12 +435,14 @@ func TestRecordSaveModelExport(t *testing.T) {
 		column, value string
 		before        func(f *identityFixture, r *core.Record)
 		stored        func(r *core.Record) string
+		then          string // after the record is saved without the proxy
 	}{
-		"token key":               {"tokenKey", exported, func(*identityFixture, *core.Record) {}, (*core.Record).TokenKey},
-		"token key with password": {"tokenKey", exported, func(_ *identityFixture, r *core.Record) { r.SetPassword(identityPassword2) }, (*core.Record).TokenKey},
-		"email":                   {"email", ownEmail, func(*identityFixture, *core.Record) {}, (*core.Record).Email},
-		// the loaded value, which the record doesn't have anymore
-		"loaded email": {"email", "test@example.com", func(_ *identityFixture, r *core.Record) { r.SetEmail(ownEmail) }, (*core.Record).Email},
+		"token key":               {"tokenKey", exported, func(*identityFixture, *core.Record) {}, (*core.Record).TokenKey, exported},
+		"token key with password": {"tokenKey", exported, func(_ *identityFixture, r *core.Record) { r.SetPassword(identityPassword2) }, (*core.Record).TokenKey, exported},
+		"email":                   {"email", ownEmail, func(*identityFixture, *core.Record) {}, (*core.Record).Email, ownEmail},
+		// the loaded value, which the record doesn't have anymore; its own
+		// address wasn't stored yet
+		"loaded email": {"email", "test@example.com", func(_ *identityFixture, r *core.Record) { r.SetEmail(ownEmail) }, (*core.Record).Email, ownEmail},
 	}
 	for name, s := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -458,6 +460,34 @@ func TestRecordSaveModelExport(t *testing.T) {
 			if got := s.stored(f.loadId(r.Id)); got != s.value {
 				t.Errorf("expected %q, got %q", s.value, got)
 			}
+
+			f.must(f.app.Save(r))
+
+			if got := s.stored(f.loadId(r.Id)); got != s.then {
+				t.Errorf("after the next save: expected %q, got %q", s.then, got)
+			}
 		})
+	}
+}
+
+func TestRecordCopyAfterModelExport(t *testing.T) {
+	const exported = "exported@example.com"
+
+	f := newIdentityFixture(t, "users")
+	r := f.load()
+	r.SetEmail(ownEmail)
+	clone := r.Clone()
+
+	proxy := &exportingProxy{column: "email", value: exported}
+	proxy.SetProxyRecord(r)
+	f.must(f.app.Save(proxy))
+	f.change(r.Id, setOtherEmail)
+
+	// a value that only the model wrote is a new change of the copy
+	clone.SetEmail(exported)
+	f.must(f.app.Save(clone))
+
+	if got := f.loadId(r.Id).Email(); got != exported {
+		t.Errorf("expected %q, got %q", exported, got)
 	}
 }

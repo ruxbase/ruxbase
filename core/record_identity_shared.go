@@ -8,7 +8,6 @@ package core
 // of a commit is unknown.
 
 import (
-	"maps"
 	"sync"
 	"sync/atomic"
 )
@@ -115,17 +114,20 @@ func (m *Record) shareIdentityWrites(clone *Record) {
 // then the record doesn't take them as stored and doesn't write them again over a
 // later value.
 func (m *Record) markSharedWrite(txApp App, data map[string]any) {
-	if !m.keepsIdentity() || len(data) == 0 {
+	if !m.keepsIdentity() {
+		return
+	}
+	written := m.ownValues(data)
+	if len(written) == 0 {
 		return
 	}
 
 	rolledBack := new(atomic.Bool)
 	s := m.sharedSet()
 	if s != nil {
-		s.add(data, rolledBack)
+		s.add(written, rolledBack)
 	}
 
-	written := maps.Clone(data)
 	txApp.TxInfo().onSettle(func(txErr error) {
 		switch {
 		case txErr == nil:
