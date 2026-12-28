@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/router"
 )
@@ -179,6 +180,11 @@ type RequestInfo struct {
 	// ruxbase: when set, a rule check that queries the record also stores here
 	// the row version (xmin) that it judged.
 	RowVersionSink *string `json:"-"`
+
+	// ruxbase: internal. When set, runs the finished rule query of
+	// CanAccessRecord instead of query.Row(result), with the same errors
+	// (realtime combines the checks of one event). Clone doesn't copy it.
+	RuleQueryRunner func(query *dbx.SelectQuery, result any) error `json:"-"`
 }
 
 // HasSuperuserAuth checks whether the current RequestInfo instance
