@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 134,
+  "role": "primary",
+  "candidate": {
+    "commit": "8b842c1bedef5b034545f47c1963a30667f472a3",
+    "tree": "0c37e0e85327b786c98593d2928921d82e319801",
+    "base": "3dfae21a14a6d8425a65ec49235f5c8a4495be32"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini Helium (High)",
+    "session_id": "a11-134-primary-agy-abb6fa92",
+    "invoked_at": "2026-12-28T20:05:59Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/record_later_save_test.go",
+    "apis/record_save_check_test.go",
+    "core/db.go",
+    "core/db_tx.go",
+    "core/export_test.go",
+    "core/field_file.go",
+    "core/field_file_outcome_test.go",
+    "core/field_file_uploads.go",
+    "core/record_base.go",
+    "core/record_cascade.go",
+    "core/record_change.go",
+    "core/record_change_shared.go",
+    "core/record_change_test.go",
+    "core/record_change_unknown_test.go",
+    "core/record_guard.go",
+    "core/record_history.go",
+    "core/record_identity_aux_test.go",
+    "core/record_identity_base.go",
+    "core/record_identity_shared.go",
+    "core/record_login_key.go",
+    "core/record_model.go",
+    "core/record_modifier_unknown.go",
+    "core/record_modifier_unknown_test.go",
+    "core/record_write.go",
+    "core/record_write_aux_test.go",
+    "core/record_write_changes.go",
+    "core/record_write_files_test.go",
+    "core/record_write_history_test.go",
+    "core/record_write_identity_pair_test.go",
+    "core/record_write_later_test.go",
+    "core/record_write_model_files_test.go",
+    "core/record_write_model_identity_test.go",
+    "core/record_write_model_test.go",
+    "core/record_write_model_unknown_test.go",
+    "core/record_write_open_test.go",
+    "core/record_write_settle.go",
+    "core/record_write_shared.go",
+    "core/record_write_test.go",
+    "core/record_write_types_test.go",
+    "core/record_write_unknown_copy_test.go",
+    "core/record_write_upload_test.go",
+    "docs/COMPATIBILITY.md",
+    "docs/contracts/reference.json",
+    "tests/api.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-134/a11-primary.md",
+      "sha256": "ec5e601eb7c22afefadf7a0d3ecffd1a1d0a77a075a1ef723fd27e45bd800368"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go vet -structtag=false ./core/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG17 (127.0.0.1:55437, temp role ruxbase_a11p): go test -count=1 -v ./core -run '^(TestRecordScopedSaveDoesNotSettleUnselectedUnknownColumn|TestRecordOlderCopyKeepsLostChange)$'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG18 (127.0.0.1:55438, temp role ruxbase_a11p): go test -count=1 -race -v ./core -run '^(TestRecordScopedSaveDoesNotSettleUnselectedUnknownColumn|TestRecordOlderCopyKeepsLostChange|TestRecordFoundWriteIsStoredForCopies)$'",
+      "outcome": "pass"
+    },
+    {
+      "command": "TestRecordSaveModelLostAnswers, make test-accept, and ./scripts/sdk-test.sh",
+      "outcome": "not_run",
+      "reason": "Delta re-review of replaySharedOps only; TestRecordSaveModelLostAnswers passed in round 6 on bc6ba51f and full suites are deferred to exact-candidate CI."
+    },
+    {
+      "command": "Standalone probes for A11P-4, A11P-9, and A11P-11",
+      "outcome": "not_run",
+      "reason": "Unchanged open low non-mandatory backlog items outside commit 8b842c1b."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11P-1",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Value set in a rolled back save lost when a modifier was applied on top (resolved in prior rounds, unchanged by 8b842c1b)."
+    },
+    {
+      "id": "A11P-2",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Modifier could be applied twice by a copy saved during commit (resolved in prior rounds, unchanged by 8b842c1b)."
+    },
+    {
+      "id": "A11P-3",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Uploaded file named by a committed row could be deleted by a later failed save (resolved in prior rounds, unchanged by 8b842c1b)."
+    },
+    {
+      "id": "A11P-4",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "With IgnoreUnchangedFields a value set back to the loaded one after a save is not stored (unchanged from base, backlog)."
+    },
+    {
+      "id": "A11P-5",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Missing tests for A11P-1 to A11P-3 (resolved in prior rounds)."
+    },
+    {
+      "id": "A11P-6",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Value below a modifier lost if a copy stored it in a rolled back transaction (resolved in prior rounds, unchanged by 8b842c1b)."
+    },
+    {
+      "id": "A11P-7",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Modifier after a save in a transaction could overwrite a foreign write if a copy had stored the value (resolved in prior rounds, unchanged by 8b842c1b)."
+    },
+    {
+      "id": "A11P-8",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Replaced and removed file uploaded again and left unused (resolved in prior rounds, unchanged by 8b842c1b)."
+    },
+    {
+      "id": "A11P-9",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Value set back before a copy is written over a later value of the record (unchanged from base, documented in docs/COMPATIBILITY.md, backlog)."
+    },
+    {
+      "id": "A11P-10",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "After a lost reply of a single statement, a further modifier on a plain value could overwrite a foreign change (resolved in prior rounds, unchanged by 8b842c1b)."
+    },
+    {
+      "id": "A11P-11",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Upload stays unused when saved in a transaction and savepoint that both roll back (no data loss, unchanged by 8b842c1b, backlog)."
+    },
+    {
+      "id": "A11P-12",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Fixed in bc6ba51f and preserved in 8b842c1b: writer's pre-write committed base (baseIn(nil, name)) is recorded in baseWrite.known, recordWrite.known, and changeMark.known; re-verified on PG17 and PG18 (-race)."
+    },
+    {
+      "id": "A11P-13",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Secondary finding S-134-12 fixed in 8b842c1b: lockSharedRow returns selected column map read and replaySharedOps passes (nil, false) for unselected columns so foundStored does not settle unknown-outcome writes against zero values. Verified on PG17 and PG18 (-race)."
+    }
+  ],
+  "limitations": [
+    "Full core, apis, e2e, and SDK suites were not re-executed in this delta session and must pass on exact candidate 8b842c1bedef5b034545f47c1963a30667f472a3 in CI.",
+    "When stored(mark.column) returns (nil, false) in copyStores, foundStored returns true without persisting to mark.outcome.found; this is safe for all current partial-row callers (replaySharedOps, writeCredentialsChecked, resolvePlainGuarded) because none consults others for unselected columns.",
+    "Temporary role ruxbase_a11p required CREATEDB (while remaining NOSUPERUSER NOBYPASSRLS NOCREATEROLE) so tests.NewTestDatabase() can clone per-test template databases.",
+    "As documented in docs/COMPATIBILITY.md, after a save with an unknown result that was not stored, a subsequent write by another actor to the same column causes the unknown change to count as stored.",
+    "Secondary certification covering credentials, authorization, and tenant isolation is independent and required alongside this primary record because critical paths changed.",
+    "This report certifies the exact candidate commit and tree listed above and is not a release, deployment, or production approval."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-134/a11-primary.md",
+    "sha256": "ec5e601eb7c22afefadf7a0d3ecffd1a1d0a77a075a1ef723fd27e45bd800368"
+  }
+}

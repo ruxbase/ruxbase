@@ -15,10 +15,22 @@ var errOutcomeUnknown = errors.New("the outcome of an earlier save of the record
 // modifier operation whose earlier write has an unknown result.
 func (m *Record) refuseUnknownOps(app App) error {
 	for _, modifier := range m.pendingModifiers(app, nil) {
-		for _, op := range modifier.ids {
-			if op != nil && op.unknown.Load() && !m.hasWriter(op) {
-				return errOutcomeUnknown
-			}
+		if err := m.refuseUnknown(modifier.ids); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// refuseUnknown returns an error if one of ops, which a save is about to apply,
+// is of a write with an unknown result. A save on the locked row asks again: it
+// can find the plain value under a modifier stored, which only then makes the
+// modifier one that is applied to the row.
+func (m *Record) refuseUnknown(ops []*patchOpID) error {
+	for _, op := range ops {
+		if op != nil && op.unknown.Load() && !m.hasWriter(op) {
+			return errOutcomeUnknown
 		}
 	}
 

@@ -115,7 +115,9 @@ func (m *Record) addOpenWrites(s *sharedWrites) {
 			sent, err := m.driverForm(column, value.sent)
 			row, rowErr := m.driverForm(column, value.stored)
 			if err == nil && rowErr == nil && m.marked(s, column) {
-				mark := changeMark{value.change, w.row, column, sent, row, value.seq, w.writer, w.outcome}
+				mark := changeMark{
+					value.change, w.row, column, sent, row, value.seq, w.writer, w.outcome, w.known[column],
+				}
 				marks = append(append(marks, mark), m.historyMarks(w.ops, mark)...)
 			}
 		}
@@ -166,6 +168,7 @@ func (m *Record) share(s *sharedWrites, write *recordWrite, writer opWriter, out
 		}
 		mark := changeMark{
 			write.changes[column], row, column, privateValue(value), privateValue(stored), write.seq, writer, outcome,
+			write.known[column],
 		}
 		marks = append(append(marks, mark), m.historyMarks(write.ops, mark)...)
 	}
@@ -176,6 +179,9 @@ func (m *Record) share(s *sharedWrites, write *recordWrite, writer opWriter, out
 // doesn't take it as stored, and doesn't write it again over a later value.
 func (m *Record) shareUnknown(write *recordWrite, writer opWriter, outcome *writeOutcome) {
 	outcome.unknown.Store(true)
+	if write.known == nil {
+		write.known = knownValues(m, write.columns)
+	}
 	m.sharedIdentity.CompareAndSwap(nil, &sharedWrites{})
 	s := m.sharedSet()
 	s.held.Store(true)
@@ -190,6 +196,7 @@ func (m *Record) shareUnknown(write *recordWrite, writer opWriter, outcome *writ
 func (m *Record) markSharedWrite(txApp App, table string, id any, write *recordWrite) error {
 	outcome := &writeOutcome{}
 	var writer opWriter
+	write.known = knownValues(m, write.columns) // before the write is the base
 
 	info := mainTxInfo(txApp)
 	s := m.sharedSet()

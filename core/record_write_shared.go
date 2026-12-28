@@ -241,8 +241,8 @@ func (a *recordArm) register(ops []*patchOpID, row string, writer opWriter) {
 }
 
 // lockSharedRow locks the row and returns the columns that replaySharedOps reads,
-// or nil if there is none.
-func lockSharedRow(txApp App, model Model, record *Record, data map[string]any) (*Record, error) {
+// together with the set of selected column names, or nil if there is no row.
+func lockSharedRow(txApp App, model Model, record *Record, data map[string]any) (*Record, map[string]bool, error) {
 	read := map[string]bool{}
 	for name := range record.modifiers {
 		read[name] = true
@@ -255,12 +255,13 @@ func lockSharedRow(txApp App, model Model, record *Record, data map[string]any) 
 		}
 	}
 
-	return scanRecord(record.collection, txApp.NonconcurrentDB().
+	row, err := scanRecord(record.collection, txApp.NonconcurrentDB().
 		Select(append([]string{idColumn}, slices.Sorted(maps.Keys(read))...)...).
 		From(model.TableName()).
 		AndWhere(dbx.HashExp{idColumn: model.LastSavedPK()}).
 		PostFragment("FOR NO KEY UPDATE").
 		Build())
+	return row, read, err
 }
 
 // replaySharedOps locks the row for a plain write of a scoped role, leaves out
@@ -272,11 +273,17 @@ func lockSharedRow(txApp App, model Model, record *Record, data map[string]any) 
 // rules aren't checked again.
 func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plain *recordWrite, validate bool) (func(App, int64) error, error) {
 	data := plain.columns
-	row, err := lockSharedRow(txApp, model, record, data)
+	row, read, err := lockSharedRow(txApp, model, record, data)
 	if err != nil || row == nil {
 		return nil, err // without a row the write has nothing to do
 	}
-	others, err := record.copyStores(txApp, rowValues(row))
+	stored := func(column string) (any, bool) {
+		if !read[column] {
+			return nil, false
+		}
+		return row.GetRaw(column), true
+	}
+	others, err := record.copyStores(txApp, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -290,6 +297,9 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, plai
 	}
 	_, _, derived, ops, err := w.replay(txApp, row, data, applied)
 	if err != nil {
+		return nil, err
+	}
+	if err := record.refuseUnknown(ops); err != nil {
 		return nil, err
 	}
 

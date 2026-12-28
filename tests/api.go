@@ -315,7 +315,8 @@ func (scenario *ApiScenario) test(t testing.TB) {
 		}
 
 		if noOtherEventsShouldRemain && len(remainingEvents) > 0 {
-			t.Errorf("Missing expected remaining events:\n%#v\nAll triggered app events are:\n%#v", remainingEvents, testApp.EventCalls)
+			// one line: CI shows only the first one of a failure
+			t.Errorf("Missing expected remaining events: %v, all triggered app events: %v", remainingEvents, testApp.EventCalls)
 		}
 
 		if scenario.AfterTestFunc != nil {

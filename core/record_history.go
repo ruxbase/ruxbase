@@ -53,16 +53,19 @@ func (m *Record) relativeModifiers(app App, others *copyStores) map[string]field
 }
 
 // takenOps adds to the applied operations of a write the ids that it takes care
-// of besides them: the plain change of each history, and all the operations of
-// one whose value is written as a plain one.
+// of besides them: the plain change of each history, all the operations of one
+// whose value is written as a plain one and the ones that a copy has stored.
 func (m *Record) takenOps(app App, applied []*patchOpID, others *copyStores) []*patchOpID {
 	relative := m.relativeModifiers(app, others)
 	for name, modifier := range m.modifiers {
 		if modifier.plain.id != nil {
 			applied = append(applied, modifier.plain.id)
 		}
-		if _, ok := relative[name]; !ok {
-			applied = append(applied, modifier.ids...)
+		_, isRelative := relative[name]
+		for _, id := range modifier.ids {
+			if !isRelative || others.has(id) {
+				applied = append(applied, id)
+			}
 		}
 	}
 

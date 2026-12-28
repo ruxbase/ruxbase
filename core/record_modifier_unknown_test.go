@@ -4,6 +4,7 @@ package core_test
 // save, see record_modifier_unknown.go
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -229,4 +230,99 @@ func TestRecordPlainValueUnderModifierWithUnknownResult(t *testing.T) {
 	if n := f.n(); n != 1102 {
 		t.Fatalf("expected 1102, got %d", n)
 	}
+}
+
+// Once a save has found the write with an unknown result stored, the modifiers
+// that were written with its plain value are stored too, for every later save.
+func TestRecordModifiersOfFoundWriteAreStored(t *testing.T) {
+	for _, inTx := range []bool{false, true} {
+		for _, foreign := range []bool{false, true} {
+			t.Run(fmt.Sprintf("in tx %v, foreign %v", inTx, foreign), func(t *testing.T) {
+				f := newUnknownFixture(t, true)
+				record := f.find()
+				core.ArmRecordWrite(record)
+				record.Set("n", 100)
+				record.Set("n+", 1)
+				f.fail(inTx, record)
+				want := 102
+				if foreign {
+					f.exec("UPDATE outcome SET n = n + 1000")
+					want += 1000
+				}
+
+				f.must(f.app.Save(record))
+				record.Set("n+", 1)
+				f.must(f.app.Save(record))
+
+				if n := f.n(); n != want {
+					t.Fatalf("expected %d, got %d", want, n)
+				}
+			})
+		}
+	}
+}
+
+// The same in the transaction of the save that finds the write.
+func TestRecordModifiersOfFoundWriteInTransaction(t *testing.T) {
+	f := newUnknownFixture(t, true)
+	record := f.find()
+	core.ArmRecordWrite(record)
+	record.Set("n", 100)
+	record.Set("n+", 1)
+	f.fail(false, record)
+
+	f.must(f.app.RunInTransaction(func(tx core.App) error {
+		if err := tx.Save(record); err != nil {
+			return err
+		}
+		record.Set("n+", 1)
+		return tx.Save(record)
+	}))
+
+	if n := f.n(); n != 102 {
+		t.Fatalf("expected 102, got %d", n)
+	}
+}
+
+// Once a save of the record has found the write stored, its copies don't write
+// the value again, also if the row has the known value again.
+func TestRecordFoundWriteIsStoredForCopies(t *testing.T) {
+	f := newUnknownFixture(t, true)
+	record := f.find()
+	core.ArmRecordWrite(record)
+	record.Set("n", 100)
+	f.fail(false, record)
+	clone := record.Clone()
+
+	f.must(f.app.Save(record))
+	f.exec("UPDATE outcome SET n = 5")
+	f.must(f.app.Save(clone))
+
+	if n := f.n(); n != 5 {
+		t.Fatalf("expected 5, got %d", n)
+	}
+}
+
+// The plain value under a modifier can be found stored only on the locked row.
+// The modifier is then applied to the row, so a save must not store it again if
+// its earlier write has an unknown result.
+func TestRecordModifierRefusedOnLockedRow(t *testing.T) {
+	f := newUnknownFixture(t, false)
+	record := f.find()
+	core.ArmRecordWrite(record)
+	record.Set("n", 100)
+	f.fail(false, record) // not stored
+	f.exec("UPDATE outcome SET n = n + 1000")
+
+	record.Set("n+", 1)
+	f.proxy.DropOnReply("", "COMMIT\x00")
+	if err := f.app.Save(record); err == nil {
+		t.Fatal("expected the save to fail")
+	}
+	f.exec("SELECT id FROM outcome FOR UPDATE")
+	if n := f.n(); n != 1006 {
+		t.Fatalf("expected the modifier to be stored, got %d", n)
+	}
+
+	f.refused(record)
 }

@@ -29,8 +29,9 @@ type recordWrite struct {
 	row      *Record        // the stored record after the write (nil if unknown)
 	ops      []*patchOpID   // the stored modifier operations
 	changes  map[string]*patchOpID
-	seq      uint64   // see writeSeq
-	writer   opWriter // of the transaction that wrote the row
+	seq      uint64               // see writeSeq
+	writer   opWriter             // of the transaction that wrote the row
+	known    map[string]baseValue // of the writer, see knownValues
 }
 
 type requestSave struct {
@@ -191,6 +192,9 @@ func (w *requestSave) locked(txApp App) ([]recordReference, error) {
 		return nil, err
 	}
 
+	if err := w.record.refuseUnknown(ops); err != nil {
+		return nil, err
+	}
 	if err := w.check(txApp, row, target, data, ops); err != nil {
 		return nil, err
 	}

@@ -134,7 +134,8 @@ is no change. Setting a column back to the loaded or last stored value is writte
 only if a copy has stored another one meanwhile. The identity columns of auth
 records follow the value rules below. If the result of a commit is unknown, the
 next save writes the change only if the row still has the known value, so it
-writes it again if it was stored and another writer set that value back. A `+` or
+writes it again if it was stored and another writer set that value back. Once a
+committed save has found the change stored, it isn't written again. A `+` or
 `-` modifier is never applied twice: if the result of its save is unknown, a later
 save that would store it fails until the record is reloaded or the field is set to
 another value (a record that was copied before reads the result instead). The `+` and

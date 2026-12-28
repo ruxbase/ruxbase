@@ -42,6 +42,8 @@ type baseWrite struct {
 	ops    []*patchOpID
 	state  atomic.Int32
 
+	known map[string]baseValue // see [Record.knownValues]
+
 	row     string        // see [Record.rowKey]
 	writer  opWriter      // empty without a transaction, or if it wasn't read
 	outcome *writeOutcome // shared with the marks of the write
@@ -87,10 +89,27 @@ func (m *Record) tracks(column string) bool {
 
 // baseOf returns the base of the column for a write of app.
 func (m *Record) baseOf(app App, column string) (baseValue, bool) {
+	return m.baseIn(appTx(app), column)
+}
+
+// knownValues returns the committed values of the columns that the instance
+// knows before a write. Whether a write with an unknown result is stored is
+// asked with these values of its writer, by every copy.
+func knownValues[V any](m *Record, columns map[string]V) map[string]baseValue {
+	result := map[string]baseValue{}
+	for name := range columns {
+		base, _ := m.baseIn(nil, name)
+		result[name] = baseValue{sent: privateValue(base.sent), stored: privateValue(base.stored)}
+	}
+
+	return result
+}
+
+// baseIn returns the base of the column as seen by tx (nil for none).
+func (m *Record) baseIn(tx *dbx.Tx, column string) (baseValue, bool) {
 	if m.base == nil {
 		return m.loadedValue(column), false
 	}
-	tx := appTx(app)
 	for _, w := range slices.Backward(m.base.writes) {
 		if value, ok := w.values[column]; ok && w.visible(tx) {
 			return value, true
@@ -136,7 +155,12 @@ func (m *Record) chosenByModel(column string, value any) bool {
 // row has, as far as the instance knows.
 func (m *Record) equalsBase(app App, column string, value any) bool {
 	base, _ := m.baseOf(app, column)
-	for _, raw := range []any{base.stored, base.sent} {
+	return m.equalsValue(column, value, base)
+}
+
+// equalsValue reports whether value, in the database form, is the one of known.
+func (m *Record) equalsValue(column string, value any, known baseValue) bool {
+	for _, raw := range []any{known.stored, known.sent} {
 		if form, err := m.driverForm(column, raw); err == nil && areValuesEqual(value, form) {
 			return true
 		}
@@ -340,7 +364,7 @@ func (m *Record) noteStored(app App, write *recordWrite) {
 			values[name] = base
 		}
 	}
-	w := &baseWrite{values: values, ops: write.ops, row: m.rowKey()}
+	w := &baseWrite{values: values, ops: write.ops, row: m.rowKey(), known: knownValues(m, values)}
 	if mainTxInfo(app) != nil {
 		w.writer = write.writer
 	}
