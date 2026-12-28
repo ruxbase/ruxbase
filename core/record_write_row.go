@@ -12,24 +12,24 @@ import (
 	"github.com/AbdullahZaher/ruxbase/tools/list"
 )
 
-// updateRecordRow writes all data columns of an existing record.
+// updateRecordRow writes all data columns of an existing record and returns the
+// number of written rows.
 //
 // The first statement matches the row only if the values that this save doesn't
 // change are still the stored ones. In that case the unchanged relations need no
 // check, and the unchanged key columns of a tenant scoped table can be left out:
 // its BEFORE UPDATE trigger makes PostgreSQL choose the row lock by the SET
 // list, and with a key column the update would block the new references.
-func (app *BaseApp) updateRecordRow(writeApp App, model Model, record *Record, data map[string]any) error {
+func (app *BaseApp) updateRecordRow(writeApp App, model Model, record *Record, data map[string]any) (int64, error) {
 	table := model.TableName()
 	pk := dbx.HashExp{idColumn: model.LastSavedPK()}
 
 	// a scoped role keeps the statement of an update without the check: all
 	// columns, so that its privileges and policies give the same result
 	if holder, ok := writeApp.(interface{ hasScopedRole() bool }); ok && holder.hasScopedRole() {
-		_, err := app.writeWithReferences(writeApp, table, record.references(data, nil), func(db dbx.Builder) *dbx.Query {
+		return app.writeWithReferences(writeApp, table, record.references(data, nil), func(db dbx.Builder) *dbx.Query {
 			return db.Update(table, data, pk)
 		})
-		return err
 	}
 
 	guarded := newGuardedUpdate(record, data)
@@ -40,7 +40,7 @@ func (app *BaseApp) updateRecordRow(writeApp App, model Model, record *Record, d
 			return db.Update(table, guarded.set, dbx.And(pk, guarded.condition()))
 		})
 		if err != nil || affected > 0 {
-			return err
+			return affected, err
 		}
 	}
 
@@ -49,10 +49,9 @@ func (app *BaseApp) updateRecordRow(writeApp App, model Model, record *Record, d
 	if record.collection.IsTenantScoped() && len(full) > 1 {
 		delete(full, idColumn)
 	}
-	_, err := app.writeWithReferences(writeApp, table, record.references(data, nil), func(db dbx.Builder) *dbx.Query {
+	return app.writeWithReferences(writeApp, table, record.references(data, nil), func(db dbx.Builder) *dbx.Query {
 		return db.Update(table, full, pk)
 	})
-	return err
 }
 
 // guardedUpdate is an update that relies on unchanged stored values.

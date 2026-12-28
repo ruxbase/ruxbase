@@ -2,10 +2,8 @@ package forms
 
 import (
 	"errors"
-	"fmt"
 	"slices"
 
-	"ganigeorgiev.com/pocketbase/dbx"
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/core/validators"
@@ -207,69 +205,43 @@ func (form *RecordUpsert) checkOldPassword(value any) error {
 //
 // This method doesn't perform validations, handle file uploads/deletes or trigger app save events!
 func (form *RecordUpsert) DrySubmit(callback func(txApp core.App, drySavedRecord *core.Record) error) error {
-	isNew := form.record.IsNew()
-
 	clone := form.record.Clone()
 
 	// set an id if it doesn't have already
-	// (the value doesn't matter; it is used only during the manual delete/update rollback)
+	// (the value doesn't matter; it is used only in the rolled back transaction)
 	if clone.IsNew() && clone.Id == "" {
 		clone.Id = "_temp_" + security.PseudorandomString(15)
 	}
 
 	app := form.app.UnsafeWithoutHooks()
 
-	isTransactional := app.IsTransactional()
-	if !isTransactional {
-		return app.RunInTransaction(func(txApp core.App) error {
-			tx, ok := txApp.DB().Unwrap().(*dbx.Tx)
-			if !ok {
-				return errors.New("failed to get transaction db")
-			}
-			defer tx.Rollback()
+	// ruxbase: the writes are in a transaction (a savepoint if the app is
+	// already in one) that is always rolled back, so that nothing is left behind,
+	// eg. the armed write of the record stays unused
+	var result error
+	errDry := errors.New("dry submit rollback")
 
-			if err := txApp.SaveNoValidate(clone); err != nil {
-				return validators.NormalizeUniqueIndexError(err, clone.Collection().Name, clone.Collection().Fields.FieldNames())
-			}
-
-			if callback != nil {
-				return callback(txApp, clone)
-			}
-
-			return nil
-		})
+	err := app.RunInTransaction(func(txApp core.App) error {
+		result = drySubmit(txApp, clone, callback)
+		return errDry
+	})
+	if err != errDry { //nolint:errorlint // a joined error means that the rollback failed
+		return errors.Join(result, err)
 	}
 
-	// already in a transaction
-	// (manual rollback to avoid starting another transaction)
-	// ---------------------------------------------------------------
-	err := app.SaveNoValidate(clone)
-	if err != nil {
+	return result
+}
+
+func drySubmit(txApp core.App, clone *core.Record, callback func(txApp core.App, drySavedRecord *core.Record) error) error {
+	if err := txApp.SaveNoValidate(clone); err != nil {
 		return validators.NormalizeUniqueIndexError(err, clone.Collection().Name, clone.Collection().Fields.FieldNames())
 	}
 
-	manualRollback := func() error {
-		if isNew {
-			err = app.Delete(clone)
-			if err != nil {
-				return fmt.Errorf("failed to rollback dry submit created record: %w", err)
-			}
-		} else {
-			clone.Load(clone.Original().FieldsData())
-			err = app.SaveNoValidate(clone)
-			if err != nil {
-				return fmt.Errorf("failed to rollback dry submit updated record: %w", err)
-			}
-		}
-
-		return nil
-	}
-
 	if callback != nil {
-		return errors.Join(callback(app, clone), manualRollback())
+		return callback(txApp, clone)
 	}
 
-	return manualRollback()
+	return nil
 }
 
 // Submit validates the form specific validations and attempts to save the form record.

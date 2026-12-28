@@ -143,8 +143,11 @@ modifiers that no committed save among them has stored (and the ones added to
 that copy alone), so each is stored once and the changes of others are kept. If
 the transaction of a save is rolled back, a later one applies them. Setting a
 field to another value drops its modifiers, and that value is written. The update
-rule of the request is checked again on the locked row, so such a save can be
-rejected. Records loaded separately, for example by two requests, share nothing. In a scoped
+rule of the request is checked again on the locked row only by a save that applies
+a modifier of the request which no save has stored yet, so such a save can be
+rejected, but a later save isn't rejected because of what the request itself
+changed. A copy that is saved as a new record, or as another row, shares nothing
+anymore. Records loaded separately, for example by two requests, share nothing. In a scoped
 transaction the role must be able to read and lock the modified columns, and the
 access rules aren't checked again.
 

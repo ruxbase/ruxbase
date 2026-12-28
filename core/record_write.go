@@ -47,13 +47,20 @@ type armedWrite struct {
 func (app *BaseApp) updateArmedRecord(writeApp App, model Model, record *Record, validate, shared bool) error {
 	w := &armedWrite{app: app, model: model, record: record, validate: validate, writeApp: writeApp, shared: shared}
 
-	err := baseLockRetry(func(int) error {
+	write := func(int) error {
 		w.result = nil
 		if w.shared {
 			return w.app.writeChecked(writeApp, w.locked)
 		}
 		return w.fast(writeApp)
-	}, defaultMaxLockRetries)
+	}
+
+	var err error
+	if shared && writeApp.IsTransactional() {
+		err = write(1) // a retry in the caller's transaction would keep its locks
+	} else {
+		err = baseLockRetry(write, defaultMaxLockRetries)
+	}
 	if err != nil {
 		record.arm.spent.Store(false)
 		return err
@@ -293,7 +300,8 @@ func (w *armedWrite) locked(txApp App) ([]recordReference, error) {
 		return nil, err
 	}
 
-	if check := w.record.arm.check; check != nil {
+	// a shared write that applies no modifier of the request isn't checked
+	if check := w.record.arm.check; check != nil && (!w.shared || w.record.arm.appliesBound(ops)) {
 		if err := check(txApp, row, target); err != nil {
 			return nil, err
 		}

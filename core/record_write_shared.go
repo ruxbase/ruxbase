@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 
 	"ganigeorgiev.com/pocketbase/dbx"
+	"github.com/spf13/cast"
 )
 
 // patchOpID identifies one modifier operation (not of size 0, so that every
@@ -33,11 +34,67 @@ func (m *Record) shareModifiers(clone *Record) {
 // writesSharedOps reports whether the save of the record has to check which of
 // its operations are stored. The later saves of a record are plain ones.
 func (m *Record) writesSharedOps() bool {
-	if m.arm == nil || !m.arm.shared.Load() || m.arm.disarmed.Load() || len(m.modifiers) == 0 || m.IsNew() {
+	if m.arm == nil || !m.arm.shared.Load() || m.arm.disarmed.Load() || len(m.modifiers) == 0 || !m.isArmRow() {
 		return false
 	}
 
 	return !m.saved || !m.arm.spent.Load() || (m.undone != nil && m.undone.Load())
+}
+
+// rowKey identifies the row that a save of the record writes.
+func (m *Record) rowKey() string {
+	return m.collection.Id + "/" + cast.ToString(m.LastSavedPK())
+}
+
+// isArmRow reports whether the record is still the row for which it was armed
+// (eg. not a copy that is saved as a new record).
+func (m *Record) isArmRow() bool {
+	return !m.IsNew() && m.arm.row == m.rowKey()
+}
+
+// detachedArm is the armed state that a record had before it was saved as
+// another row.
+type detachedArm struct {
+	arm       *recordArm
+	modifiers map[string]fieldModifier
+}
+
+// detachArm makes the record independent of the copies with which it shares the
+// armed write. It is called after the record was inserted or saved as another
+// row, so that its later saves are plain ones. A rollback restores it, unless
+// the record was loaded again.
+func (m *Record) detachArm(app App) {
+	if m.arm == nil {
+		return
+	}
+
+	detached := &detachedArm{arm: m.arm, modifiers: m.modifiers}
+	m.arm, m.modifiers, m.detached = nil, nil, detached
+
+	if !app.IsTransactional() {
+		return
+	}
+	app.TxInfo().OnComplete(func(txErr error) error {
+		if txErr != nil && m.detached == detached {
+			m.arm, m.modifiers, m.detached = detached.arm, detached.modifiers, nil
+		}
+		return nil
+	})
+}
+
+// appliesBound reports whether ops has a modifier of the request.
+//
+// A shared write without one applies only the modifiers of hooks: the request
+// was authorized by the write that stored its own ones, and the row can be in a
+// state that only that write led to, so the rules aren't checked again.
+func (a *recordArm) appliesBound(ops []*patchOpID) bool {
+	return slices.ContainsFunc(ops, func(op *patchOpID) bool { return a.bound[op] })
+}
+
+// opRow is a modifier operation stored in a row.
+type opRow struct {
+	op  *patchOpID
+	row string
 }
 
 // pending returns the operations that aren't in applied, with their ids.
@@ -75,6 +132,8 @@ func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
 		return nil, err
 	}
 
+	row := m.rowKey()
+
 	m.arm.mu.Lock()
 	registered := maps.Clone(m.arm.applied)
 	m.arm.mu.Unlock()
@@ -84,7 +143,7 @@ func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
 
 	for _, modifier := range m.modifiers {
 		for _, id := range modifier.ids {
-			writer, ok := registered[id]
+			writer, ok := registered[opRow{id, row}]
 			if !ok {
 				continue
 			}
@@ -115,9 +174,11 @@ func (m *Record) appliedOps(txApp App) (map[*patchOpID]bool, error) {
 // registerOps remembers that the current transaction wrote the operations to the
 // row. It must be called after the write and before the commit.
 //
-// The savepoint that wrote is read from xmin of the row (age() gives its 64 bit
-// id, see writtenByTxSQL). A row without a version of the current transaction
-// (eg. deleted or an update suppressed by a trigger) registers nothing.
+// The savepoint that wrote is read from xmin of the row, which has only the low
+// 32 bits of its id: they are added to the top level id (a savepoint is never
+// older). A row without a version of the current transaction (eg. deleted)
+// registers nothing. It must not be called for a write that didn't change the
+// row, eg. one suppressed by a trigger.
 func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) error {
 	if len(ops) == 0 {
 		return nil
@@ -127,9 +188,12 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 	var status string
 	err := runWithSessionRole(txApp, func() error {
 		return txApp.NonconcurrentDB().NewQuery(
-			"SELECT [[top]]::text, [[sub]]::text, coalesce(pg_xact_status([[sub]]::text::xid8), 'unknown') FROM ("+
-				"SELECT pg_current_xact_id() AS [[top]], pg_current_xact_id()::text::bigint - age(xmin) AS [[sub]]"+
-				" FROM {{"+table+"}} WHERE [["+idColumn+"]] = {:id}) AS [[w]]").
+			// the status of a future id is an error, hence the CASE
+			"SELECT [[top]]::text, ([[top]] + [[distance]])::text, CASE WHEN [[distance]] < 2147483648"+
+				" THEN coalesce(pg_xact_status(([[top]] + [[distance]])::text::xid8), 'unknown') ELSE 'unknown' END"+
+				" FROM (SELECT [[top]], mod(xmin::text::bigint - mod([[top]], 4294967296) + 4294967296, 4294967296) AS [[distance]]"+
+				" FROM {{"+table+"}}, (SELECT pg_current_xact_id()::text::bigint AS [[top]]) AS [[t]]"+
+				" WHERE [["+idColumn+"]] = {:id}) AS [[w]]").
 			Bind(dbx.Params{"id": id}).
 			Row(&writer.top, &writer.sub, &status)
 	})
@@ -144,11 +208,11 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 	defer m.arm.mu.Unlock()
 
 	if m.arm.applied == nil {
-		m.arm.applied = map[*patchOpID]opWriter{}
+		m.arm.applied = map[opRow]opWriter{}
 	}
 	for _, op := range ops {
 		if op != nil {
-			m.arm.applied[op] = writer
+			m.arm.applied[opRow{op, m.rowKey()}] = writer
 		}
 	}
 
@@ -157,11 +221,11 @@ func (m *Record) registerOps(txApp App, table string, id any, ops []*patchOpID) 
 
 // replaySharedOps locks the row and replaces in data of a plain write the values
 // of the modified columns. The returned func must be called, in the same
-// transaction, after the write succeeded.
+// transaction, after the write succeeded, with the number of written rows.
 //
 // A scoped role reads only the modified columns and, as for its other writes,
 // the rules aren't checked again.
-func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data map[string]any, validate bool) (func() error, error) {
+func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data map[string]any, validate bool) (func(written int64) error, error) {
 	modified := slices.Sorted(maps.Keys(record.modifiers))
 	scoped := isRoleScoped(txApp)
 
@@ -191,7 +255,7 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 		return nil, err
 	}
 
-	if check := record.arm.check; check != nil && !scoped {
+	if check := record.arm.check; check != nil && !scoped && record.arm.appliesBound(ops) {
 		if err := check(txApp, row, target); err != nil {
 			return nil, err
 		}
@@ -203,7 +267,10 @@ func (app *BaseApp) replaySharedOps(txApp App, model Model, record *Record, data
 		}
 	}
 
-	return func() error {
+	return func(written int64) error {
+		if written == 0 { // eg. suppressed by a trigger
+			return nil
+		}
 		if err := record.registerOps(txApp, model.TableName(), model.LastSavedPK(), ops); err != nil {
 			return err
 		}

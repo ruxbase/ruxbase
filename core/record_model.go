@@ -62,6 +62,7 @@ type Record struct {
 	derived   *atomic.Pointer[derivedWrite] // of an open or rolled back transaction
 	modifiers map[string]fieldModifier      // by field name
 	undone    *atomic.Bool                  // the last write of shared modifiers was rolled back
+	detached  *detachedArm                  // see record_write_shared.go
 	lastWrite *recordWrite                  // the result of the armed write
 	saved     bool                          // since it was loaded
 	epoch     int                           // counts the saves and the loads
@@ -619,7 +620,7 @@ func (m *Record) PostScan() error {
 
 	m.originalData = m.FieldsData()
 	// ruxbase: loaded again
-	m.arm, m.modifiers, m.saved, m.derived = nil, nil, false, nil
+	m.arm, m.modifiers, m.saved, m.derived, m.detached = nil, nil, false, nil, nil
 	if m.changedIdentity != nil {
 		m.changedIdentity = store.New[string, bool](nil)
 		m.loginKey = &loginKey{committed: m.TokenKey()}

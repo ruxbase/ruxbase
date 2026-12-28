@@ -285,6 +285,7 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 			// ruxbase: its loaded state is outdated from now on
 			if record := recordOfModel(e.Model); record != nil && !isForAuxDB {
 				record.markSaved()
+				record.detachArm(e.App) // the inserted row is independent of copies
 			}
 
 			return nil
@@ -370,7 +371,8 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			}
 
 			var written map[string]any
-			var settleShared func() error
+			var settleShared func(written int64) error
+			var affected int64 // of a record write
 			write := func() error {
 				return baseLockRetry(func(attempt int) error {
 					if m, ok := e.Model.(DBExporter); ok {
@@ -406,16 +408,22 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 
 							// ruxbase: see record_references.go
 							if record := validatedRecord(e.Model, withValidations, isForAuxDB); record != nil {
-								return app.updateRecordRow(writeApp, e.Model, record, data)
+								var err error
+								affected, err = app.updateRecordRow(writeApp, e.Model, record, data)
+								return err
 							}
 
 							writeDB := db
 							if writeApp != e.App {
 								writeDB = writeApp.NonconcurrentDB()
 							}
-							_, err := writeDB.Update(e.Model.TableName(), data, dbx.HashExp{
+							result, err := writeDB.Update(e.Model.TableName(), data, dbx.HashExp{
 								idColumn: e.Model.LastSavedPK(),
 							}).Execute()
+							if err != nil {
+								return err
+							}
+							affected, err = result.RowsAffected()
 
 							return err
 						})
@@ -429,18 +437,23 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if shared {
 				// see record_write_shared.go
 				outer := e.App
-				err = baseLockRetry(func(int) error {
+				attempt := func(int) error {
 					return outer.RunInTransaction(func(txApp App) error {
 						e.App, db, settleShared = txApp, txApp.NonconcurrentDB(), nil
 						if err := write(); err != nil {
 							return err
 						}
 						if settleShared != nil {
-							return settleShared()
+							return settleShared(affected)
 						}
 						return nil
 					})
-				}, defaultMaxLockRetries)
+				}
+				if outer.IsTransactional() {
+					err = attempt(1) // a retry in the caller's transaction would keep its locks
+				} else {
+					err = baseLockRetry(attempt, defaultMaxLockRetries)
+				}
 				e.App = outer
 			} else {
 				err = write()
@@ -451,6 +464,9 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 			if err == nil && record != nil {
 				record.markSaved()
 				record.settleIdentity(e.App, written)
+				if record.arm != nil && !record.isArmRow() {
+					record.detachArm(e.App)
+				}
 			}
 
 			return err
