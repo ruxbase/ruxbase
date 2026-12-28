@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 135,
+  "role": "secondary",
+  "candidate": {
+    "commit": "37683cdb9f69c8d4d576a0b2d50c29e45046ad4a",
+    "tree": "982c57222bccb445af68bf23c9ee332f20bd1b27",
+    "base": "f98ce79d3bb6306dbf4a827b1973bac250ea5456"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini Helium (High)",
+    "session_id": "a11-135-r2-secondary-agy-fb3c7161",
+    "invoked_at": "2026-12-28T21:47:39Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_combine.go",
+    "apis/realtime_combine_complete_test.go",
+    "apis/realtime_combine_delivery_test.go",
+    "apis/realtime_combine_differential_test.go",
+    "apis/realtime_combine_fanout_internal_test.go",
+    "apis/realtime_combine_fixture_test.go",
+    "apis/realtime_combine_internal_test.go",
+    "core/event_request.go",
+    "core/record_query.go",
+    "core/request_info_runner_test.go",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "ruxbase.go",
+    "ruxbase_realtime_reads_test.go",
+    "tests/app.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-135/a11-secondary.md",
+      "sha256": "359fdee6f914151d329f07a07aca8049a7c505bb43907e6466277cfb62ece82c"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "node --input-type=module -e \"import { verifyReferenceInputs } from './website/scripts/export-references.mjs'; const res = await verifyReferenceInputs(); console.log('VERIFY_REF_OK', Object.keys(res.refs.evidence || {}).length);\"",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./apis/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -v -race -count=1 ./apis -run 'TestRealtimeCombiner'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG17/PG18 integration suites, make test-accept, ./scripts/sdk-test.sh, tests/e2e/...",
+      "outcome": "not_run",
+      "reason": "Round 2 delta only simplified a loop condition (QF1006), made test fixture username deterministic, and refreshed a reference.json hash; PG17/PG18 combined-reads suites passed in Round 1 on 4e4b3d5b."
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-01",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Stale docs/REALTIME.md Git blob SHA in docs/contracts/reference.json is fixed in 37683cdb (5a9f44f0bad098f1f09fcc3da432e1f1514dc96c); verifyReferenceInputs() passed all 57 evidence hashes."
+    },
+    {
+      "id": "SEC-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "realtimeCombiner.enable checks realtimeReadsAsBaseApp(c.app) on the outer app rather than the per-call readApp from reads.on; currently safe because deletes set combine=nil and fine==true production callers pass reads=nil."
+    },
+    {
+      "id": "SEC-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Actual test names are TestRealtimeCombinedReadsDeliverAsSingleReads and TestRealtimeCombinedReads{RuleFailureAfterRows,ResultCutShort,RecordPerStream,SlowRule}; all passed in Round 1 on PG17 and PG18."
+    }
+  ],
+  "limitations": [
+    "PG17 and PG18 database integration suites were not re-run after 37683cdb because the delta contains no behavioral change to production code; they passed on Round 1 commit 4e4b3d5b.",
+    "Full repository suites (make test-accept, ./scripts/sdk-test.sh, tests/e2e/...) were not executed in this focused secondary delta pass.",
+    "WAN latency profiles for adaptive rule probing were not benchmarked."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-135/a11-secondary.md",
+    "sha256": "359fdee6f914151d329f07a07aca8049a7c505bb43907e6466277cfb62ece82c"
+  }
+}

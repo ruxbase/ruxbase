@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 135,
+  "role": "primary",
+  "candidate": {
+    "commit": "37683cdb9f69c8d4d576a0b2d50c29e45046ad4a",
+    "tree": "982c57222bccb445af68bf23c9ee332f20bd1b27",
+    "base": "f98ce79d3bb6306dbf4a827b1973bac250ea5456"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini Helium (High)",
+    "session_id": "a11-135-primary-agy-e1d834b2",
+    "invoked_at": "2026-12-28T21:47:30Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/export_test.go",
+    "apis/realtime.go",
+    "apis/realtime_combine.go",
+    "apis/realtime_combine_complete_test.go",
+    "apis/realtime_combine_delivery_test.go",
+    "apis/realtime_combine_differential_test.go",
+    "apis/realtime_combine_fanout_internal_test.go",
+    "apis/realtime_combine_fixture_test.go",
+    "apis/realtime_combine_internal_test.go",
+    "core/event_request.go",
+    "core/record_query.go",
+    "core/request_info_runner_test.go",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "ruxbase.go",
+    "ruxbase_realtime_reads_test.go",
+    "tests/app.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-135/a11-primary.md",
+      "sha256": "df90dcc0202072c1c0c79fe45db4c3788852a4a733aec656cb69c1ce04d6ae79"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "node -e \"import('./website/scripts/export-references.mjs').then(m => m.verifyReferenceInputs()).then(() => console.log('VERIFY_REFERENCE_INPUTS: OK'))\"",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 check of all 57 evidence blob hashes in docs/contracts/reference.json against git rev-parse HEAD:<path>",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./apis/... ./core/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -race -count=1 ./apis -run 'TestRealtimeCombiner|TestRealtimeRenameParams|TestRealtimeFanOutOfBatchPerClient|TestRealtimeCombinedAccessResetsTheRunner'",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG18 (rux-r03-pg18:55438, role ruxbase_b11p): go test -v -count=1 ./apis -run TestRealtimeCombinedReadsSlowRule",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./apis -run TestRealtimeCombinedReadsDeliverAsSingleReads",
+      "outcome": "not_run",
+      "reason": "Outside the focused delta re-review tests requested for Round 2."
+    }
+  ],
+  "findings": [
+    {
+      "id": "P135-01",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Resolved in 37683cdb: docs/contracts/reference.json updated docs/REALTIME.md to 5a9f44f0bad098f1f09fcc3da432e1f1514dc96c; verifyReferenceInputs() and all 57 evidence hash checks pass."
+    },
+    {
+      "id": "P135-02",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Resolved in 37683cdb: combineWorld.user assigns deterministic username = u.Id when the username field exists; TestRealtimeCombinedReadsSlowRule passes on PG18 (2 combined, 57 single)."
+    },
+    {
+      "id": "P135-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "readAuth checks exact row count and relies on PostgreSQL PK uniqueness for collection.id rather than an explicit bijection check like readRules."
+    },
+    {
+      "id": "P135-04",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "In realtimeCombiner.judge(), an already-in-flight fast probe batch can set ruleFast=true after another batch set ruleSlow=true; join() checks ruleSlow first so runtime behavior is unaffected."
+    },
+    {
+      "id": "P135-05",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "TestRealtimeCombinedReadsMidStream is not present in candidate 37683cdb; covered by TestRealtimeCombinedReadsRuleFailureAfterRows and TestRealtimeCombinedReadsResultCutShort (both passed on PG17 and PG18 in Round 1)."
+    }
+  ],
+  "limitations": [
+    "Full 10-test PG17/PG18 matrix and TestPocketBaseReadsRecordsAsBaseApp ran on Round 1 commit 4e4b3d5b; Round 2 commit 37683cdb changed only the semantically equivalent for c.join(r) loop in apis/realtime_combine.go, combineWorld.user in apis/realtime_combine_fixture_test.go, and docs/contracts/reference.json, so Round 2 ran verifyReferenceInputs(), all 57 evidence blob hash checks, go vet, the -race combiner/fan-out suite, and PG18 TestRealtimeCombinedReadsSlowRule.",
+    "Differential test TestRealtimeCombinedReadsDeliverAsSingleReads, make test-accept, make lint, SDK tests, and full Astro website build were not executed in this primary certification run.",
+    "No secondary review was read; independent secondary certification is required for critical scope."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-135/a11-primary.md",
+    "sha256": "df90dcc0202072c1c0c79fe45db4c3788852a4a733aec656cb69c1ce04d6ae79"
+  }
+}
