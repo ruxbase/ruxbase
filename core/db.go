@@ -140,11 +140,11 @@ func (app *BaseApp) delete(model Model, isForAuxDB bool) error {
 		return deleteErr
 	}
 
-	if app.txInfo != nil {
+	if info := app.completionTx(event, isForAuxDB); info != nil {
 		// execute later after the transaction has completed
-		app.txInfo.OnComplete(func(txErr error) error {
-			if app.txInfo != nil && app.txInfo.parent != nil {
-				event.App = app.txInfo.parent
+		info.OnComplete(func(txErr error) error {
+			if info.parent != nil {
+				event.App = info.parent
 			}
 
 			if txErr != nil {
@@ -316,11 +316,11 @@ func (app *BaseApp) create(model Model, withValidations bool, isForAuxDB bool) e
 		return saveErr
 	}
 
-	if app.txInfo != nil {
+	if info := app.completionTx(event, isForAuxDB); info != nil {
 		// execute later after the transaction has completed
-		app.txInfo.OnComplete(func(txErr error) error {
-			if app.txInfo != nil && app.txInfo.parent != nil {
-				event.App = app.txInfo.parent
+		info.OnComplete(func(txErr error) error {
+			if info.parent != nil {
+				event.App = info.parent
 			}
 
 			if txErr != nil {
@@ -510,11 +510,11 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 		return saveErr
 	}
 
-	if app.txInfo != nil {
+	if info := app.completionTx(event, isForAuxDB); info != nil {
 		// execute later after the transaction has completed
-		app.txInfo.OnComplete(func(txErr error) error {
-			if app.txInfo != nil && app.txInfo.parent != nil {
-				event.App = app.txInfo.parent
+		info.OnComplete(func(txErr error) error {
+			if info.parent != nil {
+				event.App = info.parent
 			}
 
 			if txErr != nil {
@@ -531,6 +531,23 @@ func (app *BaseApp) update(model Model, withValidations bool, isForAuxDB bool) e
 	}
 
 	return nil
+}
+
+// ruxbase: completionTx returns the transaction whose end decides the outcome
+// of the write of event, or nil if it is committed at once. For a write to the
+// main database an auxiliary transaction doesn't count; its app isn't kept for
+// the hooks, which would take their writes to it.
+func (app *BaseApp) completionTx(event *ModelEvent, isForAuxDB bool) *TxAppInfo {
+	if isForAuxDB {
+		return app.txInfo
+	}
+
+	info := mainTxInfo(app)
+	if info == nil && app.txInfo != nil {
+		event.App = app.txInfo.parent
+	}
+
+	return info
 }
 
 func validateCollectionId(app App, optTypes ...string) validation.RuleFunc {
