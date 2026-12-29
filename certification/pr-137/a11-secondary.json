@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 137,
+  "role": "secondary",
+  "candidate": {
+    "commit": "cc88d98a8f4da9d226f9f817df322a40eb87e323",
+    "tree": "f8771e4fe4baf7ae121a2859697475dd3212193b",
+    "base": "7a175c17f4daa1583877964839bbbc7f0671b37f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini Helium (High)",
+    "session_id": "a11-137-secondary-r3-agy-41b03986",
+    "invoked_at": "2026-12-29T08:47:46Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    ".dockerignore",
+    "Dockerfile",
+    "bench/soak/Dockerfile.soak",
+    "core/db_rows_err_test.go",
+    "go.mod",
+    "third_party/dbx/LICENSE.md",
+    "third_party/dbx/README.md",
+    "third_party/dbx/builder.go",
+    "third_party/dbx/builder_mssql.go",
+    "third_party/dbx/builder_mysql.go",
+    "third_party/dbx/builder_oci.go",
+    "third_party/dbx/builder_pgsql.go",
+    "third_party/dbx/builder_sqlite.go",
+    "third_party/dbx/builder_standard.go",
+    "third_party/dbx/db.go",
+    "third_party/dbx/expression.go",
+    "third_party/dbx/go.mod",
+    "third_party/dbx/go.sum",
+    "third_party/dbx/model_query.go",
+    "third_party/dbx/query.go",
+    "third_party/dbx/query_builder.go",
+    "third_party/dbx/rows.go",
+    "third_party/dbx/select.go",
+    "third_party/dbx/struct.go",
+    "third_party/dbx/tx.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-137/a11-secondary.md",
+      "sha256": "a93f7df51138218578cfd6a20fa34e875a96c08d38f1a0d1ae03d55982ab26bc"
+    },
+    {
+      "ref": ".dockerignore",
+      "sha256": "5259df8b7e7e277ae248988edd1731d4dd6819ce14d2b140e190fee6bb4fe66f"
+    },
+    {
+      "ref": "Dockerfile",
+      "sha256": "41ca56dd2c997970300ab25ebb136014d616e81b4eeee3436e05c272b8e45332"
+    },
+    {
+      "ref": "bench/soak/Dockerfile.soak",
+      "sha256": "ada3785c984532a2abe87fb2890eabd0a03b5957735ee5f22a2fbbee533b4049"
+    },
+    {
+      "ref": "third_party/dbx/LICENSE.md",
+      "sha256": "6850b63a57be00c4abe7ffadf548f276184fcb90f51e55023b09a07e41cab3e9"
+    },
+    {
+      "ref": "third_party/dbx/rows.go",
+      "sha256": "91dde27c8cc617041a59cfe38aae1886eaee5a2bebada0f2cb19ce0334e54b86"
+    },
+    {
+      "ref": "go.mod",
+      "sha256": "4466c398d6a0638652c34bffd22af6cbcbb7021031377d9acae6cbf6dd1c1b87"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "docker build --no-cache -f <temp Dockerfile.check> (FROM scratch) against repo root context copying go.mod, go.sum, third_party/dbx/go.mod, third_party/dbx/go.sum, third_party/dbx/LICENSE.md, and third_party/dbx/rows.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "isolated go mod download with go.mod, go.sum, and third_party/dbx/{go.mod,go.sum} (Round 2 068c2057; identical go.mod/go.sum/third_party/dbx/)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod verify (Round 1 e9645fb8; identical Go/SQL/license tree)",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/test_third_party_licenses.py (Round 1 e9645fb8; identical Go/SQL/license tree)",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh (Round 1 e9645fb8; identical Go/SQL/license tree)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./... (Round 1 e9645fb8; identical Go/SQL/license tree)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./... (Round 1 e9645fb8; identical Go/SQL/license tree)",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG17 go test -v -count=1 ./core -run TestDBXAllAndColumnPropagateIterationError (Round 1 e9645fb8; identical Go/SQL tree)",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG18 go test -v -count=1 ./core -run TestDBXAllAndColumnPropagateIterationError (Round 1 e9645fb8; identical Go/SQL tree)",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG18 go test -v -count=1 ./apis -run 'TestRealtimeCombinedReadsRuleFailureAfterRows|TestRealtimeCombinedReadsResultCutShort' (Round 1 e9645fb8; identical Go/SQL tree)",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-137-001",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Resolved in 068c2057: Dockerfile line 19 and bench/soak/Dockerfile.soak line 9 copy third_party/dbx/go.mod and third_party/dbx/go.sum before RUN go mod download."
+    },
+    {
+      "id": "SEC-137-006",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Resolved in cc88d98a: .dockerignore now re-includes !third_party/dbx/go.mod, !third_party/dbx/go.sum, and !third_party/dbx/LICENSE.md; verified live with BuildKit against the repository root context (exit 0)."
+    },
+    {
+      "id": "SEC-137-002",
+      "severity": "medium",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The replace directive in go.mod is ignored by downstream Go modules embedding github.com/AbdullahZaher/ruxbase as a library and blocks go install pkg@version."
+    },
+    {
+      "id": "SEC-137-003",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "core/db_rows_err_test.go does not directly test One(), Row(), All([]*T), or sql.ErrNoRows preservation."
+    },
+    {
+      "id": "SEC-137-005",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Direct non-RecordQuery callers of dbx.Query.All/Column retain rows appended prior to a mid-stream error when an error is returned, matching pre-existing Scan() error behavior; audited callers fail closed and discard the slice on error."
+    }
+  ],
+  "limitations": [
+    "replace ganigeorgiev.com/pocketbase/dbx => ./third_party/dbx in go.mod is ignored by downstream Go library consumers and blocks go install ...@version.",
+    "Full end-to-end docker build against golang:1.27.5-trixie was not executed; BuildKit context filtering and COPY lines were verified live against the repository root context with FROM scratch, and go mod download was verified separately in isolation.",
+    "Upstream dbx *_test.go files and testdata/ were intentionally omitted from third_party/dbx/, so upstream dbx unit tests were not executed against the vendored copy.",
+    "Round 1 Go build, vet, license, and PG17/PG18 test runs were not re-executed in Round 3 because only .dockerignore, Dockerfile, and bench/soak/Dockerfile.soak changed since e9645fb8.",
+    "Full make test-accept, full apis suite, SDK tests, and goreleaser/SPDX SBOM builds were not run."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-137/a11-secondary.md",
+    "sha256": "a93f7df51138218578cfd6a20fa34e875a96c08d38f1a0d1ae03d55982ab26bc"
+  }
+}
