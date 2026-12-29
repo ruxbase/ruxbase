@@ -5,6 +5,9 @@
 !THIRD-PARTY-LICENSES/**
 !go.mod
 !go.sum
+!third_party/dbx/go.mod
+!third_party/dbx/go.sum
+!third_party/dbx/LICENSE.md
 !upstream/pocketbase.json
 !**/*.go
 !apis/internal/systemui/templates/**

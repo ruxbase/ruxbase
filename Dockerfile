@@ -16,6 +16,7 @@ FROM golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51
 WORKDIR /src
 
 COPY go.mod go.sum ./
+COPY third_party/dbx/go.mod third_party/dbx/go.sum ./third_party/dbx/
 RUN go mod download
 
 COPY . .

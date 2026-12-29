@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 137,
+  "role": "primary",
+  "candidate": {
+    "commit": "cc88d98a8f4da9d226f9f817df322a40eb87e323",
+    "tree": "f8771e4fe4baf7ae121a2859697475dd3212193b",
+    "base": "7a175c17f4daa1583877964839bbbc7f0671b37f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini Helium (High)",
+    "session_id": "a11-137-primary-agy-a89f2e0e",
+    "invoked_at": "2026-12-29T08:47:47Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    ".dockerignore",
+    "Dockerfile",
+    "bench/soak/Dockerfile.soak",
+    "core/db_rows_err_test.go",
+    "go.mod",
+    "third_party/dbx/LICENSE.md",
+    "third_party/dbx/README.md",
+    "third_party/dbx/builder.go",
+    "third_party/dbx/builder_mssql.go",
+    "third_party/dbx/builder_mysql.go",
+    "third_party/dbx/builder_oci.go",
+    "third_party/dbx/builder_pgsql.go",
+    "third_party/dbx/builder_sqlite.go",
+    "third_party/dbx/builder_standard.go",
+    "third_party/dbx/db.go",
+    "third_party/dbx/expression.go",
+    "third_party/dbx/go.mod",
+    "third_party/dbx/go.sum",
+    "third_party/dbx/model_query.go",
+    "third_party/dbx/query.go",
+    "third_party/dbx/query_builder.go",
+    "third_party/dbx/rows.go",
+    "third_party/dbx/select.go",
+    "third_party/dbx/struct.go",
+    "third_party/dbx/tx.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-137/a11-primary.md",
+      "sha256": "6b1d6d94ff19e8b886f4370c2fa61e059887b0578973fd85e44ef77c35bb2c81"
+    },
+    {
+      "ref": ".dockerignore",
+      "sha256": "5259df8b7e7e277ae248988edd1731d4dd6819ce14d2b140e190fee6bb4fe66f"
+    },
+    {
+      "ref": "Dockerfile",
+      "sha256": "41ca56dd2c997970300ab25ebb136014d616e81b4eeee3436e05c272b8e45332"
+    },
+    {
+      "ref": "bench/soak/Dockerfile.soak",
+      "sha256": "ada3785c984532a2abe87fb2890eabd0a03b5957735ee5f22a2fbbee533b4049"
+    },
+    {
+      "ref": "go.mod",
+      "sha256": "4466c398d6a0638652c34bffd22af6cbcbb7021031377d9acae6cbf6dd1c1b87"
+    },
+    {
+      "ref": "third_party/dbx/rows.go",
+      "sha256": "91dde27c8cc617041a59cfe38aae1886eaee5a2bebada0f2cb19ce0334e54b86"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "docker build --no-cache -f <tmp> . (COPY go.mod go.sum, third_party/dbx/{go.mod,go.sum,LICENSE.md,rows.go})",
+      "outcome": "pass",
+      "notes": "Exit 0 against repo root context with updated .dockerignore; all 4 COPY layers completed cleanly. Scratch image removed."
+    },
+    {
+      "command": "git diff --stat 068c2057..cc88d98a",
+      "outcome": "pass",
+      "notes": "Strictly .dockerignore (+3 lines); all 24 prior files unchanged."
+    },
+    {
+      "command": "go test -v -count=1 ./core -run TestDBXAllAndColumnPropagateIterationError (PG17/PG18)",
+      "outcome": "not_run",
+      "reason": "Delta 068c2057..cc88d98a touches only .dockerignore (+3 lines); Round 1 runs passed on PG 17.12 and 18.7."
+    }
+  ],
+  "findings": [
+    {
+      "id": "PRI-137-001",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Resolved by commit cc88d98a adding !third_party/dbx/go.mod, !third_party/dbx/go.sum, and !third_party/dbx/LICENSE.md to .dockerignore. Verified via live BuildKit COPY test against repo root context (exit 0)."
+    },
+    {
+      "id": "F-01",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "go.mod line 66 comment mentions only Rows.all() and Rows.column(), whereas third_party/dbx/rows.go also updates Rows.one() and Rows.row(); UPSTREAM.md line 66 still lists dbx as unvendored."
+    },
+    {
+      "id": "F-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "17 upstream test/tooling files were omitted when vendoring into third_party/dbx/."
+    },
+    {
+      "id": "F-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "core/db_rows_err_test.go does not directly test One()/Row() sql.ErrNoRows or non-nil r.Close() error fallback when r.Err() is nil."
+    }
+  ],
+  "limitations": [
+    "Did not run a full end-to-end multi-stage image build of Dockerfile or bench/soak/Dockerfile.soak (verified exact .dockerignore + COPY layers via BuildKit and go mod download in isolation).",
+    "Did not re-run PostgreSQL 17/18 tests, go vet, go build, or license tests in Round 3 because the delta modifies only .dockerignore (+3 lines).",
+    "Did not run make test-accept, E2E cluster/realtime suites, SDK suite, or golangci-lint.",
+    "scope.critical=true; an independent secondary A11 certification record is also required for commit cc88d98a8f4da9d226f9f817df322a40eb87e323."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-137/a11-primary.md",
+    "sha256": "6b1d6d94ff19e8b886f4370c2fa61e059887b0578973fd85e44ef77c35bb2c81"
+  }
+}
