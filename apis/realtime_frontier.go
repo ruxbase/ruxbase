@@ -49,6 +49,8 @@ const (
 	// A writer waits this long for its own row to be released so local clients
 	// still see the event before the API call returns. It does not wait while
 	// the release loop is held by an unresolved transaction.
+	// ruxbase: keep the wait during normal fan-out lag so HTTP completion does
+	// not conceal unbounded event lag (see C8-R R3 diagnostic).
 	realtimeFrontierWriteWait = 2 * time.Second
 	realtimeFrontierStalled   = 500 * time.Millisecond
 	realtimeFrontierStallWarn = 5 * time.Second
@@ -172,6 +174,7 @@ type realtimeFrontierStats struct {
 	lastError                                      atomic.Value // string
 	steps, emptySteps, rows, maxBatch              atomic.Int64
 	horizonNs, rowsNs, loadNs, prepareNs, fanoutNs atomic.Int64
+	lastReleaseLagNs, writeWaitTimeouts            atomic.Int64
 }
 
 // realtimeLocalOp is the node-local context of a journal row written here.
@@ -445,7 +448,13 @@ func (f *realtimeFrontier) publish(a realtimeJournalAnchor) {
 	if f.stalled.Load() {
 		return
 	}
-	f.waitReleased(a.key(), realtimeFrontierWriteWait)
+	if !f.waitReleased(a.key(), realtimeFrontierWriteWait) {
+		select {
+		case <-f.done:
+		default:
+			f.stats.writeWaitTimeouts.Add(1)
+		}
+	}
 }
 
 func (f *realtimeFrontier) run() {
@@ -749,6 +758,8 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		f.app.Logger().Debug("Realtime fan-out failed", slog.String("error", err.Error()))
 	}
 	f.stats.fanoutNs.Add(int64(time.Since(t4)))
+	// ruxbase: record step wall time (load + prepare + fanout, not commit-to-release lag) for observability.
+	f.stats.lastReleaseLagNs.Store(int64(time.Since(t2)))
 	f.mu.Lock()
 	f.pos = last.key()
 	f.readFailSince = time.Time{} // next batch gets its own bounded retry budget
@@ -825,14 +836,29 @@ func realtimeCommittedContentAccessCheck(app core.App, snapshot string, current 
 
 		var judged string
 		requestInfo.RowVersionSink = &judged
-		allowed, err := current(record, requestInfo, rule)
-		requestInfo.RowVersionSink = nil
+		allowed, err := func() (bool, error) {
+			defer func() { requestInfo.RowVersionSink = nil }()
+			return current(record, requestInfo, rule)
+		}()
 		if err != nil || !allowed {
 			return allowed, err
 		}
-		// a client filter is checked by its own query, possibly of a newer row
-		if sent != "" && judged == sent && requestInfo.Query[search.FilterQueryParam] == "" {
-			return true, nil
+		// a client filter is checked by its own query, possibly of a newer row.
+		// ruxbase: when the collection rule already passed on the exact sent row
+		// version, only the client filter still needs to be evaluated against the
+		// snapshot (preserving missing-column and _via_ back-relation fallbacks).
+		if sent != "" && judged == sent {
+			filter := requestInfo.Query[search.FilterQueryParam]
+			if filter == "" {
+				return true, nil
+			}
+			if realtimeUsesBackRelation(requestInfo, nil) {
+				return realtimeSentContentAccess(app, record, snapshot, requestInfo, rule)
+			}
+			if ok, err := realtimeSnapshotHasColumns(app, record.Collection(), snapshot, filter); err != nil || !ok {
+				return false, err
+			}
+			return realtimeSnapshotMatchesFilter(app, record, snapshot, requestInfo)
 		}
 		return realtimeSentContentAccess(app, record, snapshot, requestInfo, rule)
 	}
@@ -1305,11 +1331,13 @@ func (s *realtimeFrontierStats) snapshot() map[string]int64 {
 		"steps": s.steps.Load(), "emptySteps": s.emptySteps.Load(), "rows": s.rows.Load(), "maxBatch": s.maxBatch.Load(),
 		"horizonMs": s.horizonNs.Load() / 1e6, "rowsQueryMs": s.rowsNs.Load() / 1e6, "loadMs": s.loadNs.Load() / 1e6,
 		"prepareMs": s.prepareNs.Load() / 1e6, "fanoutMs": s.fanoutNs.Load() / 1e6,
+		"lastReleaseLagMs": s.lastReleaseLagNs.Load() / 1e6, "writeWaitTimeouts": s.writeWaitTimeouts.Load(),
 	}
 }
 
 // RealtimeFrontierStats returns the cumulative counters of the node's ordered release loop for
 // diagnostics (loop turns, rows, batch sizes, horizon fallbacks, blocked polls, errors, time spent).
+// lastReleaseLagMs reports the most recent step's load + prepare + fanout wall time (not commit-to-release lag).
 func RealtimeFrontierStats(app core.App) map[string]any {
 	f := realtimeFrontierFor(app)
 	if f == nil {

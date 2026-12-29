@@ -423,9 +423,37 @@ func realtimeUpdateClientsAuth(app core.App, authRecord *core.Record) error {
 		return err != nil || key != bound.TokenKey() // an unverifiable session is closed
 	}
 
+	// ruxbase: skip chunked goroutine fan-out when no connected client matches
+	// the updated auth record (same id and collection).
+	clients := app.SubscriptionsBroker().Clients()
+	if len(clients) == 0 {
+		return nil
+	}
+	var matching []subscriptions.Client
+	for _, client := range clients {
+		if bound, _ := client.Get(RealtimeClientAuthKey).(*core.Record); bound != nil && same(bound) {
+			matching = append(matching, client)
+		}
+	}
+	if len(matching) == 0 {
+		return nil
+	}
+
+	if len(matching) <= clientsChunkSize {
+		return routine.SafeWrap(func() error {
+			for _, client := range matching {
+				if !realtimeRevokeClient(client, stale) {
+					realtimeRefreshClientRecord(client, authRecord)
+				}
+			}
+			return nil
+		})()
+	}
+
 	group := new(errgroup.Group)
 
-	for _, chunk := range app.SubscriptionsBroker().ChunkedClients(clientsChunkSize) {
+	for i := 0; i < len(matching); i += clientsChunkSize {
+		chunk := matching[i:min(i+clientsChunkSize, len(matching))]
 		group.Go(routine.SafeWrap(func() error {
 			for _, client := range chunk {
 				if !realtimeRevokeClient(client, stale) {
@@ -1649,7 +1677,7 @@ func realtimeBuildCombinedMessage(
 	// ruxbase: the enrich hooks and the email check judge the current state, so
 	// they must not be applied to a replaced or deleted version
 	if action != "delete" && realtimeSendsCurrentContent(app, collection) {
-		cleanRecord, err = realtimeCurrentContent(app, collection, record, snapshot, clientAuth, sub, options, rule, canAccess)
+		cleanRecord, err = realtimeCurrentContent(app, collection, record, snapshot, clientAuth, sub, options, rule, canAccess, combine)
 	} else {
 		cleanRecord, err = realtimeRecordContent(app, collection, record, requestInfo, sub, options, canAccess, reads)
 	}
@@ -1707,6 +1735,7 @@ func realtimeCurrentContent(
 	options subscriptions.SubscriptionOptions,
 	rule *string,
 	canAccess realtimeAccessCheck,
+	combine *realtimeCombiner,
 ) (*core.Record, error) {
 	tenant := record.GetString(core.TenantIdField)
 	for attempt := 1; ; attempt++ {
@@ -1716,7 +1745,15 @@ func realtimeCurrentContent(
 			return nil, err
 		}
 
-		current, exists, err := realtimeStoredSnapshot(app, collection, record.Id)
+		// ruxbase: combine concurrent raw snapshot checks for the same event row
+		// without sharing authorization, hook output, or record content.
+		var current string
+		var exists bool
+		if attempt == 1 && combine != nil {
+			current, exists, err = combine.findSnapshot(app, collection, record.Id)
+		} else {
+			current, exists, err = realtimeStoredSnapshot(app, collection, record.Id)
+		}
 		if err == nil && !exists {
 			return nil, nil
 		}
@@ -2162,7 +2199,14 @@ func realtimeCheckRecordAccess(
 		return false, err
 	}
 
-	err = q.Limit(1).Row(&exists)
+	// ruxbase: combine concurrent client-filter checks through the per-event
+	// rule runner when available (each subscriber keeps its own SQL and result).
+	q = q.Limit(1)
+	if requestInfo.RuleQueryRunner != nil {
+		err = requestInfo.RuleQueryRunner(q, &exists)
+	} else {
+		err = q.Row(&exists)
+	}
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		if realtimeFilterEvaluationError(err) {
 			realtimeFilterFailure(app, err) // ruxbase

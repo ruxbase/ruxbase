@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 139,
+  "role": "primary",
+  "candidate": {
+    "commit": "cec3fc1da23c6607a58159b7733884cc60004756",
+    "tree": "e262679cd40793aa9a527355cf1965a19c1adab0",
+    "base": "dc73b0ad50c1db7057dae935656c9cd79817bfbd"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind; exact model variant not exposed to runtime)",
+    "session_id": "2e42f4df-e9ae-496c-886d-61be7ca80bbf",
+    "invoked_at": "2026-12-29T14:11:36Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "apis/realtime.go",
+    "apis/realtime_c8r_test.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_combine.go",
+    "apis/realtime_frontier.go",
+    "docs/contracts/reference.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-139/a11-primary.md",
+      "sha256": "446291710b269648aa8e2389e128e68dfb7b0f0ab7726bf802c13bfbd8842fbf"
+    },
+    {
+      "ref": "apis/realtime.go",
+      "sha256": "2a63db1dcc4ab7bf45c6851503cf75d63d898b8b8e532cb07ef59ed0a69d73c9"
+    },
+    {
+      "ref": "apis/realtime_c8r_test.go",
+      "sha256": "12f0a4cdb1a6bf4e42a184e7319933aa85881e14cf9ca8f16e3034fa4c79d64a"
+    },
+    {
+      "ref": "apis/realtime_cluster.go",
+      "sha256": "246afc3ddc2c0c1b8e20424114f6ac8c8aa941aebd68e580d0396fceb1e33338"
+    },
+    {
+      "ref": "apis/realtime_combine.go",
+      "sha256": "71dc3ab2a9d4846849cce00d37057254c0eac07c982c1b98534f64590ced407e"
+    },
+    {
+      "ref": "apis/realtime_frontier.go",
+      "sha256": "3f03a319ee1687f57bf4b62ee4b2ff1d1fe6744ed790939c68ea65546de62ea8"
+    },
+    {
+      "ref": "docs/contracts/reference.json",
+      "sha256": "82e6d29b2a0617ff8629f5f055d4078da1209c96d30a79b75dd01c288f134b9c"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 verify all 57 docs/contracts/reference.json evidence blob hashes vs git rev-parse HEAD:<path>",
+      "outcome": "pass",
+      "notes": "57/57 matched (MISMATCHES: [])."
+    },
+    {
+      "command": "go build ./...",
+      "outcome": "pass",
+      "notes": "Clean exit 0 on cec3fc1da23c6607a58159b7733884cc60004756."
+    },
+    {
+      "command": "go vet -structtag=false ./apis/... ./core/...",
+      "outcome": "pass",
+      "notes": "Clean exit 0."
+    },
+    {
+      "command": "go test -race -count=1 ./apis -run \"TestRealtimeSentContentAccessReturnsTheRereadFailure|TestRealtimeDryCache|TestRealtimeExpiry|TestRealtimeRuleBounds|TestRealtimeWriteDeadline|TestRealtimeRetentionInternal\"",
+      "outcome": "pass",
+      "notes": "ok github.com/AbdullahZaher/ruxbase/apis 1.678s"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh and PG 17/18 psql WITH CTE check",
+      "outcome": "not_run",
+      "reason": "Delta 197636e1..cec3fc1d touches only ineffassign cleanup in apis/realtime_combine.go:579 and docs/contracts/reference.json:54 with no SQL changes; prior checks passed."
+    },
+    {
+      "command": "go test -race ./apis (PG 17 & PG 18)",
+      "outcome": "not_run",
+      "reason": "Blocked in this subagent environment by credential mismatch (SQLSTATE 28P01 with public CI password on rux-r03-pg17/pg18)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "PRI-138-001",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Previously resolved in 197636e1 (apis/realtime_frontier.go:836-862 unchanged in cec3fc1d). _via_ client filters delegate back to realtimeSentContentAccess, requestInfo.RowVersionSink = nil is deferred, and TestRealtimeC8RViaBackRelationClientFilter covers the regression."
+    },
+    {
+      "id": "PRI-138-002",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Previously resolved in 197636e1 (apis/realtime.go:426-451 unchanged in cec3fc1d)."
+    },
+    {
+      "id": "PRI-138-003",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Residual non-blocking performance note: a successful slow jsonb_populate_record CTE snapshot filter batch still shares realtimeRuleGroup with CanAccessRecord and can trip c.ruleSlow for that event (failed batches are gated off by batchErr == nil)."
+    },
+    {
+      "id": "PRI-138-004",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Previously resolved in 197636e1 (apis/realtime_frontier.go:451-456, 761, 1340 unchanged in cec3fc1d)."
+    },
+    {
+      "id": "PRI-138-005",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "singleFilterQueries assertion and TestRealtimeC8RViaBackRelationClientFilter are in place; realtimeUpdateClientsAuth fast-skip, findSnapshot missing-row/error fallback, and sent==judged missing/virtual-column cases remain unexercised by dedicated tests in apis/realtime_c8r_test.go."
+    }
+  ],
+  "limitations": [
+    "Database-backed Go integration tests could not be independently executed by this subagent against rux-r03-pg17/pg18 due to credential mismatch (SQLSTATE 28P01 using public CI password); did not inspect secrets or alter shared container roles.",
+    "Did not re-run ./scripts/check-sql-patterns.sh or the PG 17/18 psql CTE check on cec3fc1d because the 2-line delta makes no SQL changes.",
+    "Did not run make test-accept, E2E cluster/realtime suites, SDK compatibility suite, or golangci-lint.",
+    "Exact underlying model variant string is not exposed in runtime metadata; agent provenance records this truthfully without guessing.",
+    "scope.critical=true; an independent secondary A11 certification record is also required for commit cec3fc1da23c6607a58159b7733884cc60004756."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-139/a11-primary.md",
+    "sha256": "446291710b269648aa8e2389e128e68dfb7b0f0ab7726bf802c13bfbd8842fbf"
+  }
+}

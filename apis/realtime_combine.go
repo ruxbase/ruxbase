@@ -99,6 +99,11 @@ type realtimeCombined struct {
 	collection, id, tenant string
 	record                 *core.Record
 
+	// snapshot read
+	snapCol    *core.Collection
+	snapExists bool
+	snapValue  string
+
 	// rule check
 	sql    string
 	params dbx.Params
@@ -174,12 +179,13 @@ func (c *realtimeCombiner) do(r *realtimeCombined, single func(), queueing bool)
 		retake()
 		batch := c.take(r)
 		start := time.Now()
+		var batchErr error
 		if len(batch) > 1 {
-			c.execute(batch)
+			batchErr = c.execute(batch)
 		} else {
 			single()
 		}
-		if r.group == realtimeRuleGroup {
+		if r.group == realtimeRuleGroup && batchErr == nil {
 			c.judge(len(batch), time.Since(start))
 		}
 		if len(batch) == 1 {
@@ -281,7 +287,7 @@ func (c *realtimeCombiner) judge(n int, elapsed time.Duration) {
 }
 
 // execute runs the combined statement of the batch, its first request is the caller.
-func (c *realtimeCombiner) execute(batch []*realtimeCombined) {
+func (c *realtimeCombiner) execute(batch []*realtimeCombined) error {
 	defer func() {
 		// also after a panic: nobody may stay waiting
 		for _, waiter := range batch[1:] {
@@ -297,6 +303,7 @@ func (c *realtimeCombiner) execute(batch []*realtimeCombined) {
 	if err != nil {
 		c.app.Logger().Debug("Combined realtime read failed, reading one by one", "error", err.Error())
 	}
+	return err
 }
 
 // next hands the statement slot to the oldest waiter that already holds a
@@ -528,6 +535,55 @@ func (c *realtimeCombiner) readRules(batch []*realtimeCombined) error {
 	}
 	for i, r := range batch {
 		r.found, r.value, r.answered = found[i], values[i], true
+	}
+	return nil
+}
+
+// findSnapshot is realtimeStoredSnapshot of the current row of one event. Every
+// caller still runs its own authorization, hooks, and content encoding.
+func (c *realtimeCombiner) findSnapshot(
+	app core.App,
+	collection *core.Collection,
+	id string,
+) (snapshot string, exists bool, err error) {
+	single := func() {
+		snapshot, exists, err = realtimeStoredSnapshot(app, collection, id)
+	}
+	if !c.enabled() {
+		single()
+		return snapshot, exists, err
+	}
+
+	r := &realtimeCombined{
+		group:   "snap\x00" + collection.Name + "\x00" + id,
+		run:     c.readSnapshots,
+		snapCol: collection,
+		id:      id,
+	}
+	c.do(r, single, false)
+	if !r.answered {
+		return snapshot, exists, err
+	}
+	return r.snapValue, r.snapExists, nil
+}
+
+// readSnapshots loads the current JSONB snapshot once for every queued request
+// waiting on the same collection and record id. All callers share only the raw
+// database row snapshot fetched after they queued; each caller still runs its
+// own authorization, hooks, and encoding. Uses a single non-sleeping read so the
+// leader never holds a budget slot across retry sleeps.
+func (c *realtimeCombiner) readSnapshots(batch []*realtimeCombined) error {
+	snapshot, err := realtimeRecordSnapshot(c.app, batch[0].snapCol, batch[0].id)
+	exists := true
+	if errors.Is(err, sql.ErrNoRows) {
+		snapshot, exists = "", false
+	} else if err != nil {
+		return err
+	}
+	for _, r := range batch {
+		r.snapValue = snapshot
+		r.snapExists = exists
+		r.answered = true
 	}
 	return nil
 }
