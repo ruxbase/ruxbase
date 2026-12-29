@@ -99,6 +99,11 @@ type realtimeCombined struct {
 	collection, id, tenant string
 	record                 *core.Record
 
+	// snapshot read
+	snapCol    *core.Collection
+	snapExists bool
+	snapValue  string
+
 	// rule check
 	sql    string
 	params dbx.Params
@@ -528,6 +533,51 @@ func (c *realtimeCombiner) readRules(batch []*realtimeCombined) error {
 	}
 	for i, r := range batch {
 		r.found, r.value, r.answered = found[i], values[i], true
+	}
+	return nil
+}
+
+// findSnapshot is realtimeStoredSnapshot of the current row of one event. Every
+// caller still runs its own authorization, hooks, and content encoding.
+func (c *realtimeCombiner) findSnapshot(
+	app core.App,
+	collection *core.Collection,
+	id string,
+) (snapshot string, exists bool, err error) {
+	single := func() {
+		snapshot, exists, err = realtimeStoredSnapshot(app, collection, id)
+	}
+	if !c.enabled() {
+		single()
+		return snapshot, exists, err
+	}
+
+	r := &realtimeCombined{
+		group:   "snap\x00" + collection.Name + "\x00" + id,
+		run:     c.readSnapshots,
+		snapCol: collection,
+		id:      id,
+	}
+	c.do(r, single, false)
+	if !r.answered {
+		return snapshot, exists, err
+	}
+	return r.snapValue, r.snapExists, nil
+}
+
+// readSnapshots loads the current JSONB snapshot once for every queued request
+// waiting on the same collection and record id. All callers share only the raw
+// database row snapshot fetched after they queued; each caller still runs its
+// own authorization, hooks, and encoding.
+func (c *realtimeCombiner) readSnapshots(batch []*realtimeCombined) error {
+	snapshot, exists, err := realtimeStoredSnapshot(c.app, batch[0].snapCol, batch[0].id)
+	if err != nil {
+		return err
+	}
+	for _, r := range batch {
+		r.snapValue = snapshot
+		r.snapExists = exists
+		r.answered = true
 	}
 	return nil
 }

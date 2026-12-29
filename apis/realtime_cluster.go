@@ -728,7 +728,15 @@ func realtimeSnapshotMatches(
 	}
 
 	var exists int
-	err = query.Limit(1).Row(&exists)
+	query = query.Limit(1)
+	// ruxbase: when the caller provided a per-event rule combiner runner, route
+	// the snapshot filter check through it so concurrent subscribers share one
+	// UNION ALL statement while keeping each subscriber's own SQL and answer.
+	if requestInfo.RuleQueryRunner != nil {
+		err = requestInfo.RuleQueryRunner(query, &exists)
+	} else {
+		err = query.Row(&exists)
+	}
 
 	// An absent row is a definite denial; a failed query leaves access undecided.
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
