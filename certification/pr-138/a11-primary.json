@@ -1,0 +1,140 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 138,
+  "role": "primary",
+  "candidate": {
+    "commit": "197636e113f39497a3954dab31b511e10289458f",
+    "tree": "ea20a2b80b2a46985d75bc3f02da1abc57888154",
+    "base": "dc73b0ad50c1db7057dae935656c9cd79817bfbd"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind; exact model variant not exposed to runtime)",
+    "session_id": "2e42f4df-e9ae-496c-886d-61be7ca80bbf",
+    "invoked_at": "2026-12-29T13:53:54Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "apis/realtime.go",
+    "apis/realtime_c8r_test.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_combine.go",
+    "apis/realtime_frontier.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-138/a11-primary.md",
+      "sha256": "7d1832f605b4cd54b2cf2cb8098720aa9f1aaf3db6c8b5d74124f8cf525cbacd"
+    },
+    {
+      "ref": "apis/realtime.go",
+      "sha256": "2a63db1dcc4ab7bf45c6851503cf75d63d898b8b8e532cb07ef59ed0a69d73c9"
+    },
+    {
+      "ref": "apis/realtime_c8r_test.go",
+      "sha256": "12f0a4cdb1a6bf4e42a184e7319933aa85881e14cf9ca8f16e3034fa4c79d64a"
+    },
+    {
+      "ref": "apis/realtime_cluster.go",
+      "sha256": "246afc3ddc2c0c1b8e20424114f6ac8c8aa941aebd68e580d0396fceb1e33338"
+    },
+    {
+      "ref": "apis/realtime_combine.go",
+      "sha256": "12a82c67a4369290e1aef115ddb925637e7f7af891dc7f182cb93649f38bcdfb"
+    },
+    {
+      "ref": "apis/realtime_frontier.go",
+      "sha256": "3f03a319ee1687f57bf4b62ee4b2ff1d1fe6744ed790939c68ea65546de62ea8"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go build ./...",
+      "outcome": "pass",
+      "notes": "Clean exit 0 on 197636e113f39497a3954dab31b511e10289458f."
+    },
+    {
+      "command": "go vet -structtag=false ./apis/... ./core/...",
+      "outcome": "pass",
+      "notes": "Clean exit 0."
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh",
+      "outcome": "pass",
+      "notes": "Output: no SQLite only SQL found."
+    },
+    {
+      "command": "go test -race -count=1 ./apis -run \"TestRealtimeSentContentAccessReturnsTheRereadFailure|TestRealtimeDryCache|TestRealtimeExpiry|TestRealtimeRuleBounds|TestRealtimeWriteDeadline|TestRealtimeRetentionInternal\"",
+      "outcome": "pass",
+      "notes": "ok github.com/AbdullahZaher/ruxbase/apis 1.689s"
+    },
+    {
+      "command": "docker exec rux-r03-pg17/pg18 psql (WITH CTE inside FROM (...) in UNION ALL)",
+      "outcome": "pass",
+      "notes": "Round 1 verification; realtime_cluster.go unchanged in Round 2."
+    },
+    {
+      "command": "go test -race ./apis (PG 17 & PG 18)",
+      "outcome": "not_run",
+      "reason": "Not independently executed by this subagent due to SQLSTATE 28P01 credential mismatch with public CI password on rux-r03-pg17/pg18; caller reports -race pass on PG 17 (21.493s) and PG 18 (21.540s)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "PRI-138-001",
+      "severity": "high",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Fixed in 197636e1 by delegating _via_ client filters in realtimeCommittedContentAccessCheck (apis/realtime_frontier.go:855-857) back to realtimeSentContentAccess, deferring requestInfo.RowVersionSink = nil, and adding TestRealtimeC8RViaBackRelationClientFilter (apis/realtime_c8r_test.go:220-322)."
+    },
+    {
+      "id": "PRI-138-002",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Fixed in 197636e1 by wrapping the inline realtimeUpdateClientsAuth path in routine.SafeWrap and updating the comment (apis/realtime.go:426-451)."
+    },
+    {
+      "id": "PRI-138-003",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "execute(batch) error gating (apis/realtime_combine.go:182-190) prevents failed batches from affecting c.judge. Residual non-blocking note: a successful slow jsonb_populate_record CTE snapshot filter batch still shares realtimeRuleGroup with CanAccessRecord and can disable combining for the event (performance heuristic only)."
+    },
+    {
+      "id": "PRI-138-004",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Fixed in 197636e1 (writeWaitTimeouts skips <-f.done; lastReleaseLagMs doc clarified)."
+    },
+    {
+      "id": "PRI-138-005",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "singleFilterQueries assertion and TestRealtimeC8RViaBackRelationClientFilter are now in place; realtimeUpdateClientsAuth fast-skip, findSnapshot missing-row/error fallback, and sent==judged missing/virtual-column cases remain unexercised by dedicated tests in apis/realtime_c8r_test.go."
+    }
+  ],
+  "limitations": [
+    "Database-backed Go integration tests could not be independently executed by this subagent against rux-r03-pg17/pg18 due to credential mismatch (SQLSTATE 28P01 using public CI password); did not inspect secrets or alter shared container roles. Caller-reported -race PG 17/18 passes are recorded as context only.",
+    "Did not run make test-accept, E2E cluster/realtime suites, SDK compatibility suite, or golangci-lint.",
+    "Exact underlying model variant string is not exposed in runtime metadata; agent provenance records this truthfully without guessing.",
+    "scope.critical=true; an independent secondary A11 certification record is also required for commit 197636e113f39497a3954dab31b511e10289458f."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-138/a11-primary.md",
+    "sha256": "7d1832f605b4cd54b2cf2cb8098720aa9f1aaf3db6c8b5d74124f8cf525cbacd"
+  }
+}
