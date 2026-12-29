@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 139,
+  "role": "secondary",
+  "candidate": {
+    "commit": "cec3fc1da23c6607a58159b7733884cc60004756",
+    "tree": "e262679cd40793aa9a527355cf1965a19c1adab0",
+    "base": "dc73b0ad50c1db7057dae935656c9cd79817bfbd"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (exact model ID not exposed to subagent)",
+    "session_id": "b4f636a6-77b3-4396-a563-29850226c86b",
+    "invoked_at": "2026-12-29T14:11:31Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "apis/realtime.go",
+    "apis/realtime_c8r_test.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_combine.go",
+    "apis/realtime_frontier.go",
+    "docs/contracts/reference.json",
+    "apis/realtime_revoke.go",
+    "apis/realtime_combine_delivery_test.go",
+    "apis/realtime_combine_differential_test.go",
+    "apis/realtime_committed_content_test.go",
+    "apis/realtime_sent_content_failure_test.go",
+    "apis/realtime_snapshot_related_test.go",
+    "apis/realtime_version_rules_test.go",
+    "core/record_field_resolver.go",
+    "core/record_field_resolver_runner.go",
+    "core/record_query.go",
+    "third_party/dbx/db.go",
+    "third_party/dbx/query.go",
+    "third_party/dbx/select.go",
+    "tools/subscriptions/broker.go",
+    "tools/subscriptions/client.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-139/a11-secondary.md",
+      "sha256": "06b004e43c56d7f97c7457ee19abfdeff38e2e14a162441ce1937936b0f334ba"
+    },
+    {
+      "ref": "apis/realtime.go",
+      "sha256": "2a63db1dcc4ab7bf45c6851503cf75d63d898b8b8e532cb07ef59ed0a69d73c9"
+    },
+    {
+      "ref": "apis/realtime_c8r_test.go",
+      "sha256": "12f0a4cdb1a6bf4e42a184e7319933aa85881e14cf9ca8f16e3034fa4c79d64a"
+    },
+    {
+      "ref": "apis/realtime_cluster.go",
+      "sha256": "246afc3ddc2c0c1b8e20424114f6ac8c8aa941aebd68e580d0396fceb1e33338"
+    },
+    {
+      "ref": "apis/realtime_combine.go",
+      "sha256": "71dc3ab2a9d4846849cce00d37057254c0eac07c982c1b98534f64590ced407e"
+    },
+    {
+      "ref": "apis/realtime_frontier.go",
+      "sha256": "3f03a319ee1687f57bf4b62ee4b2ff1d1fe6744ed790939c68ea65546de62ea8"
+    },
+    {
+      "ref": "docs/contracts/reference.json",
+      "sha256": "82e6d29b2a0617ff8629f5f055d4078da1209c96d30a79b75dd01c288f134b9c"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git diff 197636e1..cec3fc1d && git hash-object apis/realtime.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "go build ./...",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./...",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -v -race -count=1 ./apis -run 'TestRealtimeCombinedAccessResetsTheRunner|TestRealtimeSentContentAccessReturnsTheRereadFailure'",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 validate docs/contracts/reference.json JSON validity and apis/realtime.go blob SHA-1 match",
+      "outcome": "pass"
+    },
+    {
+      "command": "PG17/PG18 -race realtime/combine/c8r/backrel/TOCTOU suites (carried over from PR #138 Round 2 197636e1; delta is dead assignment err=nil + reference.json SHA-1)",
+      "outcome": "not_run",
+      "reason": "Delta 197636e1..cec3fc1d is strictly 2 non-behavioral lines (ineffassign cleanup in apis/realtime_combine.go:579 and docs/contracts/reference.json:54 SHA-1 update); PG17/PG18 -race suites already passed on 197636e1."
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-138-001",
+      "severity": "medium",
+      "mandatory": true,
+      "status": "resolved",
+      "summary": "Resolved in 197636e1 (unchanged in cec3fc1d): apis/realtime_frontier.go:855-857 falls back to realtimeSentContentAccess when realtimeUsesBackRelation(requestInfo, nil) is true; covered by TestRealtimeC8RViaBackRelationClientFilter (PG17/PG18 -race pass)."
+    },
+    {
+      "id": "SEC-138-002",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Resolved in 197636e1 (unchanged in cec3fc1d): execute() returns err and c.judge is skipped when batchErr != nil (apis/realtime_combine.go:182-190,290-307)."
+    },
+    {
+      "id": "SEC-138-003",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Resolved in 197636e1; ineffassign cleaned in cec3fc1d (apis/realtime_combine.go:579 removes redundant err = nil assignment on sql.ErrNoRows branch of readSnapshots)."
+    },
+    {
+      "id": "SEC-138-004",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Resolved in 197636e1 (unchanged in cec3fc1d): inline len(matching) <= clientsChunkSize path of realtimeUpdateClientsAuth is wrapped in routine.SafeWrap (apis/realtime.go:442-451)."
+    },
+    {
+      "id": "SEC-138-005",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Resolved in 197636e1 (unchanged in cec3fc1d): RowVersionSink = nil is deferred, lastReleaseLagMs comments clarify step wall time, writeWaitTimeouts is guarded against <-f.done, and realtimeFrontierWriteWait remains 2s."
+    },
+    {
+      "id": "SEC-138-006",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "TestRealtimeC8RViaBackRelationClientFilter and singleFilterQueries assertion are present; minor non-blocking test-robustness items remain."
+    }
+  ],
+  "limitations": [
+    "PG17/PG18 database-backed -race suites were not re-executed on cec3fc1d because the delta from certified 197636e1 is strictly 2 non-behavioral lines (ineffassign cleanup in apis/realtime_combine.go:579 and docs/contracts/reference.json:54 blob SHA-1 update).",
+    "Full make test-accept, full apis package suite, tests/e2e/..., and SDK compatibility suite were not executed.",
+    "Exact underlying model identifier is not exposed inside the subagent runtime context; agent.model records this honestly.",
+    "Review outputs were written to /Users/abdullahzaher/Downloads/Ruxbase-PR139-a11/ to preserve strict read-only operation on the repository worktree."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-139/a11-secondary.md",
+    "sha256": "06b004e43c56d7f97c7457ee19abfdeff38e2e14a162441ce1937936b0f334ba"
+  }
+}
