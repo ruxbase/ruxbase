@@ -576,7 +576,7 @@ func (c *realtimeCombiner) readSnapshots(batch []*realtimeCombined) error {
 	snapshot, err := realtimeRecordSnapshot(c.app, batch[0].snapCol, batch[0].id)
 	exists := true
 	if errors.Is(err, sql.ErrNoRows) {
-		snapshot, exists, err = "", false, nil
+		snapshot, exists = "", false
 	} else if err != nil {
 		return err
 	}
