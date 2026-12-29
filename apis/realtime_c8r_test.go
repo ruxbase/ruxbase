@@ -200,6 +200,9 @@ func TestRealtimeC8RSnapshotAndFilterCombine(t *testing.T) {
 		if combinedRuleQueries.Load() == 0 {
 			t.Fatalf("expected combined __rt_rules queries > 0 for filtered delivery")
 		}
+		if singleFilterQueries.Load() >= nClients {
+			t.Fatalf("expected singleFilterQueries < %d, got %d", nClients, singleFilterQueries.Load())
+		}
 		stats := apis.RealtimeFrontierStats(app)
 		if _, ok := stats["lastReleaseLagMs"]; !ok {
 			t.Fatalf("expected lastReleaseLagMs in RealtimeFrontierStats, got %v", stats)
@@ -208,4 +211,111 @@ func TestRealtimeC8RSnapshotAndFilterCombine(t *testing.T) {
 			t.Fatalf("expected writeWaitTimeouts in RealtimeFrontierStats, got %v", stats)
 		}
 	})
+}
+
+// TestRealtimeC8RViaBackRelationClientFilter is the regression test for
+// PRI-138-001 / SEC-138-001: a non-superuser client subscription with a _via_
+// back-relation client filter on a collection with a non-empty access rule must
+// still receive matching events when sent == judged.
+func TestRealtimeC8RViaBackRelationClientFilter(t *testing.T) {
+	app, err := tests.NewTestAppWithConfig(core.BaseAppConfig{
+		DataMaxOpenConns: 20,
+		DataMaxIdleConns: 20,
+		EncryptionEnv:    "pb_test_env",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer app.Cleanup()
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := router.BuildMux(); err != nil {
+		t.Fatal(err)
+	}
+
+	usersCol := core.NewAuthCollection("c8r_br_users")
+	if err := app.Save(usersCol); err != nil {
+		t.Fatal(err)
+	}
+	user := core.NewRecord(usersCol)
+	user.SetEmail("via@c8r.invalid")
+	user.SetPassword("test-pass-123456")
+	if err := app.Save(user); err != nil {
+		t.Fatal(err)
+	}
+
+	rule := "@request.auth.id != ''"
+	parent := core.NewBaseCollection("c8r_br_parents")
+	parent.Fields.Add(&core.TextField{Name: "title"})
+	parent.ListRule, parent.ViewRule, parent.CreateRule, parent.UpdateRule = &rule, &rule, &rule, &rule
+	if err := app.Save(parent); err != nil {
+		t.Fatal(err)
+	}
+
+	child := core.NewBaseCollection("c8r_br_children")
+	child.Fields.Add(
+		&core.RelationField{Name: "parent", CollectionId: parent.Id, MaxSelect: 1},
+		&core.TextField{Name: "tag"},
+	)
+	child.ListRule, child.ViewRule, child.CreateRule, child.UpdateRule = &rule, &rule, &rule, &rule
+	if err := app.Save(child); err != nil {
+		t.Fatal(err)
+	}
+
+	pRec := core.NewRecord(parent)
+	pRec.Set("title", "initial")
+	if err := app.Save(pRec); err != nil {
+		t.Fatal(err)
+	}
+	cRec := core.NewRecord(child)
+	cRec.Set("parent", pRec.Id)
+	cRec.Set("tag", "match")
+	if err := app.Save(cRec); err != nil {
+		t.Fatal(err)
+	}
+
+	viaClient := subscriptions.NewDefaultClient()
+	viaClient.Set(apis.RealtimeClientAuthKey, user)
+	opts := `{"query":{"filter":"c8r_br_children_via_parent.tag='match'"}}`
+	viaClient.Subscribe("c8r_br_parents/*?options=" + url.QueryEscape(opts))
+	app.SubscriptionsBroker().Register(viaClient)
+	defer func() {
+		app.SubscriptionsBroker().Unregister(viaClient.Id())
+		viaClient.Discard()
+	}()
+
+	ctrlClient := subscriptions.NewDefaultClient()
+	ctrlClient.Set(apis.RealtimeClientAuthKey, user)
+	ctrlClient.Subscribe("c8r_br_parents/*")
+	app.SubscriptionsBroker().Register(ctrlClient)
+	defer func() {
+		app.SubscriptionsBroker().Unregister(ctrlClient.Id())
+		ctrlClient.Discard()
+	}()
+
+	pRec.Set("title", "updated")
+	if err := app.Save(pRec); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case msg := <-ctrlClient.Channel():
+		if !strings.Contains(string(msg.Data), `"title":"updated"`) {
+			t.Fatalf("unexpected control payload: %s", string(msg.Data))
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("control subscriber did not receive update")
+	}
+
+	select {
+	case msg := <-viaClient.Channel():
+		if !strings.Contains(string(msg.Data), `"title":"updated"`) {
+			t.Fatalf("unexpected _via_ payload: %s", string(msg.Data))
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("_via_ back-relation client-filter subscriber did not receive matching update")
+	}
 }

@@ -423,8 +423,8 @@ func realtimeUpdateClientsAuth(app core.App, authRecord *core.Record) error {
 		return err != nil || key != bound.TokenKey() // an unverifiable session is closed
 	}
 
-	// ruxbase: the fast path avoids scanning all clients and spawning goroutines
-	// when no connected client is authenticated in this collection.
+	// ruxbase: skip chunked goroutine fan-out when no connected client matches
+	// the updated auth record (same id and collection).
 	clients := app.SubscriptionsBroker().Clients()
 	if len(clients) == 0 {
 		return nil
@@ -440,12 +440,14 @@ func realtimeUpdateClientsAuth(app core.App, authRecord *core.Record) error {
 	}
 
 	if len(matching) <= clientsChunkSize {
-		for _, client := range matching {
-			if !realtimeRevokeClient(client, stale) {
-				realtimeRefreshClientRecord(client, authRecord)
+		return routine.SafeWrap(func() error {
+			for _, client := range matching {
+				if !realtimeRevokeClient(client, stale) {
+					realtimeRefreshClientRecord(client, authRecord)
+				}
 			}
-		}
-		return nil
+			return nil
+		})()
 	}
 
 	group := new(errgroup.Group)

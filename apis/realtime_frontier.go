@@ -449,7 +449,11 @@ func (f *realtimeFrontier) publish(a realtimeJournalAnchor) {
 		return
 	}
 	if !f.waitReleased(a.key(), realtimeFrontierWriteWait) {
-		f.stats.writeWaitTimeouts.Add(1)
+		select {
+		case <-f.done:
+		default:
+			f.stats.writeWaitTimeouts.Add(1)
+		}
 	}
 }
 
@@ -754,7 +758,7 @@ func (f *realtimeFrontier) step() (released, more, blocked bool, err error) {
 		f.app.Logger().Debug("Realtime fan-out failed", slog.String("error", err.Error()))
 	}
 	f.stats.fanoutNs.Add(int64(time.Since(t4)))
-	// ruxbase: record step wall time (load + prepare + fanout) for observability.
+	// ruxbase: record step wall time (load + prepare + fanout, not commit-to-release lag) for observability.
 	f.stats.lastReleaseLagNs.Store(int64(time.Since(t2)))
 	f.mu.Lock()
 	f.pos = last.key()
@@ -832,19 +836,24 @@ func realtimeCommittedContentAccessCheck(app core.App, snapshot string, current 
 
 		var judged string
 		requestInfo.RowVersionSink = &judged
-		allowed, err := current(record, requestInfo, rule)
-		requestInfo.RowVersionSink = nil
+		allowed, err := func() (bool, error) {
+			defer func() { requestInfo.RowVersionSink = nil }()
+			return current(record, requestInfo, rule)
+		}()
 		if err != nil || !allowed {
 			return allowed, err
 		}
 		// a client filter is checked by its own query, possibly of a newer row.
 		// ruxbase: when the collection rule already passed on the exact sent row
 		// version, only the client filter still needs to be evaluated against the
-		// snapshot (preserving missing-column checks).
+		// snapshot (preserving missing-column and _via_ back-relation fallbacks).
 		if sent != "" && judged == sent {
 			filter := requestInfo.Query[search.FilterQueryParam]
 			if filter == "" {
 				return true, nil
+			}
+			if realtimeUsesBackRelation(requestInfo, nil) {
+				return realtimeSentContentAccess(app, record, snapshot, requestInfo, rule)
 			}
 			if ok, err := realtimeSnapshotHasColumns(app, record.Collection(), snapshot, filter); err != nil || !ok {
 				return false, err
@@ -1328,6 +1337,7 @@ func (s *realtimeFrontierStats) snapshot() map[string]int64 {
 
 // RealtimeFrontierStats returns the cumulative counters of the node's ordered release loop for
 // diagnostics (loop turns, rows, batch sizes, horizon fallbacks, blocked polls, errors, time spent).
+// lastReleaseLagMs reports the most recent step's load + prepare + fanout wall time (not commit-to-release lag).
 func RealtimeFrontierStats(app core.App) map[string]any {
 	f := realtimeFrontierFor(app)
 	if f == nil {
