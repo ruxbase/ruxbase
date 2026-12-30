@@ -157,6 +157,83 @@ func TestV0440TokenKeyChangedHiddenOnOTPSaveFailure(t *testing.T) {
 	}
 }
 
+func TestV0440TokenKeyChangedErrRecordChangedOTP(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+
+	usersCol, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	usersCol.OTP.Enabled = true
+	usersCol.MFA.Enabled = false
+	if err := app.Save(usersCol); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := app.FindAuthRecordByEmail(usersCol, "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user.SetVerified(false)
+	if err := app.Save(user); err != nil {
+		t.Fatal(err)
+	}
+	origTokenKey := user.TokenKey()
+
+	otp := core.NewOTP(app)
+	otp.SetCollectionRef(usersCol.Id)
+	otp.SetRecordRef(user.Id)
+	otp.SetSentTo(user.Email())
+	otp.SetPassword("123456")
+	if err := app.Save(otp); err != nil {
+		t.Fatal(err)
+	}
+
+	app.OnRecordValidate(usersCol.Name).BindFunc(func(e *core.RecordEvent) error {
+		if e.Record.Id == user.Id && e.Record.Verified() {
+			return core.ErrRecordChanged
+		}
+		return e.Next()
+	})
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := json.Marshal(map[string]string{"otpId": otp.Id, "password": "123456"})
+	req := httptest.NewRequest(http.MethodPost, "/api/collections/users/auth-with-otp", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on ErrRecordChanged during OTP upgrade, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), core.FieldNameTokenKeyChanged) {
+		t.Fatalf("unexpected tokenKeyChanged in error response: %s", rec.Body.String())
+	}
+
+	after, err := app.FindRecordById(usersCol, user.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Verified() {
+		t.Fatalf("expected user to remain unverified after ErrRecordChanged")
+	}
+	if after.TokenKey() != origTokenKey {
+		t.Fatalf("expected tokenKey unchanged after ErrRecordChanged")
+	}
+}
+
 func TestV0440OAuth2SecFetchSiteMatrixAndReset(t *testing.T) {
 	app, err := tests.NewTestApp()
 	if err != nil {
