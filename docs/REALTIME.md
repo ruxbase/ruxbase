@@ -320,9 +320,27 @@ existing logged collection recovery registry. The frontier checks that marker
 after reading a journal batch. A lagging affected stream receives
 `PB_RESYNC_REQUIRED` and closes before any later cursor; fresh subscriptions
 baseline already-pruned history. Exact replay checks the pruned position, and
-timestamp recovery checks its post-commit observation watermark. Payload
-retention stays bounded; the recovery marker is conservative at collection scope
-when missing history cannot be proven irrelevant to that subscription.
+timestamp recovery checks its post-commit observation watermark. Post-commit
+hook wake-ups (`wakeCaptured`) perform a read-only `SELECT` lookup and rely on
+the bounded 100-row `FOR UPDATE SKIP LOCKED` background stamper
+(`realtimeObserveCapturedCommits` on startup, every 500 ms while clients are
+connected, immediately while draining >=100-row backlogs, and every 2 s when
+idle) plus `Cluster.DeleteExpired()` (unbounded pre-existing `UPDATE`) to set
+`capture_expires_at`. While `capture_expires_at` remains `NULL` (for example if
+background stamping is delayed, blocked, or running under roles without
+table-level `UPDATE` privilege), `Cluster.DeleteExpired()` will not prune the
+row and legacy timestamp replay / delta sync / deleted-record sync
+unconditionally include it regardless of `created`. Consequently, bursts of
+more than 100 unstamped writes before an observer tick can force
+`PB_RESYNC_REQUIRED` (`replay_window_exceeded`) on legacy timestamp SSE
+reconnects (exact cursors are unaffected), bursts of more than 500 unstamped
+writes or deletes return HTTP `409` on `GET /api/realtime/sync`, and
+deployments where no node or maintenance worker holds table-level `UPDATE`
+privilege on `_realtime_events` retain unstamped rows without bound until
+stamping resumes; exact-cursor replay still rejects anchors with `created`
+older than 5 minutes. Payload retention stays bounded once stamping runs; the
+recovery marker is conservative at collection scope when missing history cannot
+be proven irrelevant to that subscription.
 
 Database errors in snapshot rules, subscription filters, tenant membership
 lookups, current-record replay and manage-rule checks remain errors through
