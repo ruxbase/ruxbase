@@ -1,0 +1,124 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 142,
+  "role": "primary",
+  "candidate": {
+    "commit": "1d2196de646e00df1e25a120914331e1afdfe9ca",
+    "tree": "5c15e4faab09599a1c13eda225f0f43638e493cb",
+    "base": "01deb312399aee7e9b1364c946f7b4b98d79ac9f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "unknown (exact variant not exposed in subagent runtime)",
+    "session_id": "1b5312a1-bdb8-4a66-bf93-65eff88335c2",
+    "invoked_at": "2026-12-30T17:55:11Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/release.yaml",
+    "CHANGELOG.md",
+    "docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md",
+    "docs/releases/v0.43.5.md",
+    "docs/releases/v0.43.6.md",
+    "go.sum",
+    "scripts/release_publication_gate.py",
+    "scripts/test_release_publication_gate.py",
+    "scripts/test_version_alignment_gate.py",
+    "scripts/version_alignment_gate.py",
+    "ui/dist/assets/index-B62_FP_3.js",
+    "ui/dist/assets/index-NrmL0Ugm.js",
+    "ui/dist/assets/pageConfirmEmailChange-BLW3RCQp.js",
+    "ui/dist/assets/pageConfirmEmailChange-Bb4tJAJ2.js",
+    "ui/dist/assets/pageConfirmPasswordReset-BztCjaim.js",
+    "ui/dist/assets/pageConfirmPasswordReset-YU_sWdnL.js",
+    "ui/dist/assets/pageConfirmVerification-BsBAKwOy.js",
+    "ui/dist/assets/pageConfirmVerification-bc7BwoWu.js",
+    "ui/dist/assets/pageInstaller-CTuEc6aR.js",
+    "ui/dist/assets/pageInstaller-D-Iszgf6.js",
+    "ui/dist/index.html",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-142/a11-primary.md",
+      "sha256": "a606d992504bfae37c7c9c98dd2b05bde3aca2adc7d31b5f2322577fce9f4c4d"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_version_alignment_gate.py scripts/test_release_publication_gate.py scripts/test_release_identity.py scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod tidy -diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "single-pass normalized ui/dist byte comparison vs origin/main (6 pairs)",
+      "outcome": "pass"
+    },
+    {
+      "command": "git verify-tag v0.43.5 && git rev-parse refs/tags/v0.43.5{,^{commit},^{tree}}",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "not_run",
+      "reason": "Read-only offline subagent review without live upstream/GitHub API checks; enforced by CI and release_publication_gate.py."
+    },
+    {
+      "command": "go test ./... and PostgreSQL integration tests",
+      "outcome": "not_run",
+      "reason": "Zero Go runtime or schema changes in PR #142 (only 4 stale go.sum lines removed); full CI and release qualification run post-merge before publication."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-142-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "release_publication_gate.py verifies tag_object, commit, verification.verified, and no published GitHub Release for reserved tags, but does not additionally cross-check rentry['tree'] via git/commits/{commit} or draft_release_id via GitHub API. Local tag v0.43.5 tree verified to match 2abd6eba5afdc815b2bbf76851bfa479c41c7a6b."
+    },
+    {
+      "id": "A11-142-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "version_alignment_gate.py validates all required reserved_unpublished_releases fields fail-closed, but does not reject unrecognized extra keys or explicitly compare rtag > published (contiguity above base_floor already enforces ordering for v0.43.5 > v0.43.4)."
+    },
+    {
+      "id": "A11-142-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/releases/v0.43.5.md intentionally retains historical v0.43.5 references beneath its unpublished banner; SEC-141-001 backup guidance is corrected in both v0.43.5.md and v0.43.6.md."
+    }
+  ],
+  "limitations": [
+    "Read-only local inspection without live GitHub API access; remote draft release 504268411, failed run 52799847556, and remote tag-protection/immutability settings were not queried online and must be verified at publication preflight.",
+    "version_alignment_gate.py --verify-upstream, server/importer binary identity validation, go test ./..., PostgreSQL integration tests, and ui rebuild were not executed locally.",
+    "Exact internal model variant string is not exposed in this subagent runtime environment.",
+    "Does not substitute for the required independent secondary A11 certification on critical scope or owner publication authorization."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-142/a11-primary.md",
+    "sha256": "a606d992504bfae37c7c9c98dd2b05bde3aca2adc7d31b5f2322577fce9f4c4d"
+  }
+}
