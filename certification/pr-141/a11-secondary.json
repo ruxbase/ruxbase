@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 141,
+  "role": "secondary",
+  "candidate": {
+    "commit": "ec5f533cd0aa58befb2e78c7687fe71c09c276b6",
+    "tree": "90d5711cab7250889271734b79449a8aeb6d516e",
+    "base": "d6b4755b4cf4c099393be91627b4403e0158a773"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (exact model ID not exposed to subagent)",
+    "session_id": "01d9bd43-97d4-4444-a596-ca41c5f54cb2",
+    "invoked_at": "2026-12-30T14:21:27Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "docs/releases/v0.43.5.md",
+    "ui/dist/assets/index-ZLKSIWii.js",
+    "ui/dist/assets/index-B62_FP_3.js",
+    "ui/dist/assets/pageConfirmEmailChange-D1AGUVBL.js",
+    "ui/dist/assets/pageConfirmEmailChange-Bb4tJAJ2.js",
+    "ui/dist/assets/pageConfirmPasswordReset-CDTEbYh7.js",
+    "ui/dist/assets/pageConfirmPasswordReset-YU_sWdnL.js",
+    "ui/dist/assets/pageConfirmVerification-BkXr12nC.js",
+    "ui/dist/assets/pageConfirmVerification-bc7BwoWu.js",
+    "ui/dist/assets/pageInstaller-CKYQoffN.js",
+    "ui/dist/assets/pageInstaller-CTuEc6aR.js",
+    "ui/dist/index.html",
+    "upstream/pocketbase.json",
+    "migrations/1763300000_ruxbase_storage_owner_index.go",
+    "docs/releases/v0.43.4.md",
+    "docs/public/operations/single-vps.md",
+    "cmd/restore.go",
+    "ruxbase.go",
+    "go.mod",
+    "scripts/agent_certification_gate.py",
+    "scripts/version_alignment_gate.py",
+    "scripts/release_publication_gate.py",
+    "certification/pr-140/a11-secondary.json",
+    "certification/pr-140/a11-secondary.md"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-141/a11-secondary.md",
+      "sha256": "1298eec29cfccf0fb1247e4a3795a93507369926f6972d5fce9ef08cb8b33302"
+    },
+    {
+      "ref": "CHANGELOG.md",
+      "sha256": "cf24ed350ec42e2a0bc82755cbd32d1ce064180b9fbd26922506ca9389418e0d"
+    },
+    {
+      "ref": "docs/releases/v0.43.5.md",
+      "sha256": "fa36ee82311ce421f30b05d01408847d444aab5fa3d404deb89e5cbe80114654"
+    },
+    {
+      "ref": "upstream/pocketbase.json",
+      "sha256": "8b50c0368aef99bdf925b0e0830def8ceb768802038aaffb505086e6f69afb8f"
+    },
+    {
+      "ref": "ui/dist/index.html",
+      "sha256": "000f19a5b39c9b18d1c120b525bee63302d8983c821f8062cff56606f67f0156"
+    },
+    {
+      "ref": "ui/dist/assets/index-B62_FP_3.js",
+      "sha256": "0ddd2c665206632dca1c3ddfd610d129e51ae00bc99c4c66227dca46d619ed56"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmEmailChange-Bb4tJAJ2.js",
+      "sha256": "dc1a82055548ccbc3fe9a691e06e5f3cde55363203a002d16edf6c730a44d297"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmPasswordReset-YU_sWdnL.js",
+      "sha256": "06db2f22a34f4a65bd5dfcc6a3d7240483fd6d9482308aada08d8076df79ca6a"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmVerification-bc7BwoWu.js",
+      "sha256": "bb6384f777ec555e42bed8c003e46e2577401843c7cccc3e8f1f2952434948c1"
+    },
+    {
+      "ref": "ui/dist/assets/pageInstaller-CTuEc6aR.js",
+      "sha256": "edc29cec4a4432862b32740e58141965cf77980a2c1a22e6a460e17536b356b5"
+    },
+    {
+      "ref": "migrations/1763300000_ruxbase_storage_owner_index.go",
+      "sha256": "1b57848216c63b9e51d230202d957a461da6db16e33829e0c1d195f0b9ec7456"
+    },
+    {
+      "ref": "scripts/version_alignment_gate.py",
+      "sha256": "ef6c5e6a45fcfd42e306fff9ee826fb29f5a6847b23d89e1b7d0abfae9c6e0cd"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse ec5f533cd0aa58befb2e78c7687fe71c09c276b6 ec5f533cd0aa58befb2e78c7687fe71c09c276b6^{tree} d6b4755b4cf4c099393be91627b4403e0158a773 && git diff --stat d6b4755b4cf4c099393be91627b4403e0158a773..ec5f533cd0aa58befb2e78c7687fe71c09c276b6",
+      "outcome": "pass"
+    },
+    {
+      "command": "O(n) char-by-char diff across all 5 renamed ui/dist/assets/*.js bundles plus ui/dist/index.html",
+      "outcome": "pass"
+    },
+    {
+      "command": "Security and privacy regex scan + manual line-by-line review of non-UI PR #141 diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --root <archived ec5f533c>",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --stat v0.43.4..d6b4755b4cf4c099393be91627b4403e0158a773 -- migrations/ && git diff --stat 37072203460ead47b5df9710d04cdd4d45f028d4..d6b4755b4cf4c099393be91627b4403e0158a773 -- migrations/",
+      "outcome": "pass"
+    },
+    {
+      "command": "shasum -a 256 /Users/abdullahzaher/Downloads/Ruxbase-readiness/c8-harness/bin/ruxbase-frozen-d6b4755b",
+      "outcome": "pass"
+    },
+    {
+      "command": "Cross-check docs/releases/v0.43.5.md metrics against stage_summary.json, lpq-part2-report.json, lpq-independent-evidence-review.md, c9-independent-readiness-assessment.md, and c1-r6b-nvme-independent-review.md",
+      "outcome": "pass"
+    },
+    {
+      "command": "Verify referenced repo paths, docs/public/operations/single-vps.md#8-restore anchor, PocketBase v0.44.0 API publish date, and gh run view 52750893028 / gh pr view 141",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test, make test-accept, and npm --prefix ui run build",
+      "outcome": "not_run",
+      "reason": "Read-only secondary review; PR #141 modifies zero Go source files, SQL migrations, workflows, or ui/src files, and the local working tree is on an unrelated branch."
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-141-001",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/releases/v0.43.5.md:72 cites a non-existent CLI command (ruxbase backup). Verified across cmd/, ruxbase.go, and examples/base/ that only restore/serve/superuser/check/deploy/init/version/dev exist; backups are created via POST /api/backups, the dashboard UI, app.CreateBackup, or deploy/single-vps/backup.sh. Recommend fixing this wording before release publication."
+    },
+    {
+      "id": "SEC-141-002",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/releases/v0.43.5.md:8,60 link to https://github.com/ruxbase/ruxbase/... while go.mod and lines 22,68 use github.com/AbdullahZaher/ruxbase (matching git remote origin). Follows inherited v0.43.4.md convention."
+    },
+    {
+      "id": "SEC-141-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Minor precision/wording notes: v0.44.0 publish date 2026-12-29 verified via ganigeorgiev.com API; line 59 accurately reflects PR #128 commit 74fb6436 in cmd/restore.go while line 84 retains operator cleanup advice; line 75 writes v0.43.5 (d6b4755b) referring to the qualified code commit rather than release-prep commit ec5f533c; line 88 SQL count query should be evaluated as sustained/growing to exclude brief in-flight stamping lag."
+    },
+    {
+      "id": "SEC-141-004",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "At review time, PR #141 CI checks were partially in progress on ec5f533c and agent-certification was failing solely awaiting committed certification/pr-141/ records; exact-head release-qualification.yml and owner publication authorization remain separate non-waived gates enforced by scripts/release_publication_gate.py."
+    }
+  ],
+  "limitations": [
+    "Strictly read-only review against git objects d6b4755b4cf4c099393be91627b4403e0158a773 and ec5f533cd0aa58befb2e78c7687fe71c09c276b6; no repository files were edited and nothing was pushed.",
+    "Go tests, PostgreSQL 17/18 acceptance tests, and UI rebuild reproducibility checks were not re-executed because PR #141 modifies zero Go code, SQL migrations, workflows, or ui/src files.",
+    "Exact-head PR #141 GitHub Actions checks were partially in progress at review time and must complete green prior to merge; exact-head release-qualification.yml and owner publication authorization remain separate non-waived gates.",
+    "Exact serving model identifier is not exposed inside this subagent runtime context and is recorded honestly.",
+    "Review artifacts were written strictly to /Users/abdullahzaher/Downloads/Ruxbase-PR141-a11/a11-secondary.md and /Users/abdullahzaher/Downloads/Ruxbase-PR141-a11/a11-secondary.json."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-141/a11-secondary.md",
+    "sha256": "1298eec29cfccf0fb1247e4a3795a93507369926f6972d5fce9ef08cb8b33302"
+  }
+}

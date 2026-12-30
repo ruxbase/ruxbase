@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 141,
+  "role": "primary",
+  "candidate": {
+    "commit": "ec5f533cd0aa58befb2e78c7687fe71c09c276b6",
+    "tree": "90d5711cab7250889271734b79449a8aeb6d516e",
+    "base": "d6b4755b4cf4c099393be91627b4403e0158a773"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind; exact model variant not exposed to runtime)",
+    "session_id": "0770df78-efcf-46bd-8d83-53d931e97469",
+    "invoked_at": "2026-12-30T14:21:27Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "docs/releases/RELEASE-PROCESS.md",
+    "docs/releases/v0.43.4.md",
+    "docs/releases/v0.43.5.md",
+    "ui/dist/assets/index-B62_FP_3.js",
+    "ui/dist/assets/index-ZLKSIWii.js",
+    "ui/dist/assets/pageConfirmEmailChange-Bb4tJAJ2.js",
+    "ui/dist/assets/pageConfirmEmailChange-D1AGUVBL.js",
+    "ui/dist/assets/pageConfirmPasswordReset-CDTEbYh7.js",
+    "ui/dist/assets/pageConfirmPasswordReset-YU_sWdnL.js",
+    "ui/dist/assets/pageConfirmVerification-BkXr12nC.js",
+    "ui/dist/assets/pageConfirmVerification-bc7BwoWu.js",
+    "ui/dist/assets/pageInstaller-CKYQoffN.js",
+    "ui/dist/assets/pageInstaller-CTuEc6aR.js",
+    "ui/dist/index.html",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-141/a11-primary.md",
+      "sha256": "984645c4408f377956daf8218e3e83a89573b2caee92690151d49d72b6c60966"
+    },
+    {
+      "ref": "CHANGELOG.md",
+      "sha256": "cf24ed350ec42e2a0bc82755cbd32d1ce064180b9fbd26922506ca9389418e0d"
+    },
+    {
+      "ref": "docs/releases/RELEASE-PROCESS.md",
+      "sha256": "f840780568afa8fe5468827558e421038a86750c83938034579a15d6572ba217"
+    },
+    {
+      "ref": "docs/releases/v0.43.4.md",
+      "sha256": "3155baf45ed7c2c1336a9c6594c7233b312f5b6ebff32850ea77d33e44aefa5e"
+    },
+    {
+      "ref": "docs/releases/v0.43.5.md",
+      "sha256": "fa36ee82311ce421f30b05d01408847d444aab5fa3d404deb89e5cbe80114654"
+    },
+    {
+      "ref": "ui/dist/assets/index-B62_FP_3.js",
+      "sha256": "0ddd2c665206632dca1c3ddfd610d129e51ae00bc99c4c66227dca46d619ed56"
+    },
+    {
+      "ref": "ui/dist/assets/index-ZLKSIWii.js",
+      "sha256": "ae6658d866dc16df03f19d9faede1f1e7f16dbbb36a51944ddb4603ff9a3a1d2"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmEmailChange-Bb4tJAJ2.js",
+      "sha256": "dc1a82055548ccbc3fe9a691e06e5f3cde55363203a002d16edf6c730a44d297"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmEmailChange-D1AGUVBL.js",
+      "sha256": "f8410dffcaf4c77c3d9c58ef29ab7df14dafc4b6f9056c1002acc13b115c401b"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmPasswordReset-CDTEbYh7.js",
+      "sha256": "a6ebaafae9fedde2b279196f7429b9551b9de06361a4d735f0d25bd88c83a15c"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmPasswordReset-YU_sWdnL.js",
+      "sha256": "06db2f22a34f4a65bd5dfcc6a3d7240483fd6d9482308aada08d8076df79ca6a"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmVerification-BkXr12nC.js",
+      "sha256": "d1fd88a8c01786f0936545192e7c958dc29ea394d1b4c1dc805bca7375370067"
+    },
+    {
+      "ref": "ui/dist/assets/pageConfirmVerification-bc7BwoWu.js",
+      "sha256": "bb6384f777ec555e42bed8c003e46e2577401843c7cccc3e8f1f2952434948c1"
+    },
+    {
+      "ref": "ui/dist/assets/pageInstaller-CKYQoffN.js",
+      "sha256": "a7b52a9f5322f4c89491d24f91af08d9aa7507113987b241fcca2ba6c403ce73"
+    },
+    {
+      "ref": "ui/dist/assets/pageInstaller-CTuEc6aR.js",
+      "sha256": "edc29cec4a4432862b32740e58141965cf77980a2c1a22e6a460e17536b356b5"
+    },
+    {
+      "ref": "ui/dist/index.html",
+      "sha256": "000f19a5b39c9b18d1c120b525bee63302d8983c821f8062cff56606f67f0156"
+    },
+    {
+      "ref": "upstream/pocketbase.json",
+      "sha256": "8b50c0368aef99bdf925b0e0830def8ceb768802038aaffb505086e6f69afb8f"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD HEAD^{tree} origin/main && git diff --stat origin/main..HEAD && git diff --name-status origin/main..HEAD",
+      "outcome": "pass",
+      "notes": "Verified exact candidate commit ec5f533cd0aa58befb2e78c7687fe71c09c276b6, tree 90d5711cab7250889271734b79449a8aeb6d516e, base d6b4755b4cf4c099393be91627b4403e0158a773, and diff restricted to CHANGELOG.md, docs/releases/v0.43.5.md, upstream/pocketbase.json, and ui/dist/*."
+    },
+    {
+      "command": "python3 normalized byte comparison of ui/dist/assets/* (origin/main vs HEAD)",
+      "outcome": "pass",
+      "notes": "index-B62_FP_3.js contains exact 'ruxbase v0.43.5' (count 1, zero 'v0.43.4') and is byte-identical to origin/main after replacing version string and 4 lazy-chunk hashes; all 4 page*.js chunks are byte-identical after replacing index hash."
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass",
+      "notes": "{\"status\": \"PASS\", \"runtime_version\": \"v0.43.5\", \"upstream_verified\": false}"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --snapshot-version",
+      "outcome": "pass",
+      "notes": "0.43.5-snapshot"
+    },
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_version_alignment_gate.py scripts/test_release_publication_gate.py scripts/test_release_identity.py",
+      "outcome": "pass",
+      "notes": "Ran 68 tests in 0.078s - OK."
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "not_run",
+      "reason": "Offline/read-only local review scope without network verification."
+    },
+    {
+      "command": "Go build/test suites, PostgreSQL tests, and npm --prefix ui run build",
+      "outcome": "not_run",
+      "reason": "Zero Go, SQL, migration, workflow, script, or ui/src files changed in PR #141; ui/dist/* verified byte-for-byte modulo version string and chunk hashes."
+    }
+  ],
+  "findings": [
+    {
+      "id": "PRI-141-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/releases/v0.43.5.md:59 groups (PR #123–#130) under operations/restore hardening; PR #128 in that range was fix/realtime-recovery (covered in CHANGELOG.md, omitted from the short bullet label). High-level grouping only; no misleading claim."
+    },
+    {
+      "id": "PRI-141-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "CHANGELOG.md:5 uses heading '## v0.43.5' whereas CHANGELOG.md:154 uses '## Ruxbase v0.43.4' (minor heading style inconsistency; harmless)."
+    },
+    {
+      "id": "PRI-141-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Off-repo artifacts cited in docs/releases/v0.43.5.md (binary SHA-256 ec947fb447e940991579924c46544347fb903ea3d154ca57659688fb9a1b4cdd, post-merge CI run 52750893028, exact LPQ latency/memory/disk-probe figures, and upstream v0.44.0 publication date 2026-12-29) were not independently re-measured or fetched from this local worktree. scripts/release_publication_gate.py verifies exact post-merge CI and release-qualification.yml on the eventual merge commit."
+    },
+    {
+      "id": "PRI-141-004",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "upstream/pocketbase.json keeps latest_discovered_upstream_version='v0.43.3' while docs/releases/v0.43.5.md notes upstream PocketBase v0.44.0 (2026-12-29). Acceptable for maintenance release prep so upstream discovery state changes are not mixed into PR #141."
+    },
+    {
+      "id": "PRI-141-005",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/releases/v0.43.5.md links https://github.com/ruxbase/ruxbase/blob/v0.43.5/... while go.mod module path is github.com/AbdullahZaher/ruxbase (go get github.com/AbdullahZaher/ruxbase@v0.43.5). Matches docs/releases/v0.43.4.md convention verbatim."
+    }
+  ],
+  "limitations": [
+    "scripts/version_alignment_gate.py --verify-upstream was not executed (no network check performed in this review).",
+    "Go build/tests, PostgreSQL tests, and npm --prefix ui run build were not re-run because zero Go, SQL, migration, workflow, script, or ui/src files changed.",
+    "External CI runs, GitHub Release settings, signed artifacts, and private LPQ raw logs were outside local worktree access.",
+    "Exact underlying model variant string is not exposed in runtime metadata; agent provenance records this truthfully without guessing.",
+    "scope.critical=true; an independent secondary A11 certification record should also accompany PR #141 for commit ec5f533cd0aa58befb2e78c7687fe71c09c276b6."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-141/a11-primary.md",
+    "sha256": "984645c4408f377956daf8218e3e83a89573b2caee92690151d49d72b6c60966"
+  }
+}
