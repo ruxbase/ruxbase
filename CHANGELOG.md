@@ -1,5 +1,9 @@
 ## Unreleased
 
+No unreleased changes.
+
+## v0.43.5
+
 - Realtime: `wakeCaptured` now uses a read-only `SELECT` lookup on `_realtime_events`
   instead of a per-mutation post-commit `UPDATE ... RETURNING`, eliminating the
   unnecessary post-commit write transaction and WAL fsync on every mutation while
