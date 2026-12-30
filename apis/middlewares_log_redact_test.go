@@ -56,22 +56,38 @@ func TestActivityLogRedactsCredentialsInURLs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, wanted := range []string{"thumb=10x10", "state=x"} {
+	found := make(map[string]bool, 2)
+	for range 2 {
 		select {
 		case data := <-logged:
 			url, _ := data["url"].(string)
 			referer, _ := data["referer"].(string)
-			if !strings.Contains(url, wanted) {
-				t.Errorf("expected %q to be kept in %q", wanted, url)
-			}
 			if !strings.HasPrefix(referer, "https://example.com/") {
 				t.Errorf("expected the referer address to be kept, got %q", referer)
 			}
 			if strings.Contains(url+referer, "secret") {
 				t.Errorf("credential stored in url %q or referer %q", url, referer)
 			}
+			matched := false
+			for _, wanted := range []string{"thumb=10x10", "state=x"} {
+				if strings.Contains(url, wanted) {
+					if found[wanted] {
+						t.Errorf("duplicate request log for %q: %q", wanted, url)
+					}
+					found[wanted] = true
+					matched = true
+				}
+			}
+			if !matched {
+				t.Errorf("unexpected request log url %q", url)
+			}
 		case <-time.After(5 * time.Second):
 			t.Fatal("no request log")
+		}
+	}
+	for _, wanted := range []string{"thumb=10x10", "state=x"} {
+		if !found[wanted] {
+			t.Errorf("missing request log containing %q", wanted)
 		}
 	}
 }
