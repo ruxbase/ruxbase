@@ -4,16 +4,22 @@
   instead of a per-mutation post-commit `UPDATE ... RETURNING`, eliminating the
   unnecessary post-commit write transaction and WAL fsync on every mutation while
   preserving atomic trigger capture, ordered frontier release, authorization, and
-  read-only role compatibility. `capture_expires_at` continues to be stamped
-  asynchronously in bounded 100-row batches by `realtimeObserveCapturedCommits`
-  (on startup, every 500 ms with active clients, immediately across backlogs, and
-  every 2 s when idle) and by `Cluster.DeleteExpired()`. While `capture_expires_at`
-  is `NULL` (for example if background stamping is delayed or unavailable),
-  legacy timestamp replay and delta sync conservatively include the row so a
-  long-running transaction's start time cannot hide a later commit, and
-  `Cluster.DeleteExpired()` refuses to delete unstamped rows before stamping;
-  exact-cursor replay continues to reject anchors whose `created` timestamp is
-  older than 5 minutes. See
+  read-only role compatibility. Under explicit owner authorization for Option F
+  (superseding the earlier rejection note in `docs/performance/extreme-efficiency/PLAN.md`
+  after migration `1763000000` added `idx__realtime_events_capture_pending` to
+  eliminate the O(backlog) sort cost behind revert `2f9edec9`), `capture_expires_at`
+  is stamped asynchronously in bounded 100-row `FOR UPDATE SKIP LOCKED` batches by
+  `realtimeObserveCapturedCommits` (on startup, every 500 ms with active clients,
+  immediately across >=100-row backlogs, and every 2 s when idle) and by
+  `Cluster.DeleteExpired()` (unbounded pre-existing `UPDATE`). While
+  `capture_expires_at` is `NULL` (delayed/unavailable stamping or missing
+  table-level `UPDATE` privilege), `Cluster.DeleteExpired()` refuses to delete
+  unstamped rows, legacy timestamp replay and delta sync unconditionally include
+  them (which can trigger `PB_RESYNC_REQUIRED` `replay_window_exceeded` above
+  100 unstamped events, HTTP 409 above 500 unstamped records/deletes on
+  `/api/realtime/sync`, and unbounded retention if no stamper has table-level
+  `UPDATE` privilege), and exact-cursor replay continues to reject anchors whose
+  `created` timestamp is older than 5 minutes. See
   [realtime](docs/REALTIME.md#reconnect-cursor-replay--authorization).
 
 - Realtime: the identity reads and rule checks of the subscribers of one record event
