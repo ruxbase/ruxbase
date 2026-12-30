@@ -2,9 +2,9 @@
 
 - **PR:** `#148` (`chore(upstream): synchronize PocketBase v0.43.3 to v0.44.0`)
 - **Role:** `secondary` (Authentication, `tokenKeyChanged`, OAuth2/`Sec-Fetch-Site`, OTP, session revocation, tenant isolation, RLS, realtime correctness, golden snapshots, security & regression risks)
-- **Candidate Commit:** `29e2dc5c972570e842e4facfc90aeb71adb7e333`
-- **Candidate Tree:** `b5f776c3e31957e435327f82da396a53674a6568`
-- **Base Commit (`origin/main`):** `d794b29cc1a22168920a6c43140e802f594e2d9e`
+- **Candidate Commit:** `5d487029fae795295ea63fc0e16baa4eb233bd53`
+- **Candidate Tree:** `bd6b8e68fccdc5fde1b4e5374ddf7161c4b992e2`
+- **Base Commit (`origin/main`):** `0207ae8d276dba7e47f16a27b1ee099cff25b387`
 - **Reviewer Session ID:** `9d149d0a-f21e-4662-adfd-d5fd80c3e3e1`
 - **Implementer Session ID:** `07c20fc5-431c-4eee-b254-b44501f82907`
 - **Mode:** Strictly read-only; no files modified.

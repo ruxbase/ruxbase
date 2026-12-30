@@ -4,15 +4,15 @@
   "pr": 148,
   "role": "primary",
   "candidate": {
-    "commit": "29e2dc5c972570e842e4facfc90aeb71adb7e333",
-    "tree": "b5f776c3e31957e435327f82da396a53674a6568",
-    "base": "d794b29cc1a22168920a6c43140e802f594e2d9e"
+    "commit": "5d487029fae795295ea63fc0e16baa4eb233bd53",
+    "tree": "bd6b8e68fccdc5fde1b4e5374ddf7161c4b992e2",
+    "base": "0207ae8d276dba7e47f16a27b1ee099cff25b387"
   },
   "agent": {
     "name": "A11",
     "model": "Antigravity (Google DeepMind)",
     "session_id": "4fa0c78a-4bc1-4836-ac69-e2e666905a3b",
-    "invoked_at": "2026-12-30T20:57:45Z"
+    "invoked_at": "2026-12-30T21:01:09Z"
   },
   "independence": {
     "participated_in_implementation": false,
@@ -55,6 +55,10 @@
     "apis/record_auth_with_oauth2_redirect_test.go",
     "apis/record_auth_with_otp.go",
     "apis/record_v0440_regression_test.go",
+    "certification/pr-148/a11-primary.json",
+    "certification/pr-148/a11-primary.md",
+    "certification/pr-148/a11-secondary.json",
+    "certification/pr-148/a11-secondary.md",
     "core/collection_validate.go",
     "core/collection_validate_test.go",
     "core/field.go",
@@ -138,7 +142,7 @@
   "evidence": [
     {
       "ref": "certification/pr-148/a11-primary.md",
-      "sha256": "525e486d6b1290caceb4c9a4a0dd2b87f2043eff8ffc59f248a9a505dca11e2c"
+      "sha256": "1ca29b99f4dc1490056cb570934a34fcb0a96c63c409744b660da8d518be2c11"
     }
   ],
   "tests_executed": [
@@ -181,6 +185,6 @@
   "verdict": "PASS",
   "report": {
     "path": "certification/pr-148/a11-primary.md",
-    "sha256": "525e486d6b1290caceb4c9a4a0dd2b87f2043eff8ffc59f248a9a505dca11e2c"
+    "sha256": "1ca29b99f4dc1490056cb570934a34fcb0a96c63c409744b660da8d518be2c11"
   }
 }

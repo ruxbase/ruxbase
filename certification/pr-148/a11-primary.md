@@ -2,9 +2,9 @@
 
 - **PR:** `#148` (`chore(upstream): synchronize PocketBase v0.43.3 to v0.44.0`)
 - **Role:** `primary` (Upstream completeness, PostgreSQL/SQLite/`dbx` independence, version governance, architecture & PR #131–#145 integrity)
-- **Candidate Commit:** `29e2dc5c972570e842e4facfc90aeb71adb7e333`
-- **Candidate Tree:** `b5f776c3e31957e435327f82da396a53674a6568`
-- **Base Commit (`origin/main`):** `d794b29cc1a22168920a6c43140e802f594e2d9e`
+- **Candidate Commit:** `5d487029fae795295ea63fc0e16baa4eb233bd53`
+- **Candidate Tree:** `bd6b8e68fccdc5fde1b4e5374ddf7161c4b992e2`
+- **Base Commit (`origin/main`):** `0207ae8d276dba7e47f16a27b1ee099cff25b387`
 - **Reviewer Session ID:** `4fa0c78a-4bc1-4836-ac69-e2e666905a3b`
 - **Implementer Session ID:** `07c20fc5-431c-4eee-b254-b44501f82907`
 - **Mode:** Strictly read-only; no files modified.
@@ -21,7 +21,7 @@
 - All 9 upstream commits (`v0.43.3..v0.44.0`) and 57 changed files accounted for in both `upstream/ledger/v0.43.3-to-v0.44.0.json` and cumulative `upstream/ledger/v0.40.6-to-v0.44.0.json`.
 - Zero SQLite patterns (`./scripts/check-sql-patterns.sh`), zero schema migrations, `third_party/dbx` replacement intact (`go.mod:67`), `modernc.org/sqlite` confined to `cmd/ruxbase-import`.
 - Zero diff in `apis/realtime_cluster.go` (Option F), `core/rls*.go`, `core/cluster/`, `migrations/`, `.github/workflows/ci.yml`, `scripts/ci_test_shards.py`, `scripts/check_ci_aggregate.py`.
-- `upstream/pocketbase.json` preserves `reserved_unpublished_releases.v0.43.5`, keeps `published_ruxbase_version: "v0.43.4"`, `integration_status: "in_progress"`, `release_qualification_status: "candidate_pending_human_approval"`.
+- `upstream/pocketbase.json` preserves `reserved_unpublished_releases.v0.43.5`, adopts `published_ruxbase_version: "v0.43.6"` (from merged PR #146), `integration_status: "in_progress"`, `release_qualification_status: "candidate_pending_human_approval"`.
 - `UPSTREAM.lock.json`, `UPSTREAM.md`, `CHANGELOG.md`, `ui/.env` dynamic `PB_VERSION`, `ui/dist` (`ruxbase v0.44.0-dev`), and `THIRD-PARTY-LICENSES/` are aligned.
 
 ## Checks Executed (Read-Only)
