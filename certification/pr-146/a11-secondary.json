@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 146,
+  "role": "secondary",
+  "candidate": {
+    "commit": "fa80d95022ab1f841d0720428a070147ef80c8ca",
+    "tree": "3905b382fb28f0d256c78dead806649e5e996f69",
+    "base": "d794b29cc1a22168920a6c43140e802f594e2d9e"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "gemini-antigravity",
+    "session_id": "6f264c5d-7dc9-4b60-b7f6-8c618d22320f",
+    "invoked_at": "2026-12-30T20:22:47Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "docs/releases/v0.43.6.md",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-146/a11-secondary.md",
+      "sha256": "61d9f198c689d35e57c56c84b8800121d51c78b3a5f5941137ca15c05cf3d914"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_version_alignment_gate.py scripts/test_release_publication_gate.py scripts/test_release_identity.py scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_upstream_monitor.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "validate_repo_alignment temp-dir simulation for v0.43.7 and v0.44.0",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "not_run",
+      "reason": "PR #146 does not modify upstream tags, UPSTREAM.lock.json, or ledger files"
+    }
+  ],
+  "findings": [],
+  "limitations": [
+    "Read-only review scoped to PR #146 changed files (docs/releases/v0.43.6.md, upstream/pocketbase.json) and directly referenced ADR, workflow, and gate scripts.",
+    "scripts/version_alignment_gate.py --verify-upstream was not run because upstream tags, lockfile, and ledger are unchanged.",
+    "Go/PostgreSQL suites and full release-qualification.yml dispatch were not run because zero runtime, migration, workflow, or UI source files changed.",
+    "Future v0.43.7 and v0.44.0 checks simulated validate_repo_alignment in isolated temp directories only and do not qualify those future releases."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-146/a11-secondary.md",
+    "sha256": "61d9f198c689d35e57c56c84b8800121d51c78b3a5f5941137ca15c05cf3d914"
+  }
+}
