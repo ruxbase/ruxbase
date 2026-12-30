@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 145,
+  "role": "primary",
+  "candidate": {
+    "commit": "41172ccf8beed8b10bec21eb1b3516eabb529749",
+    "tree": "c954027711d702b303a60978221b0d6fca3fd73a",
+    "base": "3169e7fed9d2b3c6d4f94c19d30f11466502a245"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "2f2d3cfa-692d-4888-9bfa-419ba209f0ce",
+    "invoked_at": "2026-12-30T20:04:16Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    "apis/middlewares_log_redact_test.go",
+    "scripts/check_ci_aggregate.py",
+    "scripts/ci-apis-timings.json",
+    "scripts/ci_test_shards.py",
+    "scripts/test_ci_optimization.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-145/a11-primary.md",
+      "sha256": "6628fd26bbc02e2fc9c54c49a8634d2136b9ecd289ffb7531d36d6e0e3b95de2"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_ci_optimization.py scripts/test_version_alignment_gate.py scripts/test_release_publication_gate.py scripts/test_release_identity.py scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -c \"import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))\"",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod tidy -diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/ci_test_shards.py emit --list-file <apis-tests> --timings scripts/ci-apis-timings.json --shards 2 --index 1|2",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -v -count=1 ./apis -run 'TestLogRedact|TestActivityLogRedactsCredentialsInURLs'",
+      "outcome": "not_run",
+      "reason": "Requires disposable PostgreSQL via RUXBASE_TEST_URL; local run exited immediately at middlewares_log_redact_test.go:19 with missing RUXBASE_TEST_URL env variable."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-INFO-01",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The test aggregator needs: checks matrix-wide child job results across PG17 and PG18 rather than per-major-version, which is strictly fail-closed while slightly reducing per-version badge specificity."
+    },
+    {
+      "id": "F-INFO-02",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "scripts/ci-apis-timings.json holds 522 valid Test* timing keys; newer tests discovered dynamically via go test -list '^Test' ./apis receive DEFAULT_WEIGHT_SECONDS = 2.0."
+    },
+    {
+      "id": "F-INFO-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "scripts/ci_test_shards.py verify_jsonl_coverage tracks top-level test actions only; subtest failures remain enforced by Go's top-level test failure output and shard job exit codes."
+    }
+  ],
+  "limitations": [
+    "No disposable PostgreSQL 17/18 instance was available in this read-only review environment, so database-backed Go tests (including TestActivityLogRedactsCredentialsInURLs) and full sharded test runs were not executed locally.",
+    "Live GitHub Actions execution (wall-clock timing, cache hit behavior, artifact transfer, and GoReleaser container cache ownership) must be verified on the PR workflow run.",
+    "PR #145 modifies critical paths (.github/*, scripts/*), so a separate independent secondary A11 assessment is required."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-145/a11-primary.md",
+    "sha256": "6628fd26bbc02e2fc9c54c49a8634d2136b9ecd289ffb7531d36d6e0e3b95de2"
+  }
+}
