@@ -18,9 +18,10 @@ class VersionAlignmentGateTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.manifest_path = self.root / "upstream/pocketbase.json"
+        live_manifest = json.loads((ROOT / "upstream/pocketbase.json").read_text())
         for rel in (
-            "upstream/pocketbase.json", "upstream/ledger/v0.40.6-to-v0.43.3.json", "UPSTREAM.lock.json",
-            "tests/golden/pocketbase-v0.43.3-tests.txt", "docs/COMPATIBILITY.md",
+            "upstream/pocketbase.json", live_manifest["ledger_path"], "UPSTREAM.lock.json",
+            f"tests/golden/pocketbase-{live_manifest['integrated_version']}-tests.txt", "docs/COMPATIBILITY.md",
         ):
             dst = self.root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -206,24 +207,21 @@ class VersionAlignmentGateTests(unittest.TestCase):
             validate_repo_alignment(self.root, release_tag=self.next)
 
     def test_published_baseline_must_match_the_notes_of_that_release(self):
-        major, minor, patch = (int(part) for part in self.base[1:].split("."))
-        older = f"v{major}.{minor}.{patch - 1}"
         self.update_manifest(last_merged_upstream_version=self.base)
-        self.publish(self.base, baseline=older, noted=self.base)
+        self.publish(self.next, baseline=self.base, noted=self.next)
         with self.assertRaisesRegex(VersionAlignmentError, "release notes of the published version"):
             validate_repo_alignment(self.root)
-        (self.root / f"docs/releases/{self.base}.md").unlink()
+        (self.root / f"docs/releases/{self.next}.md").unlink()
         with self.assertRaisesRegex(VersionAlignmentError, "release notes of the published version"):
             validate_repo_alignment(self.root)
 
     def test_published_status_requires_the_current_baseline(self):
-        major, minor, patch = (int(part) for part in self.base[1:].split("."))
-        self.prepare(self.next, 1)
-        self.publish(self.next, baseline=f"v{major}.{minor}.{patch - 1}")
+        self.prepare(self.after, 2)
+        self.publish("v0.43.6", baseline="v0.43.3")
         self.update_manifest(release_qualification_status="published")
         with self.assertRaisesRegex(VersionAlignmentError, "published status requires"):
             validate_repo_alignment(self.root)
-        self.publish(self.next)
+        self.publish(self.after)
         validate_repo_alignment(self.root)
 
     def test_upstream_release_reusing_a_maintenance_number_moves_up(self):

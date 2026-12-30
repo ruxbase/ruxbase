@@ -334,8 +334,11 @@ class UpstreamMonitorTests(unittest.TestCase):
         self.assertEqual(state["version_policy"], "upstream-aligned-pocketbase")
         self.assertEqual(state["integrated_version"], state["ruxbase_base_version"])
         self.assertRegex(state["published_ruxbase_version"], r"^v\d+\.\d+\.\d+$")
-        self.assertIn(state["last_certified_upstream_version"], {None, state["integrated_version"]})
-        self.assertIn(state["last_merged_upstream_version"], {state["integrated_version"], "v0.42.3"})
+        allowed_prior = {None, state["integrated_version"]}
+        if state["integration_status"] == "in_progress":
+            allowed_prior.add(state["published_upstream_baseline"])
+        self.assertIn(state["last_certified_upstream_version"], allowed_prior)
+        self.assertIn(state["last_merged_upstream_version"], allowed_prior | {"v0.42.3"})
 
     def test_expected_version_skips_published_maintenance_numbers(self):
         for published, expected in ((None, "v0.42.4"), ("v0.42.3", "v0.42.4"), ("v0.42.4", "v0.42.5"),

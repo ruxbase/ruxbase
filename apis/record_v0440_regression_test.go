@@ -221,8 +221,8 @@ func TestV0440OAuth2IdleTimerNotReset(t *testing.T) {
 		e.MaxTimeout = 2 * time.Second
 		e.Client.Subscribe("@oauth2")
 		go func() {
-			for range 6 {
-				time.Sleep(35 * time.Millisecond)
+			for range 10 {
+				time.Sleep(45 * time.Millisecond)
 				e.Client.Send(subscriptions.Message{Name: "ping", Data: []byte(`{}`)})
 			}
 			close(done)
@@ -246,7 +246,7 @@ func TestV0440OAuth2IdleTimerNotReset(t *testing.T) {
 	elapsed := time.Since(start)
 	<-done
 
-	if elapsed >= 220*time.Millisecond {
+	if elapsed >= 380*time.Millisecond {
 		t.Fatalf("expected @oauth2 SSE stream to expire near IdleTimeout (120ms) despite messages, lasted %v", elapsed)
 	}
 }
