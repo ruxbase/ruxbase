@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AbdullahZaher/ruxbase/tools/security"
+	"github.com/jackc/pgx/v5/pgconn"
 	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
@@ -121,9 +122,45 @@ func DropTestDatabase(name string) error {
 		return err
 	}
 
-	_, err = db.Exec(fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", quoteIdent(name)))
+	return dropDatabaseWithRetry(db, name, 20, func(attempt int) time.Duration {
+		return time.Duration(attempt*50) * time.Millisecond
+	})
+}
 
-	return err
+func dropDatabaseWithRetry(db *sql.DB, name string, maxAttempts int, backoff func(attempt int) time.Duration) error {
+	forceSQL := fmt.Sprintf("DROP DATABASE IF EXISTS %s WITH (FORCE)", quoteIdent(name))
+
+	var lastErr error
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		// Use WITH (FORCE) directly instead of plain DROP DATABASE (which blocks
+		// up to ~5s per attempt in PostgreSQL waiting for sessions to exit).
+		// On a transient exiting backend owned by another role, WITH (FORCE)
+		// fails fast with SQLSTATE 42501 ("permission denied to terminate process"),
+		// which we retry with bounded backoff.
+		_, lastErr = db.Exec(forceSQL)
+		if lastErr == nil {
+			return nil
+		}
+		if !isTransientDropError(lastErr) || attempt == maxAttempts {
+			return lastErr
+		}
+
+		time.Sleep(backoff(attempt))
+	}
+
+	return lastErr
+}
+
+func isTransientDropError(err error) bool {
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) {
+		return false
+	}
+	if pgErr.Code == "55006" {
+		return true
+	}
+	// Only retry the backend-termination permission race, never ownership/drop 42501 errors.
+	return pgErr.Code == "42501" && strings.Contains(pgErr.Message, "permission denied to terminate process")
 }
 
 // dropReplicationSlots drops the replication slots of the specified
