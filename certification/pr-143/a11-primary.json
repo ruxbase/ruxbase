@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 143,
+  "role": "primary",
+  "candidate": {
+    "commit": "6c747f685d358ac6203b79427544c49071605069",
+    "tree": "619059554dfc0b5ac291ac0383024bc44f0fd476",
+    "base": "01deb312399aee7e9b1364c946f7b4b98d79ac9f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Gemini (Antigravity agent)",
+    "session_id": "63bb6a4d-a40f-4b28-b246-9d84a17a709e",
+    "invoked_at": "2026-12-30T18:24:14Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    "apis/middlewares_log_redact_test.go",
+    "scripts/check_ci_aggregate.py",
+    "scripts/ci-apis-timings.json",
+    "scripts/ci_test_shards.py",
+    "scripts/test_ci_optimization.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-143/a11-primary.md",
+      "sha256": "31fa82956444e704ec2508c247aadc940bb5066df427c54b4dfb43bcdea1e5fa"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_ci_optimization.py scripts/test_release_publication_gate.py scripts/test_version_alignment_gate.py scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -c \"import yaml, pathlib; d=yaml.safe_load(pathlib.Path('.github/workflows/ci.yml').read_text()); print(list(d['jobs'].keys()))\"",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -c -o /dev/null ./apis",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 live verification of scripts/ci_test_shards.py against go test -list '^Test' ./apis (527 tests) and scripts/ci-apis-timings.json (522 entries)",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 -v -run '^TestActivityLogRedactsCredentialsInURLs$' ./apis",
+      "outcome": "not_run",
+      "reason": "No disposable PostgreSQL database or RUXBASE_TEST_URL env variable in this read-only review environment."
+    },
+    {
+      "command": "Full PG17/PG18 CI matrix (test-std-apis, test-std-other, test-strict, test-extra, parity)",
+      "outcome": "not_run",
+      "reason": "No disposable PostgreSQL 17/18 instances or live GitHub Actions access in this local read-only review."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Missing explicit exit-code guards inside set -uo pipefail blocks in .github/workflows/ci.yml for go list, ci_test_shards.py emit, and go test -count=3 | tee checkout-measurements.txt."
+    },
+    {
+      "id": "F-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Five newer ./apis tests are absent from scripts/ci-apis-timings.json (0 stale entries); dynamic discovery includes them with DEFAULT_WEIGHT_SECONDS = 2.0."
+    },
+    {
+      "id": "F-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "test aggregator needs rolls up full matrix across PG17/18, making test (17) and test (18) both depend on all PG17 and PG18 child jobs (strictly fail-closed)."
+    }
+  ],
+  "limitations": [
+    "No disposable PostgreSQL instance was provided (RUXBASE_TEST_URL unset), so TestActivityLogRedactsCredentialsInURLs and PostgreSQL-backed CI suites were not executed locally.",
+    "Live GitHub Actions run outcomes, branch protection rulesets, and PR #143 remote checks were not queried during this local read-only review.",
+    "Because scope.critical is true, an independent secondary A11 certification record is also required by scripts/agent_certification_gate.py before merge."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-143/a11-primary.md",
+    "sha256": "31fa82956444e704ec2508c247aadc940bb5066df427c54b4dfb43bcdea1e5fa"
+  }
+}

@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 143,
+  "role": "secondary",
+  "candidate": {
+    "commit": "6c747f685d358ac6203b79427544c49071605069",
+    "tree": "619059554dfc0b5ac291ac0383024bc44f0fd476",
+    "base": "01deb312399aee7e9b1364c946f7b4b98d79ac9f"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (exact model ID not exposed to subagent)",
+    "session_id": "2f2a8a9e-d8cd-4d77-80d9-f85bf14673af",
+    "invoked_at": "2026-12-30T18:23:55Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    ".github/workflows/ci.yml",
+    "apis/middlewares_log_redact_test.go",
+    "scripts/check_ci_aggregate.py",
+    "scripts/ci-apis-timings.json",
+    "scripts/ci_test_shards.py",
+    "scripts/test_ci_optimization.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-143/a11-secondary.md",
+      "sha256": "48236a6e7cc9416e0596af94da9ffea7d90505c7fb248bea2cfbbe85d37e17d4"
+    },
+    {
+      "ref": ".github/workflows/ci.yml",
+      "sha256": "85a19d387afd966491b35463bf63325dcb28f541d1f3970d151958f8cdf9925e"
+    },
+    {
+      "ref": "apis/middlewares_log_redact_test.go",
+      "sha256": "53a06b6442b423e44c55fe7a7d2effcc0bbda4a3e4f9406aa1f8adac9aa913a9"
+    },
+    {
+      "ref": "scripts/check_ci_aggregate.py",
+      "sha256": "85559a7e418beb7456ea0ff4319ece59729f0356478a2899bdaad2cccb85a27e"
+    },
+    {
+      "ref": "scripts/ci-apis-timings.json",
+      "sha256": "98bac52a6ba92f158d5f9684fa0dd2999ff63393050ad510f3551b5b18b153ab"
+    },
+    {
+      "ref": "scripts/ci_test_shards.py",
+      "sha256": "86eaa5596d963170e65b62f6dbd7f42eb53efd93bf22455dfbdd2efe9df57d57"
+    },
+    {
+      "ref": "scripts/test_ci_optimization.py",
+      "sha256": "5d82723182a9a3f034533b7a9975bebe1bd9d60fcb6ff4011a81f0509348484b"
+    },
+    {
+      "ref": ".github/workflows/release.yaml",
+      "sha256": "9b1f99c173973822fbbb2b358e9a0c13273def93a4d982ce1f387d4cb60c90e4"
+    },
+    {
+      "ref": ".github/workflows/release-qualification.yml",
+      "sha256": "f3cd9012a38dc255b0adea39c44bb644510e42bc4ebead28f3cb55dd9e02664e"
+    },
+    {
+      "ref": ".github/workflows/agent-certification.yml",
+      "sha256": "936976282deca6ebacfbd2aedd07d39595233f56c6aa396d4feb62fcefb8ebe4"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest -v scripts/test_ci_optimization.py scripts/test_release_publication_gate.py scripts/test_version_alignment_gate.py scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --name-status -M 01deb312399aee7e9b1364c946f7b4b98d79ac9f..HEAD",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -list '^Test' ./apis + scripts/ci_test_shards.py emit/verify positive and negative controls",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -c -o /dev/null ./apis",
+      "outcome": "pass"
+    },
+    {
+      "command": "YAML parse, action 40-hex SHA pinning check, permissions check, artifact mapping check, and added-diff secret/PII regex scan",
+      "outcome": "pass"
+    },
+    {
+      "command": "Full live PostgreSQL 17/18 CI execution and runtime go test ./apis",
+      "outcome": "not_run",
+      "reason": "Read-only review environment has no disposable CI PostgreSQL 17/18 instance attached; live runtime parity is enforced by GitHub Actions CI."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-SEC-01",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "test-std-apis and test-strict use set -uo pipefail without -e around go test -list and ci_test_shards.py emit; adding || exit 1 would fail fast instead of falling through with an empty pattern (cannot cause false green because aggregate verify detects duplicate runs)."
+    },
+    {
+      "id": "F-SEC-02",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "test-std-other runs go test -count=3 for TestRestrictedIdentityAdmissionPostgreSQL piped to tee without explicitly checking the exit status; it relies on grep -c checks == 3. Adding || exit $? would also guard against an abnormal exit after all three pass lines."
+    },
+    {
+      "id": "F-SEC-03",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "release-snapshot runs sudo chown -R on .builds, GOMODCACHE, and GOCACHE only after docker run succeeds; harmless on ephemeral GitHub-hosted runners, though a trap or if: always() step would harden persistent self-hosted runners."
+    },
+    {
+      "id": "F-SEC-04",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Five ./apis tests are not yet listed in scripts/ci-apis-timings.json; they are still discovered dynamically and assigned DEFAULT_WEIGHT_SECONDS=2.0, so no test is dropped."
+    }
+  ],
+  "limitations": [
+    "Review performed strictly read-only against local worktree candidate 6c747f685d358ac6203b79427544c49071605069 and merge-base 01deb312399aee7e9b1364c946f7b4b98d79ac9f.",
+    "Live GitHub Actions PG17/18 sharded workflow runs, cross-job artifact transfers, and wall-clock CI speedup measurements were not executed locally.",
+    "test-strict runs ci_test_shards.py verify for ./apis; non-./apis subpackages on shard 2 rely on go test exit code and check-recovered-panics.sh, matching prior behavior.",
+    "Exact underlying model identifier string is not exposed to this subagent environment."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-143/a11-secondary.md",
+    "sha256": "48236a6e7cc9416e0596af94da9ffea7d90505c7fb248bea2cfbbe85d37e17d4"
+  }
+}
