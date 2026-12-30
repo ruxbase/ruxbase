@@ -296,3 +296,25 @@ class PublicationGateTests(unittest.TestCase):
             self.replies[f"issues/comments/{comment_id}"]["issue_url"] = legacy
         with self.assertRaisesRegex(VersionAlignmentError, "same release preparation PR"):
             self.check()
+
+    def test_reserved_unpublished_release_tag_verified_and_draft_allowed(self):
+        rtag, rtag_sha, rcommit = "v0.43.5", "a" * 40, "b" * 40
+        self.manifest["reserved_unpublished_releases"] = {
+            rtag: {"status": "unpublished_failed_attempt", "base_version": TAG, "tag_object": rtag_sha,
+                   "commit": rcommit, "tree": "c" * 40,
+                   "failed_run_url": "https://github.com/ruxbase/ruxbase/actions/runs/52799847556",
+                   "draft_release_id": 504268411, "reason": "go mod tidy dirtied go.sum"}
+        }
+        self.replies["releases?per_page=100"] = [[{"tag_name": rtag, "draft": True, "prerelease": False, "immutable": False}]]
+        self.replies[f"git/matching-refs/tags/{rtag}"] = [{"ref": f"refs/tags/{rtag}", "object": {"type": "tag", "sha": rtag_sha}}]
+        self.replies[f"git/tags/{rtag_sha}"] = {"tag": rtag, "object": {"sha": rcommit, "type": "commit"}, "verification": {"verified": True}}
+        self.assertEqual(self.check()["tag_object"], TAG_SHA)
+        # Published release for a reserved unpublished tag is rejected.
+        self.replies["releases?per_page=100"] = [[{"tag_name": rtag, "draft": False, "prerelease": False, "immutable": True}]]
+        with self.assertRaisesRegex(VersionAlignmentError, "published GitHub release"):
+            self.check()
+        # Unsigned reserved tag is rejected.
+        self.replies["releases?per_page=100"] = [[{"tag_name": rtag, "draft": True, "prerelease": False, "immutable": False}]]
+        self.replies[f"git/tags/{rtag_sha}"]["verification"]["verified"] = False
+        with self.assertRaisesRegex(VersionAlignmentError, "verified signed tag"):
+            self.check()

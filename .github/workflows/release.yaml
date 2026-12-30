@@ -144,6 +144,12 @@ jobs:
         if: steps.state.outputs.mode == 'publish'
         run: go build ./... && go vet -structtag=false ./...
 
+      - name: Verify clean tidy Go module metadata before creating draft
+        if: steps.state.outputs.mode == 'publish'
+        run: |
+          go mod tidy -diff
+          test -z "$(git status --porcelain --untracked-files=no)"
+
       - name: Build signed release archives and upload to draft
         if: steps.state.outputs.mode == 'publish'
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0

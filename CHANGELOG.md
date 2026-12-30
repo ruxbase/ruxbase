@@ -2,7 +2,14 @@
 
 No unreleased changes.
 
-## v0.43.5
+## v0.43.6
+
+- **Release recovery from unpublished `v0.43.5`:** `v0.43.5` failed `release.yaml` run `52799847556` before publication because GoReleaser's `go mod tidy` hook removed 4 stale `go.sum` lines left by PR #137 (`replace ganigeorgiev.com/pocketbase/dbx => ./third_party/dbx`), tripping the clean-worktree check. The immutable-protected signed tag `v0.43.5` is preserved unpublished under `reserved_unpublished_releases` in `upstream/pocketbase.json`.
+- **Module metadata & CI/release guards:** Ran `go mod tidy` to remove the 4 stale `go.sum` checksum lines (zero `go.mod` or dependency version changes). Added `go mod tidy -diff` to the `ci.yml` `build` job and a pre-draft `go mod tidy -diff` + clean-worktree check to `release.yaml`.
+- **Version governance (ADR-0002 §2.3):** Added strict fail-closed `reserved_unpublished_releases` support to `scripts/version_alignment_gate.py` and `scripts/release_publication_gate.py` so verified signed tags from failed unpublished release attempts reserve their patch number without being marked published or added to upstream `known_tags`.
+- **Docs fix (`SEC-141-001`):** Corrected upgrade backup instructions in `docs/releases/v0.43.5.md` and `docs/releases/v0.43.6.md` (there is no `ruxbase backup` CLI subcommand; use `POST /api/backups`, the admin dashboard UI, or `deploy/single-vps/backup.sh`).
+
+## v0.43.5 (unpublished)
 
 - Realtime: `wakeCaptured` now uses a read-only `SELECT` lookup on `_realtime_events`
   instead of a per-mutation post-commit `UPDATE ... RETURNING`, eliminating the

@@ -32,7 +32,8 @@ class VersionAlignmentGateTests(unittest.TestCase):
                              last_certified_upstream_version=None, last_merged_upstream_version="v0.42.3",
                              published_ruxbase_version=None, published_upstream_baseline=None,
                              ruxbase_maintenance_revision=0, ruxbase_display_version=self.base,
-                             latest_discovered_upstream_version=self.base)
+                             latest_discovered_upstream_version=self.base,
+                             reserved_unpublished_releases={})
         major, minor, patch = (int(part) for part in self.base[1:].split("."))
         # the first patches above the integrated upstream baseline, and the next minor line
         self.next, self.after = f"v{major}.{minor}.{patch + 1}", f"v{major}.{minor}.{patch + 2}"
@@ -280,3 +281,61 @@ class VersionAlignmentGateTests(unittest.TestCase):
         self.update_manifest(ruxbase_base_version=self.next, ruxbase_display_version=self.next)
         with self.assertRaisesRegex(VersionAlignmentError, "must match integrated_version"):
             validate_repo_alignment(self.root)
+
+    def reserve(self, tag, *, base=None, tag_object="1" * 40, commit="2" * 40, tree="3" * 40,
+                failed_run_url="https://github.com/ruxbase/ruxbase/actions/runs/52799847556",
+                draft_release_id=504268411, status="unpublished_failed_attempt",
+                reason="failed unpublished release attempt"):
+        reserved = dict(self.manifest.get("reserved_unpublished_releases") or {})
+        reserved[tag] = {
+            "status": status,
+            "base_version": base or self.base,
+            "tag_object": tag_object,
+            "commit": commit,
+            "tree": tree,
+            "failed_run_url": failed_run_url,
+            "draft_release_id": draft_release_id,
+            "reason": reason,
+        }
+        self.update_manifest(reserved_unpublished_releases=reserved)
+
+    def test_reserved_unpublished_release_advances_to_next_patch(self):
+        self.prepare(self.next, 1)
+        self.publish(self.base)
+        self.accept_adr()
+        self.reserve(self.next)
+        # Releasing the reserved unpublished number is rejected.
+        with self.assertRaisesRegex(VersionAlignmentError, "reserved unpublished"):
+            validate_repo_alignment(self.root, release_tag=self.next)
+        # The smallest unused patch above the reserved unpublished tag passes.
+        self.prepare(self.after, 2)
+        manifest = validate_repo_alignment(self.root, release_tag=self.after)
+        self.assertEqual(expected_candidate_version(manifest), self.after)
+        self.assertNotIn(self.next, manifest["known_tags"])
+        self.assertEqual(manifest["published_ruxbase_version"], self.base)
+
+    def test_reserved_unpublished_release_rejects_non_contiguous_skip(self):
+        major, minor, patch = (int(part) for part in self.base[1:].split("."))
+        gap = f"v{major}.{minor}.{patch + 3}"
+        self.prepare(gap, 3)
+        self.publish(self.base)
+        self.accept_adr()
+        self.reserve(self.after)
+        with self.assertRaisesRegex(VersionAlignmentError, "contiguous"):
+            validate_repo_alignment(self.root, release_tag=gap)
+
+    def test_reserved_unpublished_release_rejects_reusing_published_or_upstream_or_bad_fields(self):
+        self.update_manifest(last_merged_upstream_version=self.base)
+        self.publish(self.base)
+        self.reserve(self.base)
+        with self.assertRaisesRegex(VersionAlignmentError, "known upstream tag|published_ruxbase_version"):
+            validate_repo_alignment(self.root)
+        self.manifest["reserved_unpublished_releases"] = {}
+        self.reserve(self.next, failed_run_url="https://example.com/not-a-run")
+        with self.assertRaisesRegex(VersionAlignmentError, "failed_run_url"):
+            validate_repo_alignment(self.root)
+        self.manifest["reserved_unpublished_releases"] = {}
+        self.reserve(self.next, tag_object="not-a-sha")
+        with self.assertRaisesRegex(VersionAlignmentError, "tag_object"):
+            validate_repo_alignment(self.root)
+

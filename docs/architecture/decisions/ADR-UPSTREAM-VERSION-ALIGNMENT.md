@@ -59,6 +59,18 @@ Alternatives rejected:
 
 The earlier version of this decision also rejected raising the upstream patch number, to keep PocketBase the owner of `X.Y.Z`. That is revised: it is the only form that every SemVer tool orders correctly. The cost is that the release number alone no longer names the baseline, so the baseline is published with every release.
 
+### 2.3 Reserved Unpublished Release Tags (Exceptional Recovery)
+
+When an immutable-protected signed tag is created for a release whose publication workflow fails before publishing (so the tag cannot be deleted or moved without weakening tag protection), the manifest records it under `reserved_unpublished_releases` rather than falsely marking it published or adding it to upstream `known_tags`.
+
+Each entry must specify `status: "unpublished_failed_attempt"`, its lower `base_version` on the same `major.minor` line, the exact 40-hex `tag_object`, `commit`, and `tree`, the canonical `failed_run_url`, optional `draft_release_id`, and a non-empty `reason`. Both `scripts/version_alignment_gate.py` and `scripts/release_publication_gate.py` enforce:
+
+1. Reserved tags cannot overlap `known_tags`, `historical_pre_policy_tags`, or `published_ruxbase_version`, and cannot be reused for publication.
+2. Reserved tags above the baseline/published/upstream floor must be contiguous (preventing arbitrary version skipping).
+3. At publication preflight, every reserved tag must remain a verified signed annotated tag pointing to its recorded commit with no published GitHub Release.
+
+Recorded exception: **`v0.43.5`** (`tag_object: 4c42bffd1584d3132b87094a87ff0f1b680c9764`, commit `01deb312399aee7e9b1364c946f7b4b98d79ac9f`, tree `2abd6eba5afdc815b2bbf76851bfa479c41c7a6b`, failed run `52799847556`, draft `504268411`). Its `release.yaml` run failed the clean-worktree check after GoReleaser's `go mod tidy` hook removed 4 stale `go.sum` lines left by PR #137. Tag `v0.43.5` remains preserved unpublished; the fix ships as `v0.43.6` (`ruxbase_maintenance_revision: 3`, baseline `v0.43.3`).
+
 ## 3. Nine-Ecosystem Compatibility Analysis (`v0.42.3` baseline, patch `v0.42.4`)
 
 | System | Compatibility Verdict | Behavior & Edge Cases | Implemented Mitigation / Policy |

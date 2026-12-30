@@ -58,6 +58,9 @@ jobs:
       - name: Build and vet
         run: go build ./... && go vet -structtag=false ./...
 
+      - name: Verify tidy Go module metadata
+        run: go mod tidy -diff
+
       - name: Build the ruxbase binary
         run: go build -o ruxbase ./examples/base && ./ruxbase --help && ./ruxbase --version
 

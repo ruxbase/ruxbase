@@ -231,6 +231,34 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
     for tag in (baseline, integrated):
         entry = known[tag]
         require(all(HEX40_RE.fullmatch(entry[key]) for key in ("commit", "tree")), f"invalid immutable identity for {tag}")
+    reserved = manifest.get("reserved_unpublished_releases")
+    if reserved is None:
+        reserved = {}
+    require(isinstance(reserved, dict), "reserved_unpublished_releases must be an object")
+    for rtag, rentry in reserved.items():
+        require(BASE_TAG_RE.fullmatch(rtag) and rtag not in ARCHIVE_TAGS,
+                f"invalid reserved unpublished tag: {rtag!r}")
+        require(rtag not in known, f"reserved unpublished tag cannot duplicate known upstream tag: {rtag}")
+        require(rtag != published, f"reserved unpublished tag cannot equal published_ruxbase_version: {rtag}")
+        require(isinstance(rentry, dict), f"reserved unpublished entry for {rtag} must be an object")
+        require(rentry.get("status") == "unpublished_failed_attempt",
+                f"reserved unpublished entry for {rtag} must have status 'unpublished_failed_attempt'")
+        rbase = rentry.get("base_version")
+        require(isinstance(rbase, str) and BASE_TAG_RE.fullmatch(rbase)
+                and semver(rbase)[:2] == semver(rtag)[:2] and semver(rbase) < semver(rtag),
+                f"reserved unpublished entry for {rtag} must name a lower base_version on the same minor line")
+        for key in ("tag_object", "commit", "tree"):
+            val = rentry.get(key)
+            require(isinstance(val, str) and HEX40_RE.fullmatch(val),
+                    f"invalid reserved unpublished {key} for {rtag}")
+        run_url = rentry.get("failed_run_url")
+        require(isinstance(run_url, str) and re.fullmatch(r"https://github\.com/ruxbase/ruxbase/actions/runs/[0-9]+", run_url),
+                f"invalid failed_run_url for reserved unpublished tag {rtag}")
+        draft_id = rentry.get("draft_release_id")
+        require(draft_id is None or (type(draft_id) is int and draft_id > 0),
+                f"invalid draft_release_id for reserved unpublished tag {rtag}")
+        require(isinstance(rentry.get("reason"), str) and rentry["reason"].strip(),
+                f"reserved unpublished entry for {rtag} requires a non-empty reason")
     identity = {"commit": manifest["integrated_commit"], "tree": manifest["integrated_tree"]}
     require(known[integrated] == identity and known[baseline]["commit"] == manifest["ancestry_baseline_commit"], "known tags do not match integrated or baseline identity")
     lock = read_json(root / "UPSTREAM.lock.json")["upstream"]
@@ -271,6 +299,7 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
     if release_tag is not None or status == "qualified_for_release":
         release_tag = release_tag if release_tag is not None else display
         require(release_tag == display and release_tag not in ARCHIVE_TAGS, "release tag must be the aligned display version and cannot reuse an archive tag")
+        require(display not in reserved, f"cannot prepare or release reserved unpublished tag {display}")
         require(status == "qualified_for_release", f"cannot prepare publication while release_qualification_status={status!r}")
         require(base == reviewed == certified == merged, "release requires integrated, reviewed, certified and merged upstream alignment")
         require(manifest["integration_status"] == "idle", "release preparation requires a closed synchronization target")
@@ -279,11 +308,17 @@ def validate_repo_alignment(root, *, verify_upstream=False, release_tag=None):
                     "release identity does not advance the published version")
         if revision:
             require(manifest["maintenance_convention"]["adr_status"] == "accepted", "maintenance release requires ADR-0002 acceptance")
-            # Numbers Ruxbase published or PocketBase is known to have released on this minor line are taken.
+            # Numbers Ruxbase published, PocketBase is known to have released, or immutable signed tags
+            # reserved from failed unpublished release attempts on this minor line are taken.
             line = semver(base)[:2]
-            floor = max(semver(tag)[2] for tag in (base, published, discovered, *known) if tag and semver(tag)[:2] == line)
+            base_floor = max(semver(tag)[2] for tag in (base, published, discovered, *known) if tag and semver(tag)[:2] == line)
+            reserved_patches = sorted(semver(tag)[2] for tag in reserved if semver(tag)[:2] == line and semver(tag)[2] > base_floor)
+            expected_contiguous = list(range(base_floor + 1, base_floor + 1 + len(reserved_patches)))
+            require(reserved_patches == expected_contiguous,
+                    "reserved unpublished releases must be contiguous above the baseline, published version and known upstream releases")
+            floor = reserved_patches[-1] if reserved_patches else base_floor
             require(semver(display)[2] == floor + 1, "maintenance release must take the smallest unused patch above "
-                    "the baseline, the published version and the known upstream releases")
+                    "the baseline, the published version, reserved unpublished tags and the known upstream releases")
         notes = (root / f"docs/releases/{release_tag}.md").read_text(encoding="utf-8")
         for text in (f"**Ruxbase Release Version:** `{display}`", f"**Ruxbase Base Version:** `{base}`",
                      f"**Ruxbase Maintenance Revision:** `{revision}`", f"**Qualified PocketBase Upstream Baseline:** `{base}`",
