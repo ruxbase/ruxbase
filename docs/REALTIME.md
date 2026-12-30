@@ -320,9 +320,20 @@ existing logged collection recovery registry. The frontier checks that marker
 after reading a journal batch. A lagging affected stream receives
 `PB_RESYNC_REQUIRED` and closes before any later cursor; fresh subscriptions
 baseline already-pruned history. Exact replay checks the pruned position, and
-timestamp recovery checks its post-commit observation watermark. Payload
-retention stays bounded; the recovery marker is conservative at collection scope
-when missing history cannot be proven irrelevant to that subscription.
+timestamp recovery checks its post-commit observation watermark. Post-commit
+hook wake-ups (`wakeCaptured`) perform a read-only `SELECT` lookup and rely on
+the bounded 100-row background stamper (`realtimeObserveCapturedCommits` on
+startup, every 500 ms while clients are connected, immediately while draining
+backlogs, and every 2 s when idle) plus `Cluster.DeleteExpired()` to set
+`capture_expires_at`. While `capture_expires_at` remains `NULL` (for example if
+background stamping is delayed, blocked, or running under a role without
+`UPDATE` privilege), `Cluster.DeleteExpired()` will not prune the row and
+legacy timestamp replay / delta sync conservatively include it regardless of
+`created`, which can temporarily extend legacy timestamp eligibility beyond
+5 minutes until stamping succeeds; exact-cursor replay still rejects anchors
+with `created` older than 5 minutes. Payload retention stays bounded once
+stamping runs; the recovery marker is conservative at collection scope when
+missing history cannot be proven irrelevant to that subscription.
 
 Database errors in snapshot rules, subscription filters, tenant membership
 lookups, current-record replay and manage-rule checks remain errors through
