@@ -463,7 +463,7 @@ func TestV0440ForwardedRealtimeSecFetchSite(t *testing.T) {
 			headers,
 			[]byte(body),
 			"203.0.113.10:12345",
-			int64((5 * time.Second).Milliseconds()),
+			(5 * time.Second).Milliseconds(),
 			mux,
 		)
 		if err != nil {
