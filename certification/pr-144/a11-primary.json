@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 144,
+  "role": "primary",
+  "candidate": {
+    "commit": "cba59e09035987c61f11e9596334d2bb1d782744",
+    "tree": "b4f5e0ade41bac4b3df5d4c89c2b84a89520d795",
+    "base": "3169e7fed9d2b3c6d4f94c19d30f11466502a245"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "antigravity-subagent",
+    "session_id": "c4b48d92-143b-4178-a88f-f612aa776137",
+    "invoked_at": "2026-12-30T20:02:25Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "docs/releases/v0.43.6.md",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-144/a11-primary.md",
+      "sha256": "96540d221810483e4a1daa4c22c13523e6ed4861e560ca8f4dd59464898f3990"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git rev-parse HEAD HEAD^{tree} && git merge-base HEAD 3169e7fed9d2b3c6d4f94c19d30f11466502a245 && git diff 3169e7fed9d2b3c6d4f94c19d30f11466502a245..cba59e09035987c61f11e9596334d2bb1d782744",
+      "outcome": "pass"
+    },
+    {
+      "command": "gh api repos/ruxbase/ruxbase/releases/tags/v0.43.6 && gh api repos/ruxbase/ruxbase/git/tags/867082c696046d0a0ffb58ce01df3d9c852c50b5 && gh api repos/ruxbase/ruxbase/git/tags/4c42bffd1584d3132b87094a87ff0f1b680c9764 && gh api repos/ruxbase/ruxbase/releases/504268411",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_version_alignment_gate.py scripts/test_release_publication_gate.py scripts/test_release_identity.py scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    }
+  ],
+  "findings": [],
+  "limitations": [
+    "version_alignment_gate.py ran in local mode (upstream_verified: false) without live upstream feed verification.",
+    "SSH tag signatures and Sigstore bundles were not cryptographically re-verified locally; live GitHub Release metadata, asset inventory, and tag objects were inspected.",
+    "docs/releases/v0.43.6.md is a critical path requiring an independent secondary A11 assessment before gate passage.",
+    "Runtime Go and database integration suites were not run because this PR modifies only release documentation and metadata JSON."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-144/a11-primary.md",
+    "sha256": "96540d221810483e4a1daa4c22c13523e6ed4861e560ca8f4dd59464898f3990"
+  }
+}
