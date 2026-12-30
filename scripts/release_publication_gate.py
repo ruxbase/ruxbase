@@ -160,6 +160,18 @@ def verify_publication(api, manifest, tag, sha, tree, certification, authorizati
 
     releases = api("releases?per_page=100", paginate=True)
     require(not any(release["tag_name"] == tag for page in releases for release in page), "release identity already exists (including drafts)")
+    # Verify any reserved unpublished release tags remain verified signed tags and are not published.
+    for rtag, rentry in (manifest.get("reserved_unpublished_releases") or {}).items():
+        require(not any(not release["draft"] and release["tag_name"] == rtag for page in releases for release in page),
+                f"reserved unpublished tag {rtag} has a published GitHub release")
+        rrefs = api(f"git/matching-refs/tags/{rtag}")
+        rref = next((item for item in rrefs if item["ref"] == f"refs/tags/{rtag}"), None)
+        require(rref is not None and rref["object"]["type"] == "tag" and rref["object"]["sha"] == rentry["tag_object"],
+                f"reserved unpublished tag {rtag} missing or tag object mismatch")
+        rsigned = api(f"git/tags/{rref['object']['sha']}")
+        require(rsigned["tag"] == rtag and rsigned["object"]["type"] == "commit"
+                and rsigned["object"]["sha"] == rentry["commit"] and rsigned["verification"]["verified"] is True,
+                f"reserved unpublished tag {rtag} must remain a verified signed tag matching its recorded commit")
     # Use tuple ordering rather than GitHub's latest heuristic.
     require(not any(not release["draft"] and WITHDRAWN_TAG_RE.fullmatch(release["tag_name"]) for page in releases for release in page),
             "a release uses the withdrawn -rN version form")

@@ -3,8 +3,8 @@
   "project": "Ruxbase",
   "version_policy": "upstream-aligned-pocketbase",
   "ruxbase_base_version": "v0.43.3",
-  "ruxbase_maintenance_revision": 2,
-  "ruxbase_display_version": "v0.43.5",
+  "ruxbase_maintenance_revision": 3,
+  "ruxbase_display_version": "v0.43.6",
   "published_ruxbase_version": "v0.43.4",
   "published_upstream_baseline": "v0.43.3",
   "historical_pre_policy_tags": [
@@ -46,6 +46,18 @@
     "numbering_caveat": "A maintenance release number can equal a PocketBase release that is not integrated; the baseline is ruxbase_base_version, never the display version. The -rN form is withdrawn because SemVer ranks it below vX.Y.Z."
   },
   "ledger_path": "upstream/ledger/v0.40.6-to-v0.43.3.json",
+  "reserved_unpublished_releases": {
+    "v0.43.5": {
+      "status": "unpublished_failed_attempt",
+      "base_version": "v0.43.3",
+      "tag_object": "4c42bffd1584d3132b87094a87ff0f1b680c9764",
+      "commit": "01deb312399aee7e9b1364c946f7b4b98d79ac9f",
+      "tree": "2abd6eba5afdc815b2bbf76851bfa479c41c7a6b",
+      "failed_run_url": "https://github.com/ruxbase/ruxbase/actions/runs/52799847556",
+      "draft_release_id": 504268411,
+      "reason": "release.yaml failed clean-worktree verification after goreleaser go mod tidy removed 4 stale go.sum lines introduced by PR #137; immutable-protected signed tag v0.43.5 is preserved unpublished"
+    }
+  },
   "known_tags": {
     "v0.40.6": {
       "commit": "9d281ccaba65f2686eb7b0b614ccda72d1116a1b",
