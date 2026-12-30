@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 149,
+  "role": "primary",
+  "candidate": {
+    "commit": "8f1fe41cf6e98fe61b8d2110fb0ff174a2a25c99",
+    "tree": "3ff2312dea4c5174b818c8faa231f38ca029f28d",
+    "base": "0207ae8d276dba7e47f16a27b1ee099cff25b387"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "6cde7ba1-44e8-47ff-adfe-ca2731b6b977",
+    "invoked_at": "2026-12-30T21:15:40Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": false
+  },
+  "inspected_files": [
+    "internal/pgrolecheck/connector.go",
+    "tests/db.go",
+    "tests/db_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-149/a11-primary.md",
+      "sha256": "d21dfa020b7d8878474450e4a9c0125ee0cc1b1057c2dec1b65a13825c6306ac"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -count=1 ./tests -run 'TestDatabaseURLHelpers|TestDropTestDatabaseRefusesNonTestDatabases|TestIsTransientDropError'",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./tests/... ./internal/pgrolecheck/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -v -count=1 ./internal/pgrolecheck/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check 0207ae8d276dba7e47f16a27b1ee099cff25b387..8f1fe41cf6e98fe61b8d2110fb0ff174a2a25c99",
+      "outcome": "pass"
+    },
+    {
+      "command": "Live PostgreSQL 17 and PostgreSQL 18 integration tests (TestNewTestDatabase, TestRestrictedIdentityAdmissionPostgreSQL, full CI parity suite)",
+      "outcome": "not_run",
+      "reason": "No disposable PostgreSQL server (RUXBASE_TEST_URL) configured in this read-only subagent session; executed by CI on the PR."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR149-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "dropDatabaseWithRetry accepts maxAttempts and backoff parameters, but tests/db_test.go only unit-tests isTransientDropError directly and does not exercise retry bounds, backoff, or wrapped *pgconn.PgError values. Low-risk because dropDatabaseWithRetry is unexported with a single caller passing 20 and attempt*50ms."
+    },
+    {
+      "id": "A11-PR149-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "isTransientDropError matches the English PostgreSQL message substring 'permission denied to terminate process' for SQLSTATE 42501. Under a non-English lc_messages locale it fails closed by returning the original error immediately without retrying."
+    }
+  ],
+  "limitations": [
+    "Live PostgreSQL 17 and PostgreSQL 18 integration tests were not run in this read-only subagent session because RUXBASE_TEST_URL is not configured; live teardown and guarded-pool rejection behavior rely on CI.",
+    "dropDatabaseWithRetry and the OptionAfterConnect close call were verified by code inspection and pgx/v5 v5.11.0 source inspection rather than a live database fault-injection test in this session.",
+    "internal/pgrolecheck PostgreSQL-backed tests (TestInspectPostgreSQL, TestRestrictedIdentityAdmissionPostgreSQL) skipped locally because RUXBASE_TEST_URL is unset."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-149/a11-primary.md",
+    "sha256": "d21dfa020b7d8878474450e4a9c0125ee0cc1b1057c2dec1b65a13825c6306ac"
+  }
+}

@@ -47,7 +47,16 @@ func OpenGuardedPool(dsn, role, schema string) (*sql.DB, error) {
 	}
 
 	connector := stdlib.GetConnector(*config,
-		stdlib.OptionAfterConnect(check),
+		stdlib.OptionAfterConnect(func(ctx context.Context, conn *pgx.Conn) error {
+			if err := check(ctx, conn); err != nil {
+				// pgx/v5 stdlib does not close conn when OptionAfterConnect returns an error.
+				closeCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				_ = conn.Close(closeCtx)
+				return err
+			}
+			return nil
+		}),
 		stdlib.OptionResetSession(func(ctx context.Context, conn *pgx.Conn) error {
 			if err := check(ctx, conn); err != nil {
 				// database/sql must discard this connection, not reuse it.
