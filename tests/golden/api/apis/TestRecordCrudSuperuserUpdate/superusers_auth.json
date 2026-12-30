@@ -6,6 +6,7 @@
     "email": "test_new@example.com",
     "emailVisibility": false,
     "id": "sywbhecnh46rhm0",
+    "tokenKeyChanged": true,
     "updated": "<now>",
     "verified": true
   },
