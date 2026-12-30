@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 140,
+  "role": "primary",
+  "candidate": {
+    "commit": "4737d584d8c7add58b041b0deb37010f45561978",
+    "tree": "7872335d452616d532d65256fcb175455f2205e3",
+    "base": "37072203460ead47b5df9710d04cdd4d45f028d4"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind; exact model variant not exposed to runtime)",
+    "session_id": "fcf1d0ba-eafe-4111-a8f0-a21ebe6dad39",
+    "invoked_at": "2026-12-30T11:37:33Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "e5df4c53-f0b8-45cb-8607-26d0e63903de"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "apis/realtime.go",
+    "apis/realtime_cluster.go",
+    "apis/realtime_cursor.go",
+    "apis/realtime_durability.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime_option_f_internal_test.go",
+    "apis/realtime_option_f_test.go",
+    "apis/realtime_retention.go",
+    "apis/realtime_sync.go",
+    "apis/realtime_sync_deleted.go",
+    "core/cluster/maintenance.go",
+    "core/cluster_hooks.go",
+    "core/db.go",
+    "core/realtime_capture.go",
+    "docs/REALTIME.md",
+    "docs/contracts/reference.json",
+    "migrations/1762900000_ruxbase_realtime_hooks_lookup_index.go",
+    "migrations/1763000000_ruxbase_realtime_capture_pending_index.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-140/a11-primary.md",
+      "sha256": "c118443757f5aef62e4c47e7db2d00ba78218405c69a64aa44144979dff71620"
+    },
+    {
+      "ref": "CHANGELOG.md",
+      "sha256": "cbdeafd75ffedf8aabf3bffd675792e953d0c0185bbb30c5a8f5c735aaa97e53"
+    },
+    {
+      "ref": "apis/realtime.go",
+      "sha256": "2a63db1dcc4ab7bf45c6851503cf75d63d898b8b8e532cb07ef59ed0a69d73c9"
+    },
+    {
+      "ref": "apis/realtime_cluster.go",
+      "sha256": "378531fb5225be4d3bbc38956da11bc0081008c6ad75181976ed19f04baa717d"
+    },
+    {
+      "ref": "apis/realtime_cursor.go",
+      "sha256": "159b4c63946dd7a5b6c02a48fae8685d6b071e2c2084b4c1fa327b82a36edb60"
+    },
+    {
+      "ref": "apis/realtime_durability.go",
+      "sha256": "6ca3632012d44726afd49347c390a8940dc8cfdd809143dabac4c9e5ebcacc54"
+    },
+    {
+      "ref": "apis/realtime_frontier.go",
+      "sha256": "3f03a319ee1687f57bf4b62ee4b2ff1d1fe6744ed790939c68ea65546de62ea8"
+    },
+    {
+      "ref": "apis/realtime_option_f_internal_test.go",
+      "sha256": "7c80146f261f5b0cec2ed0c8a0905b690e120bcd3bbba006d8745c53b355d7c6"
+    },
+    {
+      "ref": "apis/realtime_option_f_test.go",
+      "sha256": "ab9b38e225ff3df053afd991166a3ff0b1c28938cc1c87d7b342e1556cc094b3"
+    },
+    {
+      "ref": "apis/realtime_retention.go",
+      "sha256": "9d922c9417671d90a69c5199d2c9cb82babea7c874086b626741cb99064e2d3d"
+    },
+    {
+      "ref": "apis/realtime_sync.go",
+      "sha256": "ae380339514b085305d05863a7b92eec748ca27ebef137d2ce5a5a7c2f32c0e9"
+    },
+    {
+      "ref": "apis/realtime_sync_deleted.go",
+      "sha256": "829394ae6b5ca3e323c8ab175ccb61f245be16d6e780e4806e939fc56bc6d006"
+    },
+    {
+      "ref": "core/cluster/maintenance.go",
+      "sha256": "e39de57dc937b483649bf43bef2453d277ebf984162f49bb2629f1e0d71ace87"
+    },
+    {
+      "ref": "core/cluster_hooks.go",
+      "sha256": "2cf356c085b255a243e6fe281adc1841a47840dcc7ffd7c2cd591b665f436700"
+    },
+    {
+      "ref": "core/db.go",
+      "sha256": "41f16c30782714e96586f510518e6b454aa3ea9b292c7797177c532a9f219171"
+    },
+    {
+      "ref": "core/realtime_capture.go",
+      "sha256": "29b447ce4cf7962a8bfb7975e37967013611bb8d4f2f8098ffb4b4e8dc878824"
+    },
+    {
+      "ref": "docs/REALTIME.md",
+      "sha256": "a33ce516c8956aa175dd79eeb9191056e12d85c7db691d05775e4c0c85ea8ed3"
+    },
+    {
+      "ref": "docs/contracts/reference.json",
+      "sha256": "9caaefb23385adfa4a43ad9d8165dd223eb4a9a6c8b00cda190fec2d2b9b50f9"
+    },
+    {
+      "ref": "migrations/1762900000_ruxbase_realtime_hooks_lookup_index.go",
+      "sha256": "5e8fcfbcbf9050f7671131d07fc9dcc6d30b6ae924104847101de20cfdec7443"
+    },
+    {
+      "ref": "migrations/1763000000_ruxbase_realtime_capture_pending_index.go",
+      "sha256": "1b4db15efbd7148e46b017ef02e2216d9bc5ec14a4ef69d9dda501126016cfe1"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 verify all 57 docs/contracts/reference.json evidence blob hashes vs git rev-parse HEAD:<path>",
+      "outcome": "pass",
+      "notes": "57/57 matched (mismatches=[])."
+    },
+    {
+      "command": "go vet ./apis/... ./core/... ./migrations/...",
+      "outcome": "pass",
+      "notes": "Clean exit 0 on 4737d584d8c7add58b041b0deb37010f45561978."
+    },
+    {
+      "command": "go build ./...",
+      "outcome": "pass",
+      "notes": "Clean exit 0 on 4737d584d8c7add58b041b0deb37010f45561978."
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:***@127.0.0.1:55417/ruxbase_test?sslmode=disable go test -v -race -count=1 -run 'TestRealtimeOptionF' ./apis/",
+      "outcome": "pass",
+      "notes": "PG 17.12: ok github.com/AbdullahZaher/ruxbase/apis 16.238s (6/6 passed, zero skips, including SET ROLE ruxbase_api check)."
+    },
+    {
+      "command": "RUXBASE_TEST_URL=postgres://ruxbase_app:***@127.0.0.1:55418/ruxbase_test?sslmode=disable go test -v -race -count=1 -run 'TestRealtimeOptionF' ./apis/",
+      "outcome": "pass",
+      "notes": "PG 18.7: ok github.com/AbdullahZaher/ruxbase/apis 15.206s (6/6 passed, zero skips, including SET ROLE ruxbase_api check)."
+    },
+    {
+      "command": "TestRealtimeAtomicCapture*, migration index tests, PG17 replay/frontier/prune/sync suite, check-sql-patterns.sh, and EXPLAIN (ANALYZE, BUFFERS)",
+      "outcome": "not_run",
+      "reason": "Not re-run on 4737d584 because apis/realtime_cluster.go and all other production and migration files are byte-identical to 8fd9a13d where those checks passed (with the 2 isolated crash-runner tests skipped)."
+    }
+  ],
+  "findings": [
+    {
+      "id": "PRI-140-001",
+      "severity": "low",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Resolved in 4737d584: CHANGELOG.md lines 11-14 now distinguish bounded 100-row FOR UPDATE SKIP LOCKED batches in realtimeObserveCapturedCommits from the unbounded pre-existing UPDATE in Cluster.DeleteExpired(), matching docs/REALTIME.md:324-328."
+    },
+    {
+      "id": "PRI-140-002",
+      "severity": "low",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Inherent operational trade-off of Option F: normal mutations start with capture_expires_at IS NULL until background stamping runs (~500 ms active, ~2 s idle, immediate drain at >=100 rows). Under delayed/unavailable stamping or missing table-level UPDATE privilege across all stampers, legacy timestamp replay and delta sync retain eligibility beyond 5 minutes and can trigger replay_window_exceeded (>100 events), HTTP 409 (>500 distinct records/deletes), or unbounded retention until stamping resumes. Accurately disclosed in CHANGELOG.md:4-23 and docs/REALTIME.md:324-343; exact-cursor 5-minute anchor rejection and fail-closed DeleteExpired() remain intact."
+    },
+    {
+      "id": "PRI-140-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "resolved",
+      "summary": "Resolved in 4737d584: TestRealtimeOptionFWakeCapturedZeroUpdateStatements removes the observer/trigger race; TestRealtimeOptionFRestartDrainsPendingBacklog covers router restart + frontier.ensure() + captureMore draining; TestRealtimeOptionFConcurrentObserveAndReadOnlyRole covers 4 concurrent bounded realtimeObserveCapturedCommits workers and SET ROLE ruxbase_api has_table_privilege == false; TestRealtimeOptionFNullExpiryReplayAndRetentionContract covers backdated updated delta sync (live and deleted), legacy timestamp SSE replay, and exact-cursor 5-minute anchor rejection with NULL capture_expires_at."
+    },
+    {
+      "id": "PRI-140-004",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Pre-existing Cluster.DeleteExpired() (core/cluster/maintenance.go:68-105) runs an unordered, unbounded UPDATE without SKIP LOCKED and continues to execute DELETE after an UPDATE error (safe for rt.capture.% rows because NULL <= now() is unknown, returning the UPDATE error via errors.Join)."
+    },
+    {
+      "id": "PRI-140-005",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The read-only wakeCaptured SELECT uses Index Scan (not Index Only Scan) on idx__realtime_events_hooks_lookup because snapshot is fetched from the heap (verified on 8fd9a13d: 1 row, 3 local buffer hits, 0.020 ms PG17 / 0.016 ms PG18; apis/realtime_cluster.go unchanged in 4737d584)."
+    }
+  ],
+  "limitations": [
+    "TestRealtimeAtomicCapturePostgreSQLImmediateCrash and TestRealtimeAtomicCapturePruneFenceSurvivesCrash were skipped on 8fd9a13d (not re-run on 4737d584) because they require an isolated PostgreSQL crash runner.",
+    "TestRealtimeAtomicCapture*, migration index tests, replay/frontier/prune/sync suite, check-sql-patterns.sh, and EXPLAIN (ANALYZE, BUFFERS) were not re-run on 4737d584 because apis/realtime_cluster.go and all other production/migration files are byte-identical to 8fd9a13d.",
+    "Did not execute latency/WAL-fsync benchmarks, full make test-accept, E2E cluster/realtime suites, SDK compatibility suite, or golangci-lint.",
+    "Exact underlying model variant string is not exposed in runtime metadata; agent provenance records this truthfully without guessing.",
+    "scope.critical=true; an independent secondary A11 certification record is also required for commit 4737d584d8c7add58b041b0deb37010f45561978."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-140/a11-primary.md",
+    "sha256": "c118443757f5aef62e4c47e7db2d00ba78218405c69a64aa44144979dff71620"
+  }
+}
