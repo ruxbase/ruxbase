@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 147,
+  "role": "primary",
+  "candidate": {
+    "commit": "44f311c06ab530fcaeb486d2b88a154a404527cf",
+    "tree": "55f11669216c2ce9db022caf89cacb30533e199f",
+    "base": "0207ae8d276dba7e47f16a27b1ee099cff25b387"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "d507b8a7-5bbb-43a2-894b-97f2f2b5cb33",
+    "invoked_at": "2026-12-30T20:46:01Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": false
+  },
+  "inspected_files": [
+    "tests/db.go",
+    "tests/db_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-147/a11-primary.md",
+      "sha256": "db0b4b213a772222fcd3a40dc4db18a410acbaa143f0c5bfa490f8723ede7509"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go test -v -count=1 ./tests -run TestIsTransientDropError",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -v -count=1 ./tests -run 'TestDatabaseURLHelpers|TestDropTestDatabaseRefusesNonTestDatabases|TestIsTransientDropError'",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./tests/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "gofmt -l tests/db.go tests/db_test.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -count=1 ./tests -run TestNewTestDatabase (PG17/PG18 live integration)",
+      "outcome": "not_run",
+      "reason": "Live PostgreSQL 17/18 integration tests with RUXBASE_TEST_URL are verified separately by CI and prior disposable local PG17.12/PG18.7 runs."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR147-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "dropDatabaseWithRetry accepts maxAttempts and backoff parameters, yet only isTransientDropError has direct unit test coverage in tests/db_test.go; there is no mock-driven unit test for multi-attempt retry sequences."
+    },
+    {
+      "id": "A11-PR147-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "isTransientDropError matches the English PostgreSQL message substring 'permission denied to terminate process', matching isTemplateBusyError in tests/fixtures.go; under non-English lc_messages it safely returns the original 42501 error."
+    },
+    {
+      "id": "A11-PR147-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Calling dropDatabaseWithRetry with maxAttempts <= 0 would return nil without executing SQL; the sole caller in DropTestDatabase passes literal 20."
+    }
+  ],
+  "limitations": [
+    "Live PostgreSQL 17 and PostgreSQL 18 integration tests requiring RUXBASE_TEST_URL were not personally executed during this read-only certification session.",
+    "Full repository test suites (make test-accept, tests/e2e/...) and golangci-lint were not run for this scoped two-file test-helper change.",
+    "Review stayed strictly read-only on the worktree; generated certification artifacts were written to /tmp/pr147-a11-primary/ for staging into certification/pr-147/."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-147/a11-primary.md",
+    "sha256": "db0b4b213a772222fcd3a40dc4db18a410acbaa143f0c5bfa490f8723ede7509"
+  }
+}
