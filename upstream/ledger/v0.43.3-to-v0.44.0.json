@@ -92,7 +92,7 @@
       "api_contract_impact": "minor - cross-site/none @oauth2 subscriptions now trigger manual confirmation page; multi-node non-sticky clusters require sticky sessions for /api/oauth2-redirect/confirm",
       "commit_group": "v0.44.0-commit-01",
       "implementation_status": "applied",
-      "rationale": "Merged cleanly into apis/realtime.go and apis/record_auth_with_oauth2_redirect.go alongside cluster forwarding; kept non-parallel header in apis/record_auth_with_oauth2_redirect_test.go; rebuilt ui/dist from updated ui/src/css/form.css."
+      "rationale": "Merged cleanly into apis/realtime.go and apis/record_auth_with_oauth2_redirect.go alongside cluster forwarding; kept non-parallel header in apis/record_auth_with_oauth2_redirect_test.go; rebuilt ui/dist from updated ui/src/css/form.css. Intentional Ruxbase HTML correction in apis/internal/systemui/templates/oauth2RedirectConfirm.html: replaced pre-existing mismatched closing </nav> tag for <form> with </form> (guarded by ExpectedContent/NotExpectedContent assertions)."
     },
     {
       "index": 2,
@@ -307,7 +307,7 @@
       "api_contract_impact": "minor - dashboard search history max 15->30; JS SDK ^0.30.0 in ui/",
       "commit_group": "v0.44.0-commit-08",
       "implementation_status": "applied",
-      "rationale": "Imported apis/middlewares.go doc comment, core/record_field_resolver_runner.go comment, ui/src/base/searchHistoryButton.js max:30, and ui/package.json ^0.30.0. Excluded upstream ui/.env PB_VERSION overwrite because ui/vite.config.js derives PB_VERSION dynamically from upstream/pocketbase.json. Regenerated ui/package-lock.json and ui/dist."
+      "rationale": "Imported apis/middlewares.go doc comment, core/record_field_resolver_runner.go comment, ui/src/base/searchHistoryButton.js max:30, and ui/package.json ^0.30.0. Excluded upstream ui/.env PB_VERSION overwrite because ui/vite.config.js derives PB_VERSION dynamically from upstream/pocketbase.json. Aligned ui/package-lock.json identically to upstream v0.44.0 (pocketbase 0.30.0, vite 8.4.6, rolldown 1.6.0, postcss 8.5.35) and rebuilt ui/dist."
     },
     {
       "index": 9,
@@ -335,5 +335,5 @@
       "rationale": "Updated goja, goja_nodejs, regexp2/v2, and google/pprof in go.mod while keeping google/jsonschema-go v0.4.3 and replace ganigeorgiev.com/pocketbase/dbx => ./third_party/dbx; ran go mod tidy and verified go mod tidy -diff."
     }
   ],
-  "notes": "Complete 9-commit PocketBase v0.43.3 -> v0.44.0 synchronization ledger. Zero SQLite patterns, zero schema migrations, zero third_party/dbx changes, zero production Go merge conflicts."
+  "notes": "Complete 9-commit PocketBase v0.43.3 -> v0.44.0 synchronization ledger. Zero SQLite patterns, zero schema migrations, zero third_party/dbx changes, zero production Go merge conflicts. Intentional Ruxbase compatibility correction: fixed mismatched </nav> closing tag for <form> in apis/internal/systemui/templates/oauth2RedirectConfirm.html -> </form>. Aligned ui/package-lock.json identically to upstream v0.44.0 (0 version diffs, 0 npm audit vulnerabilities). Verified both PocketBase JS SDK 0.29.0 (tests/sdk/js) and 0.30.0 (tests/sdk/js-030) in scripts/sdk-test.sh."
 }

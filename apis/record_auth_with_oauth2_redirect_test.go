@@ -382,10 +382,12 @@ func TestRecordAuthWithOAuth2Redirect(t *testing.T) {
 				`<button type="submit" class="btn lg block outline danger">Cancel authentication</button>`,
 				`<button type="submit" name="key" value="`,
 				`>Confirm authentication</button>`,
+				`</form>`,
 			},
 			NotExpectedContent: []string{
 				"The client IP",
 				"<script>window.close()</script>",
+				"</nav>",
 			},
 			ExpectedEvents: map[string]int{"*": 0},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, res *http.Response) {
@@ -443,9 +445,11 @@ func TestRecordAuthWithOAuth2Redirect(t *testing.T) {
 				`<button type="submit" class="btn lg block outline danger">Cancel authentication</button>`,
 				`<button type="submit" name="key" value="`,
 				`>Confirm authentication</button>`,
+				`</form>`,
 			},
 			NotExpectedContent: []string{
 				"<script>window.close()</script>",
+				"</nav>",
 			},
 			ExpectedEvents: map[string]int{"*": 0},
 			AfterTestFunc: func(t testing.TB, app *tests.TestApp, res *http.Response) {

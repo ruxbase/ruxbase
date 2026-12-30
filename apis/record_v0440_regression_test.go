@@ -234,6 +234,252 @@ func TestV0440TokenKeyChangedErrRecordChangedOTP(t *testing.T) {
 	}
 }
 
+func TestV0440TokenKeyChangedConcurrentDBConflictOTP(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+
+	usersCol, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	usersCol.OTP.Enabled = true
+	usersCol.MFA.Enabled = false
+	if err := app.Save(usersCol); err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := app.FindAuthRecordByEmail(usersCol, "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	user.SetVerified(false)
+	if err := app.Save(user); err != nil {
+		t.Fatal(err)
+	}
+
+	otp := core.NewOTP(app)
+	otp.SetCollectionRef(usersCol.Id)
+	otp.SetRecordRef(user.Id)
+	otp.SetSentTo(user.Email())
+	otp.SetPassword("123456")
+	if err := app.Save(otp); err != nil {
+		t.Fatal(err)
+	}
+
+	var concurrentTokenKey string
+	var concurrentErr error
+	// Perform an actual concurrent DB commit between record load/arming and OTP's Save.
+	app.OnRecordAuthWithOTPRequest(usersCol.Name).BindFunc(func(e *core.RecordAuthWithOTPRequestEvent) error {
+		other, err := e.App.FindRecordById(usersCol, user.Id)
+		if err != nil {
+			concurrentErr = err
+			return err
+		}
+		other.SetEmail("concurrent_otp_conflict@example.com")
+		other.RefreshTokenKey()
+		if err := e.App.Save(other); err != nil {
+			concurrentErr = err
+			return err
+		}
+		concurrentTokenKey = other.TokenKey()
+		return e.Next()
+	})
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := json.Marshal(map[string]string{"otpId": otp.Id, "password": "123456"})
+	req := httptest.NewRequest(http.MethodPost, "/api/collections/users/auth-with-otp", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if concurrentErr != nil {
+		t.Fatalf("concurrent DB write failed: %v", concurrentErr)
+	}
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on concurrent DB conflict during OTP upgrade, got %d: %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), core.FieldNameTokenKeyChanged) {
+		t.Fatalf("unexpected tokenKeyChanged in conflict response: %s", rec.Body.String())
+	}
+
+	after, err := app.FindRecordById(usersCol, user.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Verified() {
+		t.Fatalf("expected user to remain unverified after concurrent DB email change")
+	}
+	if after.Email() != "concurrent_otp_conflict@example.com" {
+		t.Fatalf("expected concurrent email to be preserved, got %q", after.Email())
+	}
+	if after.TokenKey() != concurrentTokenKey {
+		t.Fatalf("expected concurrent tokenKey to be preserved")
+	}
+}
+
+func TestV0440TokenKeyChangedNotInRealtimeSyncHTTP(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+
+	su, err := app.FindAuthRecordByEmail(core.CollectionNameSuperusers, "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	suToken, err := su.NewAuthToken()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	user, err := app.FindAuthRecordByEmail("users", "test@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Capture an initial sync timestamp via the real HTTP endpoint.
+	initReq := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=users", nil)
+	initReq.Header.Set("Authorization", suToken)
+	initRec := httptest.NewRecorder()
+	mux.ServeHTTP(initRec, initReq)
+	if initRec.Code != http.StatusOK {
+		t.Fatalf("initial /api/realtime/sync failed: %d: %s", initRec.Code, initRec.Body.String())
+	}
+	var initResp struct {
+		SyncedAt string           `json:"syncedAt"`
+		Records  []map[string]any `json:"records"`
+	}
+	if err := json.Unmarshal(initRec.Body.Bytes(), &initResp); err != nil {
+		t.Fatal(err)
+	}
+
+	// Rotate the user's tokenKey via save (simulating credential change).
+	user.RefreshTokenKey()
+	if err := app.Save(user); err != nil {
+		t.Fatal(err)
+	}
+	if got := user.PublicExport()[core.FieldNameTokenKeyChanged]; got != true {
+		t.Fatalf("expected tokenKeyChanged=true on saved instance, got %v", got)
+	}
+
+	// Query the real delta sync HTTP endpoint with since=<initResp.SyncedAt>.
+	deltaReq := httptest.NewRequest(http.MethodGet, "/api/realtime/sync?collection=users&since="+initResp.SyncedAt, nil)
+	deltaReq.Header.Set("Authorization", suToken)
+	deltaRec := httptest.NewRecorder()
+	mux.ServeHTTP(deltaRec, deltaReq)
+	if deltaRec.Code != http.StatusOK {
+		t.Fatalf("delta /api/realtime/sync failed: %d: %s", deltaRec.Code, deltaRec.Body.String())
+	}
+	var deltaResp struct {
+		Records []map[string]any `json:"records"`
+	}
+	if err := json.Unmarshal(deltaRec.Body.Bytes(), &deltaResp); err != nil {
+		t.Fatal(err)
+	}
+
+	var found bool
+	for _, r := range deltaResp.Records {
+		if r["id"] == user.Id {
+			found = true
+		}
+		if _, exists := r[core.FieldNameTokenKeyChanged]; exists {
+			t.Fatalf("unexpected tokenKeyChanged in HTTP delta sync record: %#v", r)
+		}
+		if _, exists := r[core.FieldNameTokenKey]; exists {
+			t.Fatalf("unexpected tokenKey in HTTP delta sync record: %#v", r)
+		}
+		if _, exists := r[core.FieldNamePassword]; exists {
+			t.Fatalf("unexpected password in HTTP delta sync record: %#v", r)
+		}
+	}
+	if !found {
+		t.Fatalf("expected updated user %q in HTTP delta sync response, got %d records", user.Id, len(deltaResp.Records))
+	}
+}
+
+func TestV0440ForwardedRealtimeSecFetchSite(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(app.Cleanup)
+
+	router, err := apis.NewRouter(app)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux, err := router.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client := subscriptions.NewDefaultClient()
+	app.SubscriptionsBroker().Register(client)
+	defer app.SubscriptionsBroker().Unregister(client.Id())
+
+	cases := []struct {
+		header string
+		want   bool
+	}{
+		{"cross-site", true},
+		{"none", true},
+		{"same-origin", false},
+		{"same-site", false},
+		{"", false},
+	}
+
+	for _, tc := range cases {
+		headers := make(http.Header)
+		headers.Set("Content-Type", "application/json")
+		if tc.header != "" {
+			headers.Set("Sec-Fetch-Site", tc.header)
+		}
+
+		body := `{"clientId":"` + client.Id() + `","subscriptions":["@oauth2"]}`
+		status, _, respBody, err := apis.ExecuteForwardedRequestForTest(
+			http.MethodPost,
+			"/api/realtime",
+			headers,
+			[]byte(body),
+			"203.0.113.10:12345",
+			int64((5 * time.Second).Milliseconds()),
+			mux,
+		)
+		if err != nil {
+			t.Fatalf("sec-fetch-site=%q: forwarded request failed: %v", tc.header, err)
+		}
+		if status != http.StatusNoContent {
+			t.Fatalf("sec-fetch-site=%q: expected 204, got %d: %s", tc.header, status, string(respBody))
+		}
+
+		got, _ := client.Get("@oauth2RequireConfirmation").(bool)
+		if got != tc.want {
+			t.Fatalf("sec-fetch-site=%q: expected @oauth2RequireConfirmation=%v, got %v", tc.header, tc.want, got)
+		}
+	}
+}
+
 func TestV0440OAuth2SecFetchSiteMatrixAndReset(t *testing.T) {
 	app, err := tests.NewTestApp()
 	if err != nil {
