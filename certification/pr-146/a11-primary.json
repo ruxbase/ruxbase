@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 146,
+  "role": "primary",
+  "candidate": {
+    "commit": "fa80d95022ab1f841d0720428a070147ef80c8ca",
+    "tree": "3905b382fb28f0d256c78dead806649e5e996f69",
+    "base": "d794b29cc1a22168920a6c43140e802f594e2d9e"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "ac08a8ba-b10e-4a7d-a985-b4803b5dad70",
+    "invoked_at": "2026-12-30T20:21:58Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "docs/releases/v0.43.6.md",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-146/a11-primary.md",
+      "sha256": "6bc1b7fa37afc495e3d99b433d4d871ce0ffc36ba4df98595ab486a94fd5e308"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest scripts/test_version_alignment_gate.py scripts/test_release_publication_gate.py scripts/test_release_identity.py scripts/test_agent_certification_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "gh release view v0.43.6 --repo ruxbase/ruxbase --json url,tagName,isDraft,isPrerelease,isImmutable,publishedAt,assets",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test ./...",
+      "outcome": "not_run",
+      "reason": "Metadata- and release-notes-only PR; no Go source or dependency files changed."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR146-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Published GitHub Release URL bullet is placed under Ruxbase-Specific Fixes (line 65) right below the CHANGELOG/security advisories bullet; moving it to the header metadata or Verification & Certification Evidence would be cleaner editorially but does not affect factual accuracy."
+    }
+  ],
+  "limitations": [
+    "Did not re-download or re-hash the 34 GitHub Release assets locally; verified URL, tagName, non-draft/non-prerelease flags, isImmutable=true, publishedAt, and asset_count=34 via gh release view.",
+    "version_alignment_gate.py ran in offline mode (upstream_verified=false); no upstream fields changed in PR #146.",
+    "docs/releases/v0.43.6.md is a critical path so an additional independent secondary A11 assessment is required before merge.",
+    "No Go build, database integration tests, or UI build executed because only docs/releases/v0.43.6.md and upstream/pocketbase.json changed."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-146/a11-primary.md",
+    "sha256": "6bc1b7fa37afc495e3d99b433d4d871ce0ffc36ba4df98595ab486a94fd5e308"
+  }
+}
