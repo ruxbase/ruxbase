@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 150,
+  "role": "primary",
+  "candidate": {
+    "commit": "9fd71682b498335c56b375550777814538d3b7b0",
+    "tree": "0627b3bd1c1d963af4d7a997e48e63e4df9bf81a",
+    "base": "86768f34575e5b587fc9a04a29b313247e7e8882"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "4886f585-adde-4ffa-9e67-48c9e6892199",
+    "invoked_at": "2026-12-31T03:43:19Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": false
+  },
+  "inspected_files": [
+    "core/record_relation_armed_test.go",
+    "tests/e2e/realtime_frontier_multinode_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-150/a11-primary.md",
+      "sha256": "c84e8b0d0429d9b64c4faf544e72bc45f69e5683e2aa0191a2ff05ebd97be37c"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git diff --check 86768f34575e5b587fc9a04a29b313247e7e8882..9fd71682b498335c56b375550777814538d3b7b0",
+      "outcome": "pass"
+    },
+    {
+      "command": "gofmt -l core/record_relation_armed_test.go tests/e2e/realtime_frontier_multinode_test.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./core/... ./tests/e2e/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -c -o /tmp/pr150-a11-primary/core.test ./core && go test -c -o /tmp/pr150-a11-primary/e2e.test ./tests/e2e",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "Live PostgreSQL 17 and PostgreSQL 18 test runs (TestRelationArmedModifierReplayDuringDelete, TestRealtime_DatabaseInterruptionLosesNoCommittedRow, TestRealtime_NodeFailureLosesNoCommittedRow, TestRealtime_RecordReadFailureHoldsTheReleaseInsteadOfSkipping, full CI parity suite)",
+      "outcome": "not_run",
+      "reason": "Read-only subagent session did not start or access Docker/disposable PostgreSQL instances; previously run on implementer disposable PG17/18 containers and running on GitHub Actions CI for PR #150."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR150-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Inside the journaled > 0 failure diagnostic block of TestRealtime_DatabaseInterruptionLosesNoCommittedRow, streamUntil calls t.Fatal on HTTP errors, invalid PB_CONNECT, non-204 subscribe status, or PB_RESYNC_REQUIRED. That still fails the test (never masks a failure), but would abort before printing streamClosed, streamErr, pbEvents, lastCursor, row, and frontierStats."
+    },
+    {
+      "id": "A11-PR150-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The diagnostic query '_ = a.DB().NewQuery(...).One(&row)' in TestRealtime_DatabaseInterruptionLosesNoCommittedRow discards its error, leaving row fields blank in t.Fatalf if the query fails. Safe because it runs strictly in the failure diagnostic path."
+    },
+    {
+      "id": "A11-PR150-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "In core/record_relation_armed_test.go, the inline rollback == true block uses direct error comparison 'err != errOrphanRollback' (unlike errors.Is in orphanFixture.during) and omits f.hasLockWaiter() polling during the 50ms post-validation wait. Low impact because RunInTransaction returns the sentinel directly, deleteErr is diagnostic only, and the wait is capped at 50ms."
+    }
+  ],
+  "limitations": [
+    "Live PostgreSQL 17 and PostgreSQL 18 runtime tests were not executed inside this read-only subagent session (no Docker or disposable PostgreSQL databases were started or mutated here); runtime behavior under real PG17/18 contention relies on the implementer's prior disposable-container runs and GitHub Actions CI on PR #150.",
+    "The streamUntil diagnostic replay path and public._realtime_events diagnostic query inside the journaled > 0 branch of TestRealtime_DatabaseInterruptionLosesNoCommittedRow were verified by code and migration schema inspection rather than forcing a live interruption loss inside this session.",
+    "core/record_relation_armed_test.go timing headroom (50ms post-validation hold vs referenceWaitTx = 1s) was verified against source constants and control flow rather than live stress runs in this session."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-150/a11-primary.md",
+    "sha256": "c84e8b0d0429d9b64c4faf544e72bc45f69e5683e2aa0191a2ff05ebd97be37c"
+  }
+}
