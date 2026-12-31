@@ -1,8 +1,8 @@
-## Unreleased
+## v0.44.0 (prepared, unpublished)
 
-### PocketBase v0.44.0 Upstream Synchronization (Candidate)
+### PocketBase v0.44.0 Upstream Synchronization
 
-Synchronizes inherited application code from PocketBase `v0.43.3` (`4149fda8c52905f09fdfc8e8265aa56c3f057016`) to `v0.44.0` (`150266e5f3e444a47b2e979ac430dd85dbbdc733`, tree `2231ae85560bc0666a979ee45fd8943b814ac79d`). See `upstream/ledger/v0.40.6-to-v0.44.0.json` (and incremental `upstream/ledger/v0.43.3-to-v0.44.0.json`).
+Synchronizes inherited application code from PocketBase `v0.43.3` (`4149fda8c52905f09fdfc8e8265aa56c3f057016`) to `v0.44.0` (`150266e5f3e444a47b2e979ac430dd85dbbdc733`, tree `2231ae85560bc0666a979ee45fd8943b814ac79d`), merged via PR #148 (`06c7c9029a76d91eb77b75cd49dcbaf5a35bdcc3`). See `upstream/ledger/v0.40.6-to-v0.44.0.json` (and incremental `upstream/ledger/v0.43.3-to-v0.44.0.json`).
 
 - Added system `tokenKeyChanged:true` auth record property on `PublicExport()` when an existing auth record's `tokenKey` changes (omitted when hidden or unchanged) and reserved `tokenKeyChanged` in `reservedAuthKeys` (`#8392`). Ruxbase additionally suppresses `tokenKeyChanged:true` on non-`ErrRecordChanged` OTP save failures (`apis/record_auth_with_otp.go`) so failed saves never falsely signal confirmed token invalidation.
 - Added `inflector.Slugify(str, delimiter)` helper and exposed `$inflector.*` (`ucFirst`, `sentenize`, `snakecase`, `camelize`, `singularize`, `slugify`) to JSVM hooks and migrations, with regenerated `types.d.ts`.
@@ -10,9 +10,11 @@ Synchronizes inherited application code from PocketBase `v0.43.3` (`4149fda8c529
 - Added optional `Sec-Fetch-Site` check on `@oauth2` realtime subscriptions requiring manual confirmation on `cross-site` or `none` requests, with updated `oauth2RedirectConfirm.html` layout and copy (and fixed the pre-existing mismatched `</nav>` closing tag to `</form>`). Multi-node deployments using cross-site SPAs/WebViews should keep sticky sessions enabled because `oauth2RedirectConfirmHandler` does not forward confirmation POSTs across nodes.
 - Excluded `@oauth2` realtime clients from resetting `idleTimer` on outbound messages.
 - Updated `github.com/dop251/goja` (`v0.0.0-20261228214257-91b1f9633366`, including detached `TypedArray` OOB and 32-bit `TypedArray`/`DataView` integer-overflow fixes plus panic/hang fixes), `github.com/dop251/goja_nodejs`, `github.com/dlclark/regexp2/v2` (`v2.19.0`), and `github.com/google/pprof`, while preserving `replace ganigeorgiev.com/pocketbase/dbx => ./third_party/dbx`.
-- Dashboard improvements: increased local search history limit from `15` to `30`, added `line-height: 1.2` on `.btn.lg`, aligned `ui/package-lock.json` identically to upstream `v0.44.0` (`pocketbase 0.30.0`, `vite 8.4.6`, `rolldown 1.6.0`, `postcss 8.5.35`, 0 audit vulnerabilities), and rebuilt `ui/dist` preserving Ruxbase branding and dynamic `PB_VERSION`.
+- Dashboard improvements: increased local search history limit from `15` to `30`, added `line-height: 1.2` on `.btn.lg`, aligned `ui/package-lock.json` identically to upstream `v0.44.0` (`pocketbase 0.30.0`, `vite 8.4.6`, `rolldown 1.6.0`, `postcss 8.5.35`, 0 audit vulnerabilities), and rebuilt `ui/dist` embedding `ruxbase v0.44.0` with Ruxbase branding preserved.
 - Added dual JS SDK compatibility testing (`tests/sdk/js` pinned at `0.29.0` and `tests/sdk/js-030` pinned at `0.30.0` covering `tokenKeyChanged`) in `scripts/sdk-test.sh`.
 - Added upstream regression tests (`TestFileFieldInvalidNewRecordIdConflict`, `TestRecordSaveTokenKeyChangedFlag`, `TestBindInflector*`, `TestSlugify`, `TestRealtimeSubscribe` `sec-fetch-site` case) plus Ruxbase-specific security/cluster/rollback regression tests (`TestV0440TokenKeyChangedConcurrentDBConflictOTP`, `TestV0440TokenKeyChangedNotInRealtimeSyncHTTP`, `TestV0440ForwardedRealtimeSecFetchSite`).
+- Included `website/package-lock.json` transitive `js-yaml` bump (`4.3.2` → `4.3.3`) addressing `GHSA-2xrw-5p2q-h55j`.
+- Included Ruxbase maintenance improvements merged prior to `v0.44.0`: sharded PG17/18 CI aggregation (PR #145), `v0.43.6` publication metadata (PR #146), transient `42501` retry / rejected-conn cleanup in `DropTestDatabase` (PR #149), and test-harness hardening for `TestRelationArmedModifierReplayDuringDelete` plus pre-replay / exact-ID diagnostic preservation in `TestRealtime_DatabaseInterruptionLosesNoCommittedRow` (PR #150; zero production changes, historical realtime interruption incident remains `INSUFFICIENT_EVIDENCE`).
 
 ## v0.43.6
 
