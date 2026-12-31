@@ -604,13 +604,6 @@ func streamCollectDiag(t *testing.T, base string, subs []string) streamCollector
 	}
 }
 
-// streamCollect keeps one SSE connection open and collects its data frames until stop is called.
-func streamCollect(t *testing.T, base string, subs []string) (frames func() []streamedFrame, stop func()) {
-	t.Helper()
-	sc := streamCollectDiag(t, base, subs)
-	return sc.frames, sc.stop
-}
-
 func countDeliveries(frames []streamedFrame) map[string]int {
 	out := map[string]int{}
 	for _, f := range frames {
