@@ -1,9 +1,12 @@
 package tests
 
 import (
+	"errors"
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestDatabaseURLHelpers(t *testing.T) {
@@ -79,5 +82,28 @@ func TestNewTestDatabase(t *testing.T) {
 
 	if slices.Contains(listNames(), db.Name) {
 		t.Fatalf("Expected database %q to be dropped", db.Name)
+	}
+}
+
+func TestIsTransientDropError(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "nil", err: nil, want: false},
+		{name: "plain error", err: errors.New("boom"), want: false},
+		{name: "object in use", err: &pgconn.PgError{Code: "55006", Message: "database is being accessed by other users"}, want: true},
+		{name: "terminate race", err: &pgconn.PgError{Code: "42501", Message: "permission denied to terminate process"}, want: true},
+		{name: "ownership denied", err: &pgconn.PgError{Code: "42501", Message: "must be owner of database ruxbase_t_x"}, want: false},
+		{name: "other pg error", err: &pgconn.PgError{Code: "42P01", Message: "relation does not exist"}, want: false},
+	}
+
+	for _, tc := range cases {
+		if got := isTransientDropError(tc.err); got != tc.want {
+			t.Errorf("%s: got %v, want %v (err=%v)", tc.name, got, tc.want, tc.err)
+		}
 	}
 }
