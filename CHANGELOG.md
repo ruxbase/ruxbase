@@ -1,4 +1,4 @@
-## v0.44.0 (prepared, unpublished)
+## v0.44.0
 
 ### PocketBase v0.44.0 Upstream Synchronization
 
