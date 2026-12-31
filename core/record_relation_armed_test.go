@@ -1,10 +1,12 @@
 package core_test
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
@@ -36,27 +38,118 @@ func TestRelationArmedModifierReplayDuringDelete(t *testing.T) {
 		if inTx {
 			op += " in a transaction"
 		}
-		deleteErr, writeErr := f.during(
-			func(txApp core.App) error { return txApp.Delete(f.find(target)) },
-			func() error { return f.save(op, stale) },
-			f.validated(children), rollback,
-		)
+		duringStart := time.Now()
+		var deleteErr, writeErr error
+		var childRowLock, lockWaiter bool
+		var held time.Duration
+		if rollback {
+			// Wait deterministically for the writer to pass validation and hold
+			// its write lock on children (or wait on a lock), then keep the
+			// uncommitted delete open briefly so it overlaps pollReferences
+			// without eating 300ms of the 1s referenceWaitTx budget.
+			reached := f.validated(children)
+			var result <-chan error
+			err := f.app.RunInTransaction(func(txApp core.App) error {
+				var txPID int
+				if err := txApp.DB().NewQuery("SELECT pg_backend_pid()").Row(&txPID); err != nil {
+					return err
+				}
+				if err := txApp.Delete(f.find(target)); err != nil {
+					return err
+				}
+				finished := make(chan struct{})
+				res := make(chan error, 1)
+				go func() {
+					res <- f.save(op, stale)
+					close(finished)
+				}()
+				result = res
+				select {
+				case <-reached:
+				case <-finished:
+					return errOrphanRollback
+				case <-time.After(orphanTimeout):
+					t.Fatal("the operation didn't reach its write")
+				}
+				overlapDeadline := time.Now().Add(orphanTimeout)
+				for time.Now().Before(overlapDeadline) {
+					select {
+					case <-finished:
+						return errOrphanRollback
+					default:
+					}
+					if f.hasLockWaiter() {
+						lockWaiter = true
+						break
+					}
+					if hasOtherRowExclusiveLock(f, children.Name, txPID) {
+						childRowLock = true
+						break
+					}
+					time.Sleep(5 * time.Millisecond)
+				}
+				holdStart := time.Now()
+				select {
+				case <-finished:
+				case <-time.After(50 * time.Millisecond):
+				}
+				held = time.Since(holdStart)
+				if !lockWaiter && f.hasLockWaiter() {
+					lockWaiter = true
+				}
+				return errOrphanRollback
+			})
+			if err != nil && !errors.Is(err, errOrphanRollback) {
+				deleteErr = err
+			}
+			writeErr = f.await(result)
+		} else {
+			deleteErr, writeErr = f.during(
+				func(txApp core.App) error { return txApp.Delete(f.find(target)) },
+				func() error { return f.save(op, stale) },
+				f.validated(children), rollback,
+			)
+		}
+		duringElapsed := time.Since(duringStart)
+		if rollback {
+			t.Logf("%+v: overlap(childRowLock=%v, lockWaiter=%v, held=%s, during=%s)", scenario, childRowLock, lockWaiter, held, duringElapsed)
+		}
 		f.checkNoOrphans(children)
 		want := []string{kept.Id, other.Id}
 		if rollback {
 			// the target stays: the same modifier is applied once
-			f.must(writeErr)
+			if writeErr != nil {
+				t.Fatalf("%+v (during=%s, held=%s, childRowLock=%v, lockWaiter=%v, deleteErr=%v, stored=%v): %v", scenario, duringElapsed, held, childRowLock, lockWaiter, deleteErr, f.find(child).GetStringSlice("rel"), writeErr)
+			}
 			want = append(want, target.Id)
 		} else {
 			f.must(deleteErr)
 			if writeErr == nil || !strings.Contains(writeErr.Error(), "rel: ") {
-				t.Errorf("tx=%v: expected the rel error, got %v", inTx, writeErr)
+				t.Errorf("tx=%v (during=%s): expected the rel error, got %v", inTx, duringElapsed, writeErr)
 			}
 		}
 		if ids := f.find(child).GetStringSlice("rel"); !slices.Equal(ids, want) {
-			t.Errorf("%+v: unexpected stored ids %v", scenario, ids)
+			t.Errorf("%+v (during=%s): unexpected stored ids %v (want %v)", scenario, duringElapsed, ids, want)
 		}
 	}
+}
+
+func hasOtherRowExclusiveLock(f *orphanFixture, tableName string, excludePID int) bool {
+	var exists bool
+	f.must(f.app.DB().NewQuery(`
+		SELECT EXISTS (
+			SELECT 1
+			FROM pg_locks l
+			JOIN pg_class c ON c.oid = l.relation
+			WHERE l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+			  AND c.relname = {:t}
+			  AND l.mode = 'RowExclusiveLock'
+			  AND l.granted
+			  AND l.pid <> {:p}
+			  AND l.pid <> pg_backend_pid()
+		)
+	`).Bind(map[string]any{"t": tableName, "p": excludePID}).Row(&exists))
+	return exists
 }
 
 // An update that doesn't write the relation needs no check.
