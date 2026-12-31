@@ -14,7 +14,7 @@ Synchronizes inherited application code from PocketBase `v0.43.3` (`4149fda8c529
 - Added dual JS SDK compatibility testing (`tests/sdk/js` pinned at `0.29.0` and `tests/sdk/js-030` pinned at `0.30.0` covering `tokenKeyChanged`) in `scripts/sdk-test.sh`.
 - Added upstream regression tests (`TestFileFieldInvalidNewRecordIdConflict`, `TestRecordSaveTokenKeyChangedFlag`, `TestBindInflector*`, `TestSlugify`, `TestRealtimeSubscribe` `sec-fetch-site` case) plus Ruxbase-specific security/cluster/rollback regression tests (`TestV0440TokenKeyChangedConcurrentDBConflictOTP`, `TestV0440TokenKeyChangedNotInRealtimeSyncHTTP`, `TestV0440ForwardedRealtimeSecFetchSite`).
 - Included `website/package-lock.json` transitive `js-yaml` bump (`4.3.2` → `4.3.3`) addressing `GHSA-2xrw-5p2q-h55j`.
-- Included Ruxbase maintenance improvements merged prior to `v0.44.0`: sharded PG17/18 CI aggregation (PR #145), `v0.43.6` publication metadata (PR #146), and transient `42501` retry / rejected-conn cleanup in `DropTestDatabase` (PR #149).
+- Included Ruxbase maintenance improvements merged prior to `v0.44.0`: sharded PG17/18 CI aggregation (PR #145), `v0.43.6` publication metadata (PR #146), transient `42501` retry / rejected-conn cleanup in `DropTestDatabase` (PR #149), and test-harness hardening for `TestRelationArmedModifierReplayDuringDelete` plus pre-replay / exact-ID diagnostic preservation in `TestRealtime_DatabaseInterruptionLosesNoCommittedRow` (PR #150; zero production changes, historical realtime interruption incident remains `INSUFFICIENT_EVIDENCE`).
 
 ## v0.43.6
 
