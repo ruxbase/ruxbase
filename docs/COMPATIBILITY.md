@@ -1,32 +1,33 @@
 # Compatibility with PocketBase
 
-ruxbase is a fork of PocketBase (canonical upstream `ganigeorgiev.com/pocketbase/pocketbase`, synchronized through `v0.43.3` from initial `v0.40.6` ancestry) that runs only on PostgreSQL 17+.
+ruxbase is a fork of PocketBase (canonical upstream `ganigeorgiev.com/pocketbase/pocketbase`, synchronized through `v0.44.0` from initial `v0.40.6` ancestry) that runs only on PostgreSQL 17+.
 
 The REST API, the JSON responses, the filter syntax and the official JS and Dart
 SDKs are compatible with PocketBase. This document lists the known differences.
 
 How the compatibility is checked:
 
-- the API test scenarios are compared with the responses of PocketBase v0.43.3
+- the API test scenarios are compared with the responses of PocketBase v0.44.0
   (`tests/golden/api`); the accepted differences are listed in
   `tests/golden/accepted.txt` and each of them is explained here;
-- every test of PocketBase v0.43.3 must pass in ruxbase or be skipped with a
-  documented reason (`tests/golden/pocketbase-v0.43.3-tests.txt`);
-- the official JS SDK (`pocketbase` 0.29.x) runs its compatibility suite against
-  a ruxbase server in the CI (`tests/sdk/js`): auth, records CRUD with the API
-  rules, files, filters, expand and realtime.
+- every test of PocketBase v0.44.0 must pass in ruxbase or be skipped with a
+  documented reason (`tests/golden/pocketbase-v0.44.0-tests.txt`);
+- the official JS SDK runs compatibility suites against a ruxbase server in CI
+  for both `pocketbase` 0.29.x (`tests/sdk/js`) and `0.30.0` (`tests/sdk/js-030`,
+  including `tokenKeyChanged` handling): auth, records CRUD with the API rules,
+  files, filters, expand and realtime.
 
 ## Client libraries
 
 | Client | Tested at runtime in this repository | Code examples | Expected, not tested |
 | --- | --- | --- | --- |
-| JavaScript (`pocketbase`) | 0.29.x: compatibility suite in CI (`tests/sdk/js`). 0.28.1: the React and Next.js starters. | Dashboard API Preview, integration guides, starters | Other 0.x versions |
+| JavaScript (`pocketbase`) | 0.29.x (`tests/sdk/js`) and 0.30.0 (`tests/sdk/js-030`): compatibility suites in CI. 0.28.1: the React and Next.js starters. | Dashboard API Preview, integration guides, starters | Other 0.x versions |
 | Dart (`pocketbase`) | None. There is no Dart test in this repository. | Dashboard API Preview | Upstream Dart SDK against the documented REST API |
 | Go | Ruxbase is used as a Go library; there is no official Go client SDK. | [Go extension guide](https://ruxbase.github.io/ruxbase/extend-go/overview/) | Any HTTP client against the REST API |
 
 ## Versioning
 
-Ruxbase follows **upstream-aligned versioning** tied 1:1 to the qualified PocketBase release (`v0.43.3` for this baseline). Ruxbase-only patch releases take the next unused patch number (`v0.43.4`) and keep the recorded PocketBase baseline; the number alone does not mean that PocketBase release is integrated (see `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md` and `docs/releases/RELEASE-PROCESS.md` in the repository). The compatibility target is the PocketBase v0.43.3 REST API and the JS SDK 0.29.x; Go library consumers should pin the exact tag of a published release. Historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) remain immutable archive releases anchored on PocketBase `v0.40.6`.
+Ruxbase follows **upstream-aligned versioning** tied 1:1 to the qualified PocketBase release (`v0.44.0` for this baseline). Ruxbase-only patch releases take the next unused patch number (e.g., `v0.44.1`) and keep the recorded PocketBase baseline; the number alone does not mean that PocketBase release is integrated (see `docs/architecture/decisions/ADR-UPSTREAM-VERSION-ALIGNMENT.md` and `docs/releases/RELEASE-PROCESS.md` in the repository). The compatibility target is the PocketBase v0.44.0 REST API and the JS SDK 0.29.x / 0.30.x; Go library consumers should pin the exact tag of a published release. Historical pre-policy Git tags (`v1.0.0`, `v1.1.0`) remain immutable archive releases anchored on PocketBase `v0.40.6`.
 
 ## Database
 
@@ -559,3 +560,49 @@ database lookup closes the uncertain stream before a later cursor can hide a
 skipped event. Definite authorization denials remain denials; legacy tenant
 helper signatures remain fail closed. These corrections do not close historical
 R05 or A11 findings without fresh independent evidence.
+
+## PocketBase v0.44.0 synchronization notes
+
+- **`tokenKeyChanged:true` auth record property (`#8392`):** Auth record
+  `PublicExport()` emits `tokenKeyChanged:true` when an existing auth record's
+  `tokenKey` changed relative to `originalData` (unless hidden with
+  `record.Hide("tokenKeyChanged")`). It is a boolean signal only — `tokenKey`
+  values are never exposed, and freshly loaded rows used by realtime SSE and
+  delta sync never emit it. `tokenKeyChanged` is now a reserved auth collection
+  field name (`reservedAuthKeys`); verify existing custom auth schemas do not
+  define a user field named `tokenKeyChanged` before upgrading.
+- **OTP save-failure guard:** In `apis/record_auth_with_otp.go`, if the
+  post-OTP verified-state `Save()` fails with a non-`core.ErrRecordChanged`
+  error, Ruxbase calls `e.Record.Hide(core.FieldNameTokenKeyChanged)` so a
+  failed save never falsely reports confirmed token invalidation.
+- **OAuth2 `Sec-Fetch-Site` confirmation and multi-node sticky sessions:**
+  `POST /api/realtime` subscriptions to `@oauth2` with a non-empty
+  `Sec-Fetch-Site` header other than `same-origin` or `same-site` (including
+  `cross-site` and `none`) require manual confirmation on `/api/oauth2-redirect`.
+  Cross-site SPAs and embedded WebViews (e.g., Electron/Tauri) will see this
+  prompt during the all-in-one OAuth2 flow. `Sec-Fetch-Site` is preserved when
+  `POST /api/realtime` is forwarded between cluster nodes. Because
+  `oauth2RedirectConfirmHandler` (`POST /api/oauth2-redirect/confirm`) does not
+  forward requests to another node, multi-node deployments expecting cross-site
+  confirmation prompts should use sticky sessions for the confirmation endpoint.
+- **OAuth2 `@oauth2` idle timeout:** Clients subscribed to `@oauth2` no longer
+  reset their SSE `idleTimer` when outbound messages are sent.
+- **OAuth2 display-name username generation:** 11 providers derive candidate
+  usernames with `inflector.Slugify(displayName, "")`; duplicates, validator
+  failures, and non-transliterated scripts (such as Arabic or CJK) fall back to
+  the default autogenerated username.
+- **OAuth2 confirmation template fix:** Corrected the pre-existing mismatched
+  closing `</nav>` tag for `<form>` in
+  `apis/internal/systemui/templates/oauth2RedirectConfirm.html` to `</form>`
+  (intentional Ruxbase compatibility correction recorded in
+  `upstream/ledger/v0.43.3-to-v0.44.0.json`; no golden snapshots contained
+  `</nav>`).
+- **JS SDK `0.29.x` and `0.30.0`:** The dashboard uses `pocketbase 0.30.0`
+  (auto-refresh 6s before expiry, auto realtime reconnect on auth state change,
+  and automatic `authStore` clear on `tokenKeyChanged`). Both `0.29.0`
+  (`tests/sdk/js`) and `0.30.0` (`tests/sdk/js-030`) are tested by
+  `scripts/sdk-test.sh` in CI.
+- **Dashboard build dependencies:** `ui/package-lock.json` is aligned exactly
+  to upstream PocketBase `v0.44.0` (`vite 8.4.6`, `rolldown 1.6.0`,
+  `postcss 8.5.35`, `pocketbase 0.30.0`; `npm audit --omit=optional` reports
+  0 vulnerabilities).

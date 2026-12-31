@@ -1,0 +1,13 @@
+{
+    "name": "ruxbase-sdk-030-tests",
+    "private": true,
+    "description": "Compatibility tests of PocketBase JS SDK 0.30.0 (including tokenKeyChanged) against a running ruxbase server (see scripts/sdk-test.sh).",
+    "type": "module",
+    "scripts": {
+        "test": "node --test --test-concurrency=1"
+    },
+    "dependencies": {
+        "eventsource": "5.1.3",
+        "pocketbase": "0.30.0"
+    }
+}

@@ -46,10 +46,16 @@ done
 curl -fs "http://127.0.0.1:$PORT/api/health" >/dev/null || { cat "$WORK/server.log"; exit 1; }
 
 npm --prefix tests/sdk/js ci --no-audit --no-fund >/dev/null
+npm --prefix tests/sdk/js-030 ci --no-audit --no-fund >/dev/null
 
 status=0
+echo "=== PocketBase JS SDK 0.29.0 ==="
 RUXBASE_URL="http://127.0.0.1:$PORT" RUXBASE_EMAIL="$EMAIL" RUXBASE_PASSWORD="$PASSWORD" \
   npm --prefix tests/sdk/js test || status=$?
+
+echo "=== PocketBase JS SDK 0.30.0 ==="
+RUXBASE_URL="http://127.0.0.1:$PORT" RUXBASE_EMAIL="$EMAIL" RUXBASE_PASSWORD="$PASSWORD" \
+  npm --prefix tests/sdk/js-030 test || status=$?
 
 # delete the test superuser
 "$BIN" superuser delete "$EMAIL" --dir "$DATA" --dev=false >/dev/null 2>&1 || true

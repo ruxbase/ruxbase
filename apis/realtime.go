@@ -225,8 +225,11 @@ func realtimeConnect(e *core.RequestEvent) error {
 					return nil
 				}
 
-				idleTimer.Stop()
-				idleTimer.Reset(ce.IdleTimeout)
+				// exclude oauth2 clients from extending the idle timeout
+				if !ce.Client.HasSubscription(oauth2SubscriptionTopic) {
+					idleTimer.Stop()
+					idleTimer.Reset(ce.IdleTimeout)
+				}
 			case <-ce.Request.Context().Done():
 				// connection is closed
 				ce.App.Logger().Debug(
@@ -365,6 +368,17 @@ func realtimeSetSubscriptions(e *core.RequestEvent) error {
 		if gate != nil {
 			if fenceErr := gate.setFence(); fenceErr != nil {
 				e.App.Logger().Warn("Realtime replay fence unavailable", slog.String("error", fenceErr.Error()))
+			}
+		}
+
+		// extra guard for modern browsers to require oauth2 redirect confirmation
+		// in case the origin of the request is from a different host
+		if e.Client.HasSubscription(oauth2SubscriptionTopic) {
+			secFetchSite := e.Request.Header.Get("sec-fetch-site")
+			if secFetchSite != "" && secFetchSite != "same-origin" && secFetchSite != "same-site" {
+				e.Client.Set(oauth2RequireConfirmationStoreKey, true)
+			} else {
+				e.Client.Unset(oauth2RequireConfirmationStoreKey)
 			}
 		}
 
