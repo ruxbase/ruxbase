@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 151,
+  "role": "primary",
+  "candidate": {
+    "commit": "413ceef332a351ed19bfd900e84958a2bc6e3f1a",
+    "tree": "6c5d91c497a2af96e4dfb4b64f12760e87c57ac2",
+    "base": "364622d35431385ca22d4aba9e2d04cd27725247"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "5a76bbf0-1e85-4a36-ac72-5a18afe1bc87",
+    "invoked_at": "2026-12-31T05:11:49Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "07c20fc5-431c-4eee-b254-b44501f82907",
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "docs/releases/v0.44.0.md",
+    "ui/dist/assets/index-Bf0IdzA9.js",
+    "ui/dist/assets/index-Cj2ejcgB.js",
+    "ui/dist/assets/pageConfirmEmailChange-DEFz5G4M.js",
+    "ui/dist/assets/pageConfirmEmailChange-DzGEsIJq.js",
+    "ui/dist/assets/pageConfirmPasswordReset-BDZbtCV3.js",
+    "ui/dist/assets/pageConfirmPasswordReset-nnZFDTVP.js",
+    "ui/dist/assets/pageConfirmVerification-BcPw4AGs.js",
+    "ui/dist/assets/pageConfirmVerification-DO2tg7H-.js",
+    "ui/dist/assets/pageInstaller-BJHzGPiQ.js",
+    "ui/dist/assets/pageInstaller-HZuCZ0a_.js",
+    "ui/dist/index.html",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-151/a11-primary.md",
+      "sha256": "30b9f34f2971d97565412ef731107f57ca31b72a6b276ecee83661b3996204aa"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go mod tidy -diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod verify",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --snapshot-version",
+      "outcome": "pass"
+    },
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest test_version_alignment_gate test_upstream_monitor",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check 364622d35431385ca22d4aba9e2d04cd27725247..413ceef332a351ed19bfd900e84958a2bc6e3f1a",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --verify-upstream",
+      "outcome": "not_run",
+      "reason": "Offline read-only subagent session; online upstream verification was not executed."
+    },
+    {
+      "command": "Live PostgreSQL 17 and PostgreSQL 18 integration and e2e tests",
+      "outcome": "not_run",
+      "reason": "No disposable PostgreSQL server (RUXBASE_TEST_URL) configured in this read-only subagent session; executed by CI."
+    },
+    {
+      "command": "release-qualification.yml dispatch on main",
+      "outcome": "not_run",
+      "reason": "Post-merge workflow outside the scope of this read-only PR review."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR151-V2-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Branch history between 364622d3 and 413ceef3 includes an earlier certification commit (bba6f56b) whose certification/pr-151/ files were removed by merge commit 413ceef3. Candidate tree 6c5d91c497a2af96e4dfb4b64f12760e87c57ac2 has zero certification/pr-151/ entries and agent_certification_gate.py selects 413ceef3 as the candidate."
+    },
+    {
+      "id": "A11-PR151-V2-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Historical upstream/ledger/v0.43.3-to-v0.44.0.json records ruxbase_base_commit 3169e7fed9d2b3c6d4f94c19d30f11466502a245 (original branch point before merging PR #145). Transparently documented in docs/releases/v0.44.0.md under Known Limitations (PRI-148-001)."
+    },
+    {
+      "id": "A11-PR151-V2-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Historical CI incidents TestRealtime_DatabaseInterruptionLosesNoCommittedRow (52846507219) and TestRelationCommitGivesUp (52899013196 attempt 1) remain transparently classified as INSUFFICIENT_EVIDENCE without overclaiming root-cause resolution."
+    }
+  ],
+  "limitations": [
+    "Online version_alignment_gate.py --verify-upstream was not executed inside this read-only subagent session; upstream_verified returned false in offline mode.",
+    "Live PostgreSQL 17 and PostgreSQL 18 integration and e2e tests were not executed inside this read-only subagent session because no disposable RUXBASE_TEST_URL database is configured here.",
+    "release-qualification.yml on main and GitHub Actions workflow status checks (including cited PR #148 36/36, PR #150 32/32 PR and 9/9 post-merge main counts, and historical run logs 52846507219 and 52899013196) were not independently queried over the network because gh commands are prohibited in this review.",
+    "No ui/ rebuild was executed in this read-only session; ui/dist/ was verified by normalized byte-level diff against merge-base 364622d35431385ca22d4aba9e2d04cd27725247."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-151/a11-primary.md",
+    "sha256": "30b9f34f2971d97565412ef731107f57ca31b72a6b276ecee83661b3996204aa"
+  }
+}
