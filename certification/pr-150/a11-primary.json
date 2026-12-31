@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 150,
+  "role": "primary",
+  "candidate": {
+    "commit": "2287e9646b5d3dad3f752cc392fe9674e45cec94",
+    "tree": "0aad09b25b65d90dbe9e349096d487ed0f02220a",
+    "base": "06c7c9029a76d91eb77b75cd49dcbaf5a35bdcc3"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "57ce1aa4-b6ca-4731-b4fe-51fb7aa53963",
+    "invoked_at": "2026-12-31T04:28:12Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": false
+  },
+  "inspected_files": [
+    "core/record_relation_armed_test.go",
+    "tests/e2e/realtime_frontier_multinode_test.go",
+    "core/record_relation_orphans_test.go",
+    "core/record_references_check.go",
+    "apis/realtime_frontier.go",
+    "apis/realtime.go",
+    "website/package-lock.json",
+    "UPSTREAM.lock.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-150/a11-primary.md",
+      "sha256": "e9553c37bb45ac3a8417619b7305295b268cb6c6846872804bee771596aabe73"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git diff --check 06c7c9029a76d91eb77b75cd49dcbaf5a35bdcc3..2287e9646b5d3dad3f752cc392fe9674e45cec94",
+      "outcome": "pass"
+    },
+    {
+      "command": "gofmt -l core/record_relation_armed_test.go tests/e2e/realtime_frontier_multinode_test.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./core/... ./tests/e2e/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -c -o /tmp/pr150-a11-core.test ./core && go test -c -o /tmp/pr150-a11-e2e.test ./tests/e2e && rm -f /tmp/pr150-a11-core.test /tmp/pr150-a11-e2e.test",
+      "outcome": "pass"
+    },
+    {
+      "command": "Live PostgreSQL 17 and PostgreSQL 18 runtime tests (TestRelationArmedModifierReplayDuringDelete, TestRealtime_DatabaseInterruptionLosesNoCommittedRow, TestRealtime_InterruptionDiagnosticsPreserveEvidenceOnReplayFailure)",
+      "outcome": "not_run",
+      "reason": "No disposable PostgreSQL server (RUXBASE_TEST_URL) configured in this read-only subagent session; executed on GitHub Actions CI for PR #150."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR150-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "hasOtherRowExclusiveLock in core/record_relation_armed_test.go filters pg_class.relname = {:t} within current_database() without constraining c.relnamespace. Safe in isolated per-test databases with unique collection names and test-only scope."
+    },
+    {
+      "id": "A11-PR150-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "In reportInterruptionFailure, if invoked solely due to len(classifyErrs) > 0 with len(missingJournaled) == 0, expectedSet is empty so stopWhen returns true on the first non-PB_ frame (or waits up to probeDeadline). Safe because pre-replay diagnostics are already logged and rep.fatalf is always called unconditionally."
+    },
+    {
+      "id": "A11-PR150-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The journal coordinate query in TestRealtime_DatabaseInterruptionLosesNoCommittedRow uses LIMIT 1 without ORDER BY; acceptable because the test only inserts each record ID once."
+    },
+    {
+      "id": "A11-PR150-004",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "The original realtime interruption CI incident remains classified as INSUFFICIENT_EVIDENCE; PR #150 improves diagnostic evidence preservation without changing production realtime code."
+    }
+  ],
+  "limitations": [
+    "Live PostgreSQL 17 and PostgreSQL 18 integration and e2e tests were not run inside this read-only subagent session because RUXBASE_TEST_URL is not configured; runtime verification relies on GitHub Actions CI for PR #150 on candidate commit 2287e9646b5d3dad3f752cc392fe9674e45cec94.",
+    "The original realtime interruption CI incident remains INSUFFICIENT_EVIDENCE until a live reproduction emits the new pre-replay and replay diagnostics.",
+    "core and tests/e2e packages were verified by static inspection, go vet, SQL portability checking, and compile-only go test -c builds."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-150/a11-primary.md",
+    "sha256": "e9553c37bb45ac3a8417619b7305295b268cb6c6846872804bee771596aabe73"
+  }
+}
