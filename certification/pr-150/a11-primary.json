@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 150,
+  "role": "primary",
+  "candidate": {
+    "commit": "ee1969b5db30f2bc76881ea19dcfbe1d8a625bed",
+    "tree": "7cca2cbfa6d025b1e6ef458a3b066d5250ac7b89",
+    "base": "86768f34575e5b587fc9a04a29b313247e7e8882"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "77f1c00d-7b6b-4ffc-a5ce-ca32a5ae1eff",
+    "invoked_at": "2026-12-31T04:03:32Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": false
+  },
+  "inspected_files": [
+    "core/record_relation_armed_test.go",
+    "tests/e2e/realtime_frontier_multinode_test.go"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-150/a11-primary.md",
+      "sha256": "b5885516bb7669985c78a2ee04ddae5951cce50beb8253679bc2cf5a0da888be"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "git diff --check 86768f34575e5b587fc9a04a29b313247e7e8882..ee1969b5db30f2bc76881ea19dcfbe1d8a625bed",
+      "outcome": "pass"
+    },
+    {
+      "command": "gofmt -l core/record_relation_armed_test.go tests/e2e/realtime_frontier_multinode_test.go",
+      "outcome": "pass"
+    },
+    {
+      "command": "go vet -structtag=false ./core/... ./tests/e2e/...",
+      "outcome": "pass"
+    },
+    {
+      "command": "./scripts/check-sql-patterns.sh",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test -c -o /tmp/pr150-core.test ./core && go test -c -o /tmp/pr150-e2e.test ./tests/e2e && rm -f /tmp/pr150-core.test /tmp/pr150-e2e.test",
+      "outcome": "pass"
+    },
+    {
+      "command": "Live PostgreSQL 17 and PostgreSQL 18 tests (TestRelationArmedModifierReplayDuringDelete, TestRealtime_DatabaseInterruptionLosesNoCommittedRow, TestRealtime_InterruptionDiagnosticsPreserveEvidenceOnReplayFailure)",
+      "outcome": "not_run",
+      "reason": "Live PostgreSQL 17/18 tests were not run inside this read-only subagent session; they ran on the implementer's disposable PG17/18 containers and run on GitHub Actions CI for PR #150."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR150-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "hasOtherRowExclusiveLock in core/record_relation_armed_test.go filters pg_class.relname without constraining pg_namespace.nspname = current_schema(). Safe in ephemeral single-schema fixtures with unique collection names; schema-qualifying would guard against hypothetical cross-schema name collisions."
+    },
+    {
+      "id": "A11-PR150-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "In the rollback branch of TestRelationArmedModifierReplayDuringDelete, deleteErr is included in the t.Fatalf message when writeErr != nil rather than separately asserted with f.must(deleteErr), matching prior f.during rollback behavior while improving diagnostics."
+    },
+    {
+      "id": "A11-PR150-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "TestRealtime_InterruptionDiagnosticsPreserveEvidenceOnReplayFailure calls ephemeralNodes(t) only to supply a core.App for apis.RealtimeFrontierStats(a), so executing it requires a disposable PostgreSQL database even though its replay probes use httptest.NewServer mocks."
+    }
+  ],
+  "limitations": [
+    "Live PostgreSQL 17 and PostgreSQL 18 integration tests were not run inside this read-only subagent session; live database verification relies on the implementer's disposable PG17/18 test runs and GitHub Actions CI for PR #150.",
+    "Full golangci-lint (make lint) was not re-run inside this read-only subagent session; gofmt -l, go vet -structtag=false, ./scripts/check-sql-patterns.sh, and compile-only go test -c were executed, and the unused streamCollect wrapper flagged by ci/lint was verified removed with zero remaining references.",
+    "Race detector execution (go test -race) against live PostgreSQL was not run in this read-only subagent session; mutex and channel synchronization in streamCollector and the rollback overlap goroutine were verified by code inspection."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-150/a11-primary.md",
+    "sha256": "b5885516bb7669985c78a2ee04ddae5951cce50beb8253679bc2cf5a0da888be"
+  }
+}
