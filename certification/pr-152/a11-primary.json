@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 152,
+  "role": "primary",
+  "candidate": {
+    "commit": "5ffdcfe33b5bb364a96082ec02df43e2b64e5e2a",
+    "tree": "5aaad221e7aa9cafd33d24f59f5dbf5c7cf507ac",
+    "base": "0aad5bd00b7e9ccfbe9f30e7d56da53d3802804b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "d3514559-b18c-44c3-82d0-b4d27cdcb82a",
+    "invoked_at": "2026-12-31T08:04:19Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "docs/releases/v0.44.0.md",
+    "upstream/pocketbase.json",
+    "scripts/agent_certification_gate.py",
+    "scripts/version_alignment_gate.py"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-152/a11-primary.md",
+      "sha256": "d8b8bc1c8abb7fd9809923872a46d87ebf24456689a00ace0a2f6d3bd5df724c"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod tidy -diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check 0aad5bd00b7e9ccfbe9f30e7d56da53d3802804b..HEAD",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_version_alignment_gate.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "git verify-tag v0.44.0",
+      "outcome": "pass"
+    },
+    {
+      "command": "Programmatic JSON key diff on upstream/pocketbase.json vs 0aad5bd00b7e9ccfbe9f30e7d56da53d3802804b",
+      "outcome": "pass"
+    },
+    {
+      "command": "Read-only gh api verification of PR #152, release v0.44.0, refs/tags/v0.44.0, and runs 52920997284/52908343904/52908361047/52908343960/52846507219/52899013196",
+      "outcome": "pass"
+    },
+    {
+      "command": "verify_published_release.py, gh release verify, anonymous downloads, and darwin_arm64 startup smoke test",
+      "outcome": "not_run",
+      "reason": "Not re-executed during this read-only metadata review session; release.yaml run 52920997284 verify job completed with success."
+    },
+    {
+      "command": "PostgreSQL 17/18 integration and E2E test suites",
+      "outcome": "not_run",
+      "reason": "Metadata/documentation-only diff with zero Go, SQL, migration, or UI changes; PR #152 CI checks were still queued/in_progress at review time."
+    }
+  ],
+  "findings": [
+    {
+      "id": "A11-PR152-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "docs/releases/v0.44.0.md references verify_published_release.py, gh release verify, anonymous downloads, and darwin_arm64 startup smoke test without linking an external artifact or checksum; release.yaml run 52920997284 (verify job success), live GitHub API release metadata, and local git verify-tag corroborate publication."
+    },
+    {
+      "id": "A11-PR152-002",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "Historical CI run 52899013196 attempt 2 (outside PR #152 diff) passed test-std-other (18) and all PG17/18 test jobs as documented, though its overall run conclusion was failure due to build (job 163775634914)."
+    },
+    {
+      "id": "A11-PR152-003",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "python3 scripts/version_alignment_gate.py passed in standard offline mode (upstream_verified: false)."
+    }
+  ],
+  "limitations": [
+    "Read-only review; no repository files were modified and no git/gh write commands were executed.",
+    "verify_published_release.py, gh release verify, anonymous asset downloads, and the darwin_arm64 startup smoke test referenced in docs/releases/v0.44.0.md were not independently re-executed; release.yaml run 52920997284 verify job success, live GitHub API metadata, and local git verify-tag v0.44.0 were verified.",
+    "PR #152 GitHub Actions checks on 5ffdcfe33b5bb364a96082ec02df43e2b64e5e2a were still mostly queued/in_progress when inspected; merging still requires full green CI and secondary independent A11 certification.",
+    "Full PostgreSQL 17/18 integration and E2E suites were not run locally for this metadata/docs-only change.",
+    "version_alignment_gate.py ran in offline mode (upstream_verified: false).",
+    "Publication and this review do not authorize production deployment; PRODUCTION_NO_GO remains unchanged."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-152/a11-primary.md",
+    "sha256": "d8b8bc1c8abb7fd9809923872a46d87ebf24456689a00ace0a2f6d3bd5df724c"
+  }
+}

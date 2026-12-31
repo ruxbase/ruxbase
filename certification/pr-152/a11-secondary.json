@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 152,
+  "role": "secondary",
+  "candidate": {
+    "commit": "5ffdcfe33b5bb364a96082ec02df43e2b64e5e2a",
+    "tree": "5aaad221e7aa9cafd33d24f59f5dbf5c7cf507ac",
+    "base": "0aad5bd00b7e9ccfbe9f30e7d56da53d3802804b"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "unspecified-by-runtime",
+    "session_id": "373edcfd-6037-42a0-b419-a28beb27303e",
+    "invoked_at": "2026-12-31T08:04:20Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "c82208b0-e50b-413c-83a0-21f35cea46ff"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "docs/releases/v0.44.0.md",
+    "upstream/pocketbase.json",
+    "README.md",
+    "UPSTREAM.md",
+    "UPSTREAM.lock.json",
+    "docs/releases/v0.43.5.md",
+    "docs/releases/v0.43.6.md",
+    "go.mod"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-152/a11-secondary.md",
+      "sha256": "9ef063e695ab4809636690fa40fca61c4d9a73bd50ec0da09a0425a1ada4bcde"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod tidy -diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "git diff --check 0aad5bd00b7e9ccfbe9f30e7d56da53d3802804b..5ffdcfe33b5bb364a96082ec02df43e2b64e5e2a",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 upstream/pocketbase.json policy invariant check",
+      "outcome": "pass"
+    },
+    {
+      "command": "gh release verify v0.44.0",
+      "outcome": "pass"
+    },
+    {
+      "command": "curl -sI https://github.com/ruxbase/ruxbase/releases/tag/v0.44.0",
+      "outcome": "pass"
+    },
+    {
+      "command": "go test / Docker / PostgreSQL / UI build",
+      "outcome": "not_run",
+      "reason": "PR #152 modifies only CHANGELOG.md, docs/releases/v0.44.0.md, and upstream/pocketbase.json"
+    },
+    {
+      "command": "python3 scripts/verify_published_release.py",
+      "outcome": "not_run",
+      "reason": "Not re-executed in this secondary audit session"
+    },
+    {
+      "command": "darwin_arm64 startup smoke test",
+      "outcome": "not_run",
+      "reason": "Not re-executed in this secondary audit session"
+    }
+  ],
+  "findings": [
+    {
+      "id": "SEC-152-001",
+      "severity": "info",
+      "mandatory": false,
+      "status": "open",
+      "summary": "UPSTREAM.md line 18 (untouched by PR #152) still refers to the v0.44.0 synchronization candidate as not a merged or published release; authoritative status is in upstream/pocketbase.json."
+    }
+  ],
+  "limitations": [
+    "scripts/version_alignment_gate.py was run without --verify-upstream (upstream_verified: false).",
+    "SSH tag signature on v0.44.0 was inspected via git cat-file -p v0.44.0 and GitHub Release attestation was verified via gh release verify v0.44.0, but local allowed-signers cryptographic verification was not re-run.",
+    "scripts/verify_published_release.py, anonymous archive downloads, and the darwin_arm64 startup smoke test cited in docs/releases/v0.44.0.md were not re-executed in this secondary session.",
+    "No Go tests, Docker/PostgreSQL tests, or UI builds were run because PR #152 is a 3-file metadata and documentation change.",
+    "Did not read /tmp/pr152-a11/a11-primary.* to preserve strict reviewer independence."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-152/a11-secondary.md",
+    "sha256": "9ef063e695ab4809636690fa40fca61c4d9a73bd50ec0da09a0425a1ada4bcde"
+  }
+}
