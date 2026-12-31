@@ -112,6 +112,9 @@ func recordAuthWithOTP(e *core.RequestEvent) error {
 					// the account changed during the request
 					return e.BadRequestError("Invalid or expired OTP", err)
 				}
+				// ruxbase: do not claim tokenKeyChanged:true when the save failed,
+				// because token invalidation has not been confirmed.
+				e.Record.Hide(core.FieldNameTokenKeyChanged)
 			}
 		}
 

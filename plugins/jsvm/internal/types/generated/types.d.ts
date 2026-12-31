@@ -1,4 +1,4 @@
-// 1798087974
+// 1798661838
 // GENERATED CODE - DO NOT MODIFY BY HAND
 
 // -------------------------------------------------------------------
@@ -836,7 +836,7 @@ declare class SubscriptionMessage implements subscriptions.Message {
 }
 
 // -------------------------------------------------------------------
-// dbxBinds
+// BindDbx
 // -------------------------------------------------------------------
 
 /**
@@ -870,7 +870,7 @@ declare namespace $dbx {
 }
 
 // -------------------------------------------------------------------
-// mailsBinds
+// BindMails
 // -------------------------------------------------------------------
 
 /**
@@ -888,7 +888,7 @@ declare namespace $mails {
 }
 
 // -------------------------------------------------------------------
-// securityBinds
+// BindSecurity
 // -------------------------------------------------------------------
 
 /**
@@ -929,7 +929,25 @@ declare namespace $security {
 }
 
 // -------------------------------------------------------------------
-// filesystemBinds
+// BindInflector
+// -------------------------------------------------------------------
+
+/**
+ * `$inflector` defines utils for common string transformations.
+ *
+ * @group PocketBase
+ */
+declare namespace $inflector {
+  let ucFirst: inflector.ucFirst
+  let sentenize: inflector.sentenize
+  let snakecase: inflector.snakecase
+  let camelize: inflector.camelize
+  let slugify: inflector.slugify
+  let singularize: inflector.singularize
+}
+
+// -------------------------------------------------------------------
+// BindFilesystem
 // -------------------------------------------------------------------
 
 /**
@@ -979,7 +997,7 @@ declare namespace $filesystem {
 }
 
 // -------------------------------------------------------------------
-// filepathBinds
+// BindFilepath
 // -------------------------------------------------------------------
 
 /**
@@ -1007,7 +1025,7 @@ declare namespace $filepath {
 }
 
 // -------------------------------------------------------------------
-// osBinds
+// BindOS
 // -------------------------------------------------------------------
 
 /**
@@ -1062,7 +1080,7 @@ declare namespace $os {
 }
 
 // -------------------------------------------------------------------
-// formsBinds
+// BindForms
 // -------------------------------------------------------------------
 
 interface AppleClientSecretCreateForm extends forms.AppleClientSecretCreate{} // merge
@@ -1102,7 +1120,7 @@ declare class TestS3FilesystemForm implements forms.TestS3Filesystem {
 }
 
 // -------------------------------------------------------------------
-// apisBinds
+// BindApis
 // -------------------------------------------------------------------
 
 interface ApiError extends router.ApiError{} // merge
@@ -1231,7 +1249,7 @@ declare namespace $apis {
 }
 
 // -------------------------------------------------------------------
-// httpClientBinds
+// BindHTTP
 // -------------------------------------------------------------------
 
 // extra FormData overload to prevent TS warnings when used with non File/Blob value.
@@ -2003,8 +2021,8 @@ namespace os {
   * than ReadFrom. This is used to permit ReadFrom to call io.Copy
   * without leading to a recursive call to ReadFrom.
   */
- type _sfOLsOu = noReadFrom&File
- interface fileWithoutReadFrom extends _sfOLsOu {
+ type _stnRiLM = noReadFrom&File
+ interface fileWithoutReadFrom extends _stnRiLM {
  }
  interface File {
   /**
@@ -2048,8 +2066,8 @@ namespace os {
   * than WriteTo. This is used to permit WriteTo to call io.Copy
   * without leading to a recursive call to WriteTo.
   */
- type _sIwpCgH = noWriteTo&File
- interface fileWithoutWriteTo extends _sIwpCgH {
+ type _sahVuXM = noWriteTo&File
+ interface fileWithoutWriteTo extends _sahVuXM {
  }
  interface File {
   /**
@@ -2996,8 +3014,8 @@ namespace os {
   * 
   * The methods of File are safe for concurrent use.
   */
- type _sILoOrV = file
- interface File extends _sILoOrV {
+ type _saLHVZn = file
+ interface File extends _saLHVZn {
  }
  /**
   * A FileInfo describes a file and is returned by [Stat] and [Lstat].
@@ -3745,14 +3763,14 @@ namespace dbx {
  /**
   * MssqlBuilder is the builder for SQL Server databases.
   */
- type _sFgDWSU = BaseBuilder
- interface MssqlBuilder extends _sFgDWSU {
+ type _slnXvdD = BaseBuilder
+ interface MssqlBuilder extends _slnXvdD {
  }
  /**
   * MssqlQueryBuilder is the query builder for SQL Server databases.
   */
- type _sVCaIho = BaseQueryBuilder
- interface MssqlQueryBuilder extends _sVCaIho {
+ type _sdPKbrH = BaseQueryBuilder
+ interface MssqlQueryBuilder extends _sdPKbrH {
  }
  interface newMssqlBuilder {
   /**
@@ -3823,8 +3841,8 @@ namespace dbx {
  /**
   * MysqlBuilder is the builder for MySQL databases.
   */
- type _slWVgUX = BaseBuilder
- interface MysqlBuilder extends _slWVgUX {
+ type _sKukQcV = BaseBuilder
+ interface MysqlBuilder extends _sKukQcV {
  }
  interface newMysqlBuilder {
   /**
@@ -3899,14 +3917,14 @@ namespace dbx {
  /**
   * OciBuilder is the builder for Oracle databases.
   */
- type _stfTKdf = BaseBuilder
- interface OciBuilder extends _stfTKdf {
+ type _sUvcpvu = BaseBuilder
+ interface OciBuilder extends _sUvcpvu {
  }
  /**
   * OciQueryBuilder is the query builder for Oracle databases.
   */
- type _sVOCeqr = BaseQueryBuilder
- interface OciQueryBuilder extends _sVOCeqr {
+ type _slDaKTe = BaseQueryBuilder
+ interface OciQueryBuilder extends _slDaKTe {
  }
  interface newOciBuilder {
   /**
@@ -3969,8 +3987,8 @@ namespace dbx {
  /**
   * PgsqlBuilder is the builder for PostgreSQL databases.
   */
- type _syMmolS = BaseBuilder
- interface PgsqlBuilder extends _syMmolS {
+ type _sYqESaZ = BaseBuilder
+ interface PgsqlBuilder extends _sYqESaZ {
  }
  interface newPgsqlBuilder {
   /**
@@ -4037,8 +4055,8 @@ namespace dbx {
  /**
   * SqliteQueryBuilder is the query builder for SQLite databases.
   */
- type _syRktVY = BaseQueryBuilder
- interface SqliteQueryBuilder extends _syRktVY {
+ type _sXgKOPx = BaseQueryBuilder
+ interface SqliteQueryBuilder extends _sXgKOPx {
  }
  interface SqliteQueryBuilder {
   /**
@@ -4059,8 +4077,8 @@ namespace dbx {
  /**
   * SqliteBuilder is the builder for SQLite databases.
   */
- type _socCmpe = BaseBuilder
- interface SqliteBuilder extends _socCmpe {
+ type _spTitOT = BaseBuilder
+ interface SqliteBuilder extends _spTitOT {
  }
  interface newSqliteBuilder {
   /**
@@ -4159,8 +4177,8 @@ namespace dbx {
  /**
   * StandardBuilder is the builder that is used by DB for an unknown driver.
   */
- type _sRKLhHs = BaseBuilder
- interface StandardBuilder extends _sRKLhHs {
+ type _snpjvUS = BaseBuilder
+ interface StandardBuilder extends _snpjvUS {
  }
  interface newStandardBuilder {
   /**
@@ -4226,8 +4244,8 @@ namespace dbx {
   * DB enhances sql.DB by providing a set of DB-agnostic query building methods.
   * DB allows easier query building and population of data into Go variables.
   */
- type _sBGqIHR = Builder
- interface DB extends _sBGqIHR {
+ type _sUvtslI = Builder
+ interface DB extends _sUvtslI {
   /**
    * FieldMapper maps struct fields to DB columns. Defaults to DefaultFieldMapFunc.
    */
@@ -5063,8 +5081,8 @@ namespace dbx {
   * Rows enhances sql.Rows by providing additional data query methods.
   * Rows can be obtained by calling Query.Rows(). It is mainly used to populate data row by row.
   */
- type _snGjZsz = sql.Rows
- interface Rows extends _snGjZsz {
+ type _sppHZGF = sql.Rows
+ interface Rows extends _sppHZGF {
  }
  interface Rows {
   /**
@@ -5439,8 +5457,8 @@ namespace dbx {
   }): string }
  interface structInfo {
  }
- type _sIUidsO = structInfo
- interface structValue extends _sIUidsO {
+ type _sIURGCZ = structInfo
+ interface structValue extends _sIURGCZ {
  }
  interface fieldInfo {
  }
@@ -5479,8 +5497,8 @@ namespace dbx {
  /**
   * Tx enhances sql.Tx with additional querying methods.
   */
- type _sbQaeUJ = Builder
- interface Tx extends _sbQaeUJ {
+ type _styFAOW = Builder
+ interface Tx extends _styFAOW {
  }
  interface Tx {
   /**
@@ -5875,8 +5893,8 @@ namespace filesystem {
    */
   open(): io.ReadSeekCloser
  }
- type _sPXmcVa = bytes.Reader
- interface bytesReadSeekCloser extends _sPXmcVa {
+ type _sooGZuf = bytes.Reader
+ interface bytesReadSeekCloser extends _sooGZuf {
  }
  interface bytesReadSeekCloser {
   /**
@@ -5894,13 +5912,13 @@ namespace filesystem {
    */
   open(): io.ReadSeekCloser
  }
- type _scivGCZ = hook.Event
- interface DeleteEvent extends _scivGCZ {
+ type _stRKgsX = hook.Event
+ interface DeleteEvent extends _stRKgsX {
   filesystem?: System
   fileKey: string
  }
- type _sVAAIiz = hook.Event
- interface NewWriterEvent extends _sVAAIiz {
+ type _sHXhqPD = hook.Event
+ interface NewWriterEvent extends _sHXhqPD {
   filesystem?: System
   fileKey: string
   options?: blob.WriterOptions
@@ -8406,8 +8424,8 @@ namespace core {
  /**
   * AuthOrigin defines a Record proxy for working with the authOrigins collection.
   */
- type _sFLYCMf = Record
- interface AuthOrigin extends _sFLYCMf {
+ type _sVqOvMe = Record
+ interface AuthOrigin extends _sVqOvMe {
  }
  interface newAuthOrigin {
   /**
@@ -8595,27 +8613,31 @@ namespace core {
    * 
    * The backup works as follow:
    * 
-   *  1. Start listening for DELETED storage files.
+   *  1. Start listening for DELETED and OVERWRITTEN storage files.
    * ```
-   *     In case a file is being deleted while the backup is still ongoing,
-   *     we directly copy it in the zip before the deletion and mark it as "excluded".
+   *     Until the backup is completed, such file is first copied in the zip
+   *     and only then deleted or replaced.
    * ```
    * 
-   *  2. Dump the main database with pg_dump, write it in the zip and mark it as "excluded".
+   *  2. Dump the main database with pg_dump and write it in the zip.
    * 
-   *  3. Stop listening for DELETED files.
+   *  3. From this point mark also all NEW storage files as "excluded".
    * 
-   *  4. Start listening for NEW storage files and mark all new files from this point as "excluded".
+   *  4. Dump the separate logs database (if any) with pg_dump and write it in the zip.
    * 
-   *  5. Dump the separate logs database (if any) with pg_dump, write it in the zip and mark it as "excluded".
+   *  5. Copy the rest of the pb_data files in the zip while ignoring the "excluded"
+   * ```
+   *     and the already copied ones.
+   * ```
    * 
-   *  6. Copy the rest of the pb_data files in the zip while ignoring the "excluded" list (it should be concurrent safe).
+   *  6. Stop listening for storage changes.
    * 
-   *  7. Stop listening for NEW storage files.
+   * A file that disappears during the copy without being saved in step 1
+   * fails the backup (except the temp files of the uploads).
    * 
-   * While there is a risk for a race condition between steps 1, 2 and 3, it is an
-   * acceptable trade-off between performance and correctness because in
-   * the worst case there will be some unused storage files in the backup that don't do any harm.
+   * The dump and the files are not a single atomic snapshot, eg. a storage
+   * object overwritten in place while pg_dump is starting could be archived
+   * with a content that doesn't match its dumped metadata.
    */
   createBackup(name: string): void
  }
@@ -8643,7 +8665,8 @@ namespace core {
    * (eg. by the "ruxbase restore" command).
    * 
    * The database objects of the dumps are dropped and recreated, and the
-   * local files of the archive (eg. the storage files) replace the ones in dataDir.
+   * local files of the archive (eg. the storage files) replace the ones in dataDir
+   * (the old ones are deleted only after all new ones are in place).
    */
   (ctx: context.Context, zipPath: string, databaseURL: string, logsDatabaseURL: string, dataDir: string): void
  }
@@ -9371,6 +9394,17 @@ namespace core {
   onBatchRequest(): (hook.Hook<BatchRequestEvent | undefined>)
  }
  /**
+  * ClientError is a failure with a message written for the API caller.
+  * 
+  * The SQL RPC and table gateway endpoints return only such messages to the
+  * non-superusers, because the other errors can contain database details.
+  */
+ interface ClientError {
+ }
+ interface ClientError {
+  error(): string
+ }
+ /**
   * collectionsCacheOrder is shared by the app and its transaction clones.
   */
  interface collectionsCacheOrder {
@@ -9404,8 +9438,8 @@ namespace core {
   * @todo experiment eventually replacing the rules *string with a struct?
   * @todo consider changing the Indexes field to a "getter" for the sqlite_master table?
   */
- type _saVzKjn = BaseModel
- interface baseCollection extends _saVzKjn {
+ type _sfFNZCZ = BaseModel
+ interface baseCollection extends _sfFNZCZ {
   listRule?: string
   viewRule?: string
   createRule?: string
@@ -9432,8 +9466,8 @@ namespace core {
  /**
   * Collection defines the table, fields and various options related to a set of records.
   */
- type _smBCChE = baseCollection&collectionAuthOptions&collectionViewOptions&collectionBaseOptions
- interface Collection extends _smBCChE {
+ type _sdcGfmI = baseCollection&collectionAuthOptions&collectionViewOptions&collectionBaseOptions
+ interface Collection extends _sdcGfmI {
  }
  interface newCollection {
   /**
@@ -10429,8 +10463,8 @@ namespace core {
   * as the only thing it copies is the pointer to the existing Builder value and
   * the context is attached lazily with each new user created query.
   */
- type _sYpFBIb = dbx.Builder
- interface contextDBBuilder extends _sYpFBIb {
+ type _sBFjgqj = dbx.Builder
+ interface contextDBBuilder extends _sBFjgqj {
  }
  interface contextDBBuilder {
   /**
@@ -10563,6 +10597,24 @@ namespace core {
    * NewQuery implements the [dbx.Builder.NewQuery] interface method.
    */
   newQuery(str: string): (dbx.Query)
+ }
+ interface isDBUnavailableError {
+  /**
+   * IsDBUnavailableError reports whether err is a database connection, pool or
+   * timeout failure, after which the same request may succeed later.
+   */
+  (err: Error): boolean
+ }
+ /**
+  * commitError marks the errors of a failed transaction commit.
+  */
+ interface commitError {
+ }
+ interface commitError {
+  error(): string
+ }
+ interface commitError {
+  unwrap(): void
  }
  /**
   * Model defines an interface with common methods that all db models should have.
@@ -10773,8 +10825,10 @@ namespace core {
  }
  interface TxAppInfo {
   /**
-   * BeforeComplete registers a function that is called after the
-   * transaction ended and before its OnComplete callbacks.
+   * ruxbase: BeforeComplete registers a function that is called after the
+   * transaction ended and before its OnComplete callbacks, eg. to wait for a
+   * goroutine that still uses the transaction. It must be registered on the
+   * app of a root transaction, before the callback that needs the wait.
    */
   beforeComplete(fn: () => void): void
  }
@@ -10789,8 +10843,8 @@ namespace core {
  /**
   * RequestEvent defines the PocketBase router handler event.
   */
- type _smklIsP = router.Event
- interface RequestEvent extends _smklIsP {
+ type _sjAaleM = router.Event
+ interface RequestEvent extends _sjAaleM {
   app: App
   auth?: Record
  }
@@ -10836,6 +10890,17 @@ namespace core {
   auth?: Record
   method: string
   context: string
+  /**
+   * ruxbase: when set, a rule check that queries the record also stores here
+   * the row version (xmin) that it judged.
+   */
+  rowVersionSink?: string
+  /**
+   * ruxbase: internal. When set, runs the finished rule query of
+   * CanAccessRecord instead of query.Row(result), with the same errors
+   * (realtime combines the checks of one event). Clone doesn't copy it.
+   */
+  ruleQueryRunner: (query: dbx.SelectQuery, result: any) => void
  }
  interface RequestInfo {
   /**
@@ -10850,8 +10915,8 @@ namespace core {
    */
   clone(): (RequestInfo)
  }
- type _slmoEjO = hook.Event&RequestEvent
- interface BatchRequestEvent extends _slmoEjO {
+ type _sfikNNC = hook.Event&RequestEvent
+ interface BatchRequestEvent extends _sfikNNC {
   batch: Array<(InternalRequest | undefined)>
  }
  interface InternalRequest {
@@ -10893,23 +10958,23 @@ namespace core {
    */
   tags(): Array<string>
  }
- type _sWCRHkC = hook.Event
- interface BootstrapEvent extends _sWCRHkC {
+ type _scxgTUx = hook.Event
+ interface BootstrapEvent extends _scxgTUx {
   app: App
  }
- type _sbFLYWv = hook.Event
- interface TerminateEvent extends _sbFLYWv {
+ type _shpnjNq = hook.Event
+ interface TerminateEvent extends _shpnjNq {
   app: App
   isRestart: boolean
  }
- type _swHWFpw = hook.Event
- interface BackupEvent extends _swHWFpw {
+ type _sNJlWBB = hook.Event
+ interface BackupEvent extends _sNJlWBB {
   app: App
   name: string // the name of the backup to create/restore.
   exclude: Array<string> // list of dir entries to exclude from the backup create/restore.
  }
- type _sAglYHA = hook.Event
- interface ServeEvent extends _sAglYHA {
+ type _sTwIBRI = hook.Event
+ interface ServeEvent extends _sTwIBRI {
   app: App
   router?: router.Router<RequestEvent | undefined>
   server?: http.Server
@@ -10966,55 +11031,39 @@ namespace core {
    */
   fs: fs.FS
  }
- type _sLpIIvG = hook.Event&RequestEvent
- interface SettingsListRequestEvent extends _sLpIIvG {
+ type _sCwzYmt = hook.Event&RequestEvent
+ interface SettingsListRequestEvent extends _sCwzYmt {
   settings?: Settings
  }
- type _sfhwAVi = hook.Event&RequestEvent
- interface SettingsUpdateRequestEvent extends _sfhwAVi {
+ type _szjDWnt = hook.Event&RequestEvent
+ interface SettingsUpdateRequestEvent extends _szjDWnt {
   oldSettings?: Settings
   newSettings?: Settings
  }
- type _siyfldJ = hook.Event
- interface SettingsReloadEvent extends _siyfldJ {
+ type _sDaPSMz = hook.Event
+ interface SettingsReloadEvent extends _sDaPSMz {
   app: App
  }
- type _snlYbsM = hook.Event
- interface MailerEvent extends _snlYbsM {
+ type _sTipcyb = hook.Event
+ interface MailerEvent extends _sTipcyb {
   app: App
   mailer: mailer.Mailer
   message?: mailer.Message
  }
- type _szDBWPX = MailerEvent&baseRecordEventData
- interface MailerRecordEvent extends _szDBWPX {
+ type _sPfYqDV = MailerEvent&baseRecordEventData
+ interface MailerRecordEvent extends _sPfYqDV {
   meta: _TygojaDict
  }
- type _sQXSLnx = hook.Event&filesystem.NewWriterEvent
- interface FilesystemNewWriterEvent extends _sQXSLnx {
+ type _sfZHZMj = hook.Event&filesystem.NewWriterEvent
+ interface FilesystemNewWriterEvent extends _sfZHZMj {
   app: App
  }
- type _srqXtuV = hook.Event&filesystem.DeleteEvent
- interface FilesystemDeleteEvent extends _srqXtuV {
+ type _siXfFFK = hook.Event&filesystem.DeleteEvent
+ interface FilesystemDeleteEvent extends _siXfFFK {
   app: App
  }
- type _spRtBCy = hook.Event&baseModelEventData
- interface ModelEvent extends _spRtBCy {
-  app: App
-  /**
-   * Could be any of the ModelEventType* constants, like:
-   * - create
-   * - update
-   * - delete
-   * - validate
-   */
-  type: string
- }
- type _sCixPOb = ModelEvent
- interface ModelErrorEvent extends _sCixPOb {
-  error: Error
- }
- type _sKHJvWx = hook.Event&baseRecordEventData
- interface RecordEvent extends _sKHJvWx {
+ type _sshiqPC = hook.Event&baseModelEventData
+ interface ModelEvent extends _sshiqPC {
   app: App
   /**
    * Could be any of the ModelEventType* constants, like:
@@ -11025,12 +11074,12 @@ namespace core {
    */
   type: string
  }
- type _sXIUJff = RecordEvent
- interface RecordErrorEvent extends _sXIUJff {
+ type _sGYeOUG = ModelEvent
+ interface ModelErrorEvent extends _sGYeOUG {
   error: Error
  }
- type _sVZqLSP = hook.Event&baseCollectionEventData
- interface CollectionEvent extends _sVZqLSP {
+ type _sWDIqxw = hook.Event&baseRecordEventData
+ interface RecordEvent extends _sWDIqxw {
   app: App
   /**
    * Could be any of the ModelEventType* constants, like:
@@ -11041,16 +11090,32 @@ namespace core {
    */
   type: string
  }
- type _spwqmwX = CollectionEvent
- interface CollectionErrorEvent extends _spwqmwX {
+ type _sXVNCnm = RecordEvent
+ interface RecordErrorEvent extends _sXVNCnm {
   error: Error
  }
- type _sNbVaUv = hook.Event&RequestEvent&baseRecordEventData
- interface FileTokenRequestEvent extends _sNbVaUv {
+ type _sAHgMEL = hook.Event&baseCollectionEventData
+ interface CollectionEvent extends _sAHgMEL {
+  app: App
+  /**
+   * Could be any of the ModelEventType* constants, like:
+   * - create
+   * - update
+   * - delete
+   * - validate
+   */
+  type: string
+ }
+ type _siPvBDn = CollectionEvent
+ interface CollectionErrorEvent extends _siPvBDn {
+  error: Error
+ }
+ type _suGzAEr = hook.Event&RequestEvent&baseRecordEventData
+ interface FileTokenRequestEvent extends _suGzAEr {
   token: string
  }
- type _szdmLze = hook.Event&RequestEvent&baseCollectionEventData
- interface FileDownloadRequestEvent extends _szdmLze {
+ type _sOxdCNj = hook.Event&RequestEvent&baseCollectionEventData
+ interface FileDownloadRequestEvent extends _sOxdCNj {
   record?: Record
   fileField?: FileField
   servedPath: string
@@ -11064,21 +11129,21 @@ namespace core {
    */
   thumbError: Error
  }
- type _sWHwfyD = hook.Event&RequestEvent
- interface CollectionsListRequestEvent extends _sWHwfyD {
+ type _sCOjMQN = hook.Event&RequestEvent
+ interface CollectionsListRequestEvent extends _sCOjMQN {
   collections: Array<(Collection | undefined)>
   result?: search.Result
  }
- type _smyUnmy = hook.Event&RequestEvent
- interface CollectionsImportRequestEvent extends _smyUnmy {
+ type _sKPDhlP = hook.Event&RequestEvent
+ interface CollectionsImportRequestEvent extends _sKPDhlP {
   collectionsData: Array<_TygojaDict>
   deleteMissing: boolean
  }
- type _savUMGj = hook.Event&RequestEvent&baseCollectionEventData
- interface CollectionRequestEvent extends _savUMGj {
+ type _stbotSH = hook.Event&RequestEvent&baseCollectionEventData
+ interface CollectionRequestEvent extends _stbotSH {
  }
- type _ssygQUR = hook.Event&RequestEvent
- interface RealtimeConnectRequestEvent extends _ssygQUR {
+ type _slGoNEK = hook.Event&RequestEvent
+ interface RealtimeConnectRequestEvent extends _slGoNEK {
   client: subscriptions.Client
   /**
    * IdleTimeout specifies the max duration to wait for a new message
@@ -11102,59 +11167,59 @@ namespace core {
    */
   maxTimeout: time.Duration
  }
- type _sXmRThw = hook.Event&RequestEvent
- interface RealtimeMessageEvent extends _sXmRThw {
+ type _sIuLRXV = hook.Event&RequestEvent
+ interface RealtimeMessageEvent extends _sIuLRXV {
   client: subscriptions.Client
   message?: subscriptions.Message
  }
- type _sCqIlrt = hook.Event&RequestEvent
- interface RealtimeSubscribeRequestEvent extends _sCqIlrt {
+ type _snfOOYv = hook.Event&RequestEvent
+ interface RealtimeSubscribeRequestEvent extends _snfOOYv {
   client: subscriptions.Client
   subscriptions: Array<string>
  }
- type _sXTjaaS = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordsListRequestEvent extends _sXTjaaS {
+ type _sODARkP = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordsListRequestEvent extends _sODARkP {
   /**
    * @todo consider removing and maybe add as generic to the search.Result?
    */
   records: Array<(Record | undefined)>
   result?: search.Result
  }
- type _soIzAdc = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordRequestEvent extends _soIzAdc {
+ type _skGGgBq = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordRequestEvent extends _skGGgBq {
   record?: Record
  }
- type _sGBifgZ = hook.Event&baseRecordEventData
- interface RecordEnrichEvent extends _sGBifgZ {
+ type _sUUmvLL = hook.Event&baseRecordEventData
+ interface RecordEnrichEvent extends _sUUmvLL {
   app: App
   requestInfo?: RequestInfo
  }
- type _sBfMoxE = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordCreateOTPRequestEvent extends _sBfMoxE {
+ type _selfMTn = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordCreateOTPRequestEvent extends _selfMTn {
   record?: Record
   password: string
  }
- type _slgqSqw = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordAuthWithOTPRequestEvent extends _slgqSqw {
+ type _sHFTNOl = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordAuthWithOTPRequestEvent extends _sHFTNOl {
   record?: Record
   otp?: OTP
  }
- type _sTlmlbV = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordAuthRequestEvent extends _sTlmlbV {
+ type _sMbzJla = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordAuthRequestEvent extends _sMbzJla {
   record?: Record
   token: string
   meta: any
   authMethod: string
  }
- type _saMgFXJ = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordAuthWithPasswordRequestEvent extends _saMgFXJ {
+ type _swKECiR = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordAuthWithPasswordRequestEvent extends _swKECiR {
   record?: Record
   identity: string
   identityField: string
   password: string
  }
- type _sfyaaun = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordAuthWithOAuth2RequestEvent extends _sfyaaun {
+ type _sdlAoqn = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordAuthWithOAuth2RequestEvent extends _sdlAoqn {
   providerName: string
   providerClient: auth.Provider
   record?: Record
@@ -11162,41 +11227,41 @@ namespace core {
   createData: _TygojaDict
   isNewRecord: boolean
  }
- type _sCxqfjz = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordAuthRefreshRequestEvent extends _sCxqfjz {
+ type _sOElEFY = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordAuthRefreshRequestEvent extends _sOElEFY {
   record?: Record
  }
- type _sKMvrjM = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordRequestPasswordResetRequestEvent extends _sKMvrjM {
+ type _sTUekHr = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordRequestPasswordResetRequestEvent extends _sTUekHr {
   record?: Record
  }
- type _shwIigL = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordConfirmPasswordResetRequestEvent extends _shwIigL {
+ type _sXKrTuu = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordConfirmPasswordResetRequestEvent extends _sXKrTuu {
   record?: Record
  }
- type _sGsslIP = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordRequestVerificationRequestEvent extends _sGsslIP {
+ type _sAwQHcu = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordRequestVerificationRequestEvent extends _sAwQHcu {
   record?: Record
  }
- type _sZdeeqJ = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordConfirmVerificationRequestEvent extends _sZdeeqJ {
+ type _shUJIpB = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordConfirmVerificationRequestEvent extends _shUJIpB {
   record?: Record
  }
- type _sLQtXfi = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordRequestEmailChangeRequestEvent extends _sLQtXfi {
+ type _svESxVg = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordRequestEmailChangeRequestEvent extends _svESxVg {
   record?: Record
   newEmail: string
  }
- type _sWGIJgJ = hook.Event&RequestEvent&baseCollectionEventData
- interface RecordConfirmEmailChangeRequestEvent extends _sWGIJgJ {
+ type _sjEhTNS = hook.Event&RequestEvent&baseCollectionEventData
+ interface RecordConfirmEmailChangeRequestEvent extends _sjEhTNS {
   record?: Record
   newEmail: string
  }
  /**
   * ExternalAuth defines a Record proxy for working with the externalAuths collection.
   */
- type _sCwcnZy = Record
- interface ExternalAuth extends _sCwcnZy {
+ type _stRVkjB = Record
+ interface ExternalAuth extends _stRVkjB {
  }
  interface newExternalAuth {
   /**
@@ -12388,6 +12453,17 @@ namespace core {
    */
   findSetter(key: string): SetterFunc
  }
+ /**
+  * uploadLedger is shared by a record and its copies.
+  */
+ interface uploadLedger {
+ }
+ interface uploadEntry {
+ }
+ /**
+  * fileStores are the stores of one save of a record.
+  */
+ interface fileStores extends _TygojaDict{} // by name
  /**
   * GeoPointField defines "geoPoint" type field for storing latitude and longitude GPS coordinates.
   * 
@@ -14139,8 +14215,8 @@ namespace core {
  interface onlyFieldType {
   type: string
  }
- type _sRfjwdK = Field
- interface fieldWithType extends _sRfjwdK {
+ type _sflkITD = Field
+ interface fieldWithType extends _sflkITD {
   type: string
  }
  interface fieldWithType {
@@ -14529,8 +14605,8 @@ namespace core {
    */
   runWorkflow(ctx: context.Context, workflowId: string): (Workflow)
  }
- type _sgLALey = BaseModel
- interface Log extends _sgLALey {
+ type _sJjgvYW = BaseModel
+ interface Log extends _sJjgvYW {
   created: types.DateTime
   data: types.JSONMap<any>
   message: string
@@ -14591,8 +14667,8 @@ namespace core {
  /**
   * MFA defines a Record proxy for working with the mfas collection.
   */
- type _sSmxsgD = Record
- interface MFA extends _sSmxsgD {
+ type _sfElgwa = Record
+ interface MFA extends _sfElgwa {
  }
  interface newMFA {
   /**
@@ -15024,8 +15100,13 @@ namespace core {
   idle: number
   waitCount: number
   waitDurationMs: number
+  /**
+   * ruxbase: the waits since the previous collection (since start for the first one)
+   */
   recentWaitCount: number
   recentWaitDurationMs: number
+ }
+ interface opsPoolSample {
  }
  /**
   * OpsDatabaseMetrics captures PostgreSQL database footprint and active connections.
@@ -15089,9 +15170,9 @@ namespace core {
   auxPoolMax: number
   listenConns: number
   replicationConns: number
-  reservedReadConns: number
-  nodeCount: number
-  serverReservedConns: number
+  reservedReadConns: number // ruxbase
+  nodeCount: number // ruxbase: running nodes
+  serverReservedConns: number // ruxbase: slots the app role can't use
   totalPerNodeMax: number
   serverMaxConnections: number
   standard3NodeTotal: number
@@ -15133,7 +15214,8 @@ namespace core {
  }
  interface evaluateCapacityBudget {
   /**
-   * EvaluateCapacityBudget computes node and 3-node cluster connection budgets against PostgreSQL limits.
+   * EvaluateCapacityBudget computes the node and 3-node cluster connection budgets
+   * and reports whether the running nodes fit within the PostgreSQL limits.
    */
   (ctx: context.Context, app: App): (CapacityBudgetReport)
  }
@@ -15147,8 +15229,8 @@ namespace core {
  /**
   * OTP defines a Record proxy for working with the otps collection.
   */
- type _seMHKZi = Record
- interface OTP extends _seMHKZi {
+ type _siRLsPP = Record
+ interface OTP extends _siRLsPP {
  }
  interface newOTP {
   /**
@@ -15275,6 +15357,16 @@ namespace core {
    * DeleteExpiredOTPs deletes the expired OTPs for all auth collections.
    */
   deleteExpiredOTPs(): void
+ }
+ interface checkOwnerDataId {
+  /**
+   * CheckOwnerDataId reports whether there is stored data keyed by the owner id
+   * (AI agents, AI knowledge, storage objects and uploads).
+   * 
+   * Such data is identified only by the owner id and remains after the record is
+   * deleted, so the API doesn't allow choosing such id for a new auth record.
+   */
+  (app: App, ownerId: string): boolean
  }
  /**
   * PluginSpec defines a versioned extension package compatible with the Ruxbase Plugin SDK.
@@ -15813,6 +15905,17 @@ namespace core {
    */
   (app: App): void
  }
+ interface markModifiedRealtimeCaptures {
+  /**
+   * MarkModifiedRealtimeCaptures replaces the capture function, so that the
+   * deleted rows that their own transaction had changed are marked.
+   * 
+   * age() is zero or negative for the transaction itself and for its
+   * subtransactions. It is also negative for a change committed by a younger
+   * transaction, which only results in an unneeded resynchronization.
+   */
+  (app: App): void
+ }
  interface installRealtimeRetentionFence {
   /**
    * InstallRealtimeRetentionFence keeps a bounded, durable record of pruned
@@ -15820,6 +15923,54 @@ namespace core {
    * the system migration transaction, with no additional runtime grants.
    */
   (app: App): void
+ }
+ interface recordBase {
+ }
+ /**
+  * baseValue is a stored value in the form of the instance that wrote it and in
+  * the one of the database. They differ eg. in the order of the keys of a json.
+  */
+ interface baseValue {
+ }
+ /**
+  * baseWrite is what a write has stored. It is shared with the copies that are
+  * taken while it isn't completed.
+  */
+ interface baseWrite {
+ }
+ /**
+  * cascadeRef is the reference to the deleted record that a cascade delete or
+  * update of a referencing record removes.
+  */
+ interface cascadeRef {
+ }
+ /**
+  * columnChange is the last change of a column.
+  */
+ interface columnChange {
+ }
+ interface recordChanges {
+ }
+ /**
+  * writeOutcome is shared by the marks of one write.
+  */
+ interface writeOutcome {
+ }
+ /**
+  * changeMark is one stored column.
+  */
+ interface changeMark {
+ }
+ /**
+  * markKey identifies a mark of one write.
+  */
+ interface markKey {
+ }
+ /**
+  * copyStores are the stores of a record and its copies that the writing
+  * transaction sees.
+  */
+ interface copyStores {
  }
  interface BaseApp {
   /**
@@ -15942,8 +16093,116 @@ namespace core {
  }
  interface runner {
  }
- type _sJgvjNk = BaseModel
- interface Record extends _sJgvjNk {
+ interface guardLoginIdentity {
+  /**
+   * GuardLoginIdentity makes all saves of a freshly loaded auth record, and of its
+   * copies, leave out the unchanged email, password, tokenKey and verified columns.
+   */
+  (record: Record): void
+ }
+ /**
+  * RecordPatchOp is a submitted relative modifier, eg. {"n+", 1}.
+  */
+ interface RecordPatchOp {
+  key: string
+  value: any
+ }
+ /**
+  * RecordWriteCheck authorizes the values that an update is about to write when
+  * they are applied again. row is the locked stored record and target the
+  * record with the values to write.
+  */
+ interface RecordWriteCheck {(txApp: App, row: Record, target: Record): void }
+ /**
+  * recordArm marks a loaded record whose next successful write keeps the
+  * concurrent changes of others. The record and its clones share it, so that it
+  * applies to exactly one write.
+  */
+ interface recordArm {
+ }
+ /**
+  * derivedWrite holds the values that a write in a transaction has set on a
+  * record. If the transaction is rolled back, the record and its copies remove
+  * them on their next access to the field data, so that a copy is changed only by
+  * the goroutine that uses it.
+  */
+ interface derivedWrite {
+ }
+ /**
+  * fieldModifier are the relative modifiers that produced the current value of a field.
+  */
+ interface fieldModifier {
+ }
+ interface armRecordWrite {
+  /**
+   * ArmRecordWrite makes the next successful save of a freshly loaded record
+   * write only the changed columns, on top of the stored values. The later saves
+   * are regular ones.
+   * 
+   * It does nothing for a record that wasn't loaded or was already saved.
+   */
+  (record: Record): void
+ }
+ interface disarmRecordWrite {
+  /**
+   * DisarmRecordWrite makes the next saves of the record and of its clones
+   * regular ones, eg. after the step that the record was armed for.
+   */
+  (record: Record): void
+ }
+ interface keepRecordValues {
+  /**
+   * KeepRecordValues remembers the values of the fields, and of the autodate
+   * fields, which a save sets also if it fails. The returned function puts them
+   * back. Use it only for a save that is known to have written nothing.
+   */
+  (record: Record, ...names: string[]): () => void
+ }
+ interface requireUnchanged {
+  /**
+   * RequireUnchanged makes the armed write of the record fail with
+   * [ErrRecordChanged] if the stored value of the column isn't the loaded one.
+   */
+  (record: Record, column: string): void
+ }
+ interface isRelativeModifier {
+  /**
+   * IsRelativeModifier returns the field that key changes relatively to its stored value.
+   */
+  (collection: Collection, key: string): [string, boolean]
+ }
+ interface bindRecordPatch {
+  /**
+   * BindRecordPatch arms the record and records the modifiers that produced its
+   * values, so that the armed write can apply them to the stored values. Setting
+   * a field to another value drops its modifiers.
+   * 
+   * base is the loaded record from which the values were resolved (nil for the
+   * original state of record). check may be nil.
+   */
+  (record: Record, base: Record, ops: Array<RecordPatchOp>, check: RecordWriteCheck): void
+ }
+ /**
+  * storedCredentials are the locked values of the row.
+  */
+ interface storedCredentials {
+ }
+ /**
+  * sharedWrites are the writes of a record and its copies (see
+  * record_change_shared.go).
+  */
+ interface sharedWrites {
+ }
+ /**
+  * loginKey is the tokenKey that a guarded record and its copies know to be the
+  * stored one: the loaded one or the one of their own last write.
+  */
+ interface loginKey {
+ }
+ interface pendingLoginKey {
+ }
+ type _sfTtaKn = BaseModel
+ interface Record extends _sfTtaKn {
  }
  interface newRecord {
   /**
@@ -16424,8 +16683,8 @@ namespace core {
   * BaseRecordProxy implements the [RecordProxy] interface and it is intended
   * to be used as embed to custom user provided Record proxy structs.
   */
- type _sCbOocf = Record
- interface BaseRecordProxy extends _sCbOocf {
+ type _sBEkgds = Record
+ interface BaseRecordProxy extends _sBEkgds {
  }
  interface BaseRecordProxy {
   /**
@@ -16621,6 +16880,44 @@ namespace core {
    */
   expandRecords(records: Array<(Record | undefined)>, expands: Array<string>, optFetchFunc: ExpandFetchFunc): _TygojaDict
  }
+ /**
+  * recordReference is a relation value that a write added to a record. The
+  * collections and the field are ids because they can change before the commit.
+  */
+ interface recordReference {
+ }
+ /**
+  * recordReferences are the unchecked references of a transaction.
+  */
+ interface recordReferences {
+ }
+ /**
+  * missingReferences is the error of a commit that is rejected because of its
+  * relations. It unwraps to the usual validation errors.
+  */
+ interface missingReferences {
+ }
+ interface missingReferences {
+  error(): string
+ }
+ interface missingReferences {
+  unwrap(): void
+ }
+ interface missingReferences {
+  /**
+   * RejectedRecordIds returns the ids of the records with the rejected relations.
+   */
+  rejectedRecordIds(): Array<string>
+ }
+ /**
+  * lockTimeoutError marks the lock timeout of a locking read, so that it can't be
+  * confused with one of a write.
+  */
+ interface lockTimeoutError {
+ }
+ interface lockTimeoutError {
+  error(): string
+ }
  interface Record {
   /**
    * NewStaticAuthToken generates and returns a new static record authentication token.
@@ -16675,6 +16972,52 @@ namespace core {
    * NewFileToken generates and returns a new record private file access token.
    */
   newFileToken(): string
+ }
+ /**
+  * recordWrite is the result of a save of a request record.
+  */
+ interface recordWrite {
+ }
+ interface requestSave {
+ }
+ /**
+  * replayed are the columns that replay has derived from the stored row.
+  */
+ interface replayed {
+ }
+ /**
+  * guardedUpdate is an update that relies on unchanged stored values.
+  */
+ interface guardedUpdate {
+ }
+ /**
+  * patchOpID identifies one modifier operation or one change of a column (not of
+  * size 0, so that every allocation is distinct).
+  */
+ interface patchOpID {
+ }
+ /**
+  * detachedArm is the armed state that a record had before it was saved as
+  * another row.
+  */
+ interface detachedArm {
+ }
+ /**
+  * opRow is a modifier operation stored in a row.
+  */
+ interface opRow {
+ }
+ /**
+  * opWriter is the transaction that stored a modifier operation: the top level
+  * one and the savepoint of it that wrote the row (the same without a savepoint).
+  */
+ interface opWriter {
+ }
+ /**
+  * writerStatus reports which writes the current transaction sees. It must hold
+  * the lock of the row that they wrote.
+  */
+ interface writerStatus {
  }
  /**
   * RLSPolicy is the compiled policy of a single collection rule.
@@ -17080,8 +17423,8 @@ namespace core {
  /**
   * Settings defines the PocketBase app settings.
   */
- type _sGDGHzj = settings
- interface Settings extends _sGDGHzj {
+ type _sxokpNf = settings
+ interface Settings extends _sxokpNf {
  }
  interface Settings {
   /**
@@ -17420,8 +17763,8 @@ namespace core {
    */
   string(): string
  }
- type _sgOzhor = BaseModel
- interface Param extends _sgOzhor {
+ type _slAZYNC = BaseModel
+ interface Param extends _slAZYNC {
   created: types.DateTime
   updated: types.DateTime
   value: types.JSONRaw
@@ -17534,6 +17877,10 @@ namespace core {
    * otherwise it must match exactly one function.
    */
   introspectRPCFunction(name: string): (RPCFunction)
+ }
+ interface rpcExposure {
+  schema: string
+  accessRule?: string
  }
  interface BaseApp {
   /**
@@ -18480,6 +18827,14 @@ namespace apis {
   marshalJSON(): string|Array<number>
  }
  /**
+  * rejectedReferences is the error of a commit that the core rejects because of
+  * the relations of records.
+  */
+ interface rejectedReferences {
+  [key:string]: any;
+  rejectedRecordIds(): Array<string>
+ }
+ /**
   * forwardedContextKey marks the requests executed on behalf of another node
   * (they are not forwarded again and they are not rate limited twice).
   */
@@ -18647,8 +19002,8 @@ namespace apis {
   * rereads and doesn't try to prematurely close the related response
   * to allow consequent middlewares to operate correctly.
   */
- type _sYFBOqc = io.ReadCloser
- interface maxBytesReader extends _sYFBOqc {
+ type _sSCDGJM = io.ReadCloser
+ interface maxBytesReader extends _sSCDGJM {
  }
  interface maxBytesReader {
   read(b: string|Array<number>): number
@@ -18804,8 +19159,8 @@ namespace apis {
    */
   (config: GzipConfig): (hook.Handler<core.RequestEvent | undefined>)
  }
- type _sACkroe = http.ResponseWriter&io.Writer
- interface gzipResponseWriter extends _sACkroe {
+ type _sQwyAGM = http.ResponseWriter&io.Writer
+ interface gzipResponseWriter extends _sQwyAGM {
  }
  interface gzipResponseWriter {
   writeHeader(code: number): void
@@ -18825,16 +19180,16 @@ namespace apis {
  interface gzipResponseWriter {
   unwrap(): http.ResponseWriter
  }
- type _soCDKUG = sync.RWMutex
- interface rateLimiter extends _soCDKUG {
+ type _sxRCtTj = sync.RWMutex
+ interface rateLimiter extends _sxRCtTj {
  }
  /**
   * @todo evaluate swiching to sliding window with approximation counter similar to Cloudflare.
   * 
   * rateClient implements fixed window rate limit strategy.
   */
- type _slsnrGZ = sync.Mutex
- interface rateClient extends _slsnrGZ {
+ type _sFSQlQf = sync.Mutex
+ interface rateClient extends _sFSQlQf {
  }
  /**
   * PreparedLoopbackConfig is a deliberately narrow, experimental local HTTP
@@ -18904,8 +19259,8 @@ namespace apis {
  }
  interface parsedRealtimeCursor {
  }
- type _smRdBON = realtimeJournalAnchor
- interface realtimeReplayStoredEvent extends _smRdBON {
+ type _sqaQCnN = realtimeJournalAnchor
+ interface realtimeReplayStoredEvent extends _sqaQCnN {
   op: string
   collectionId: string
   recordId: string
@@ -18934,6 +19289,17 @@ namespace apis {
   action: string
   state: _TygojaDict
  }
+ /**
+  * realtimeCombiner combines the reads of one event. A nil or not enabled combiner
+  * runs every read on its own.
+  */
+ interface realtimeCombiner {
+ }
+ /**
+  * realtimeCombined is the read of one subscriber.
+  */
+ interface realtimeCombined {
+ }
  interface realtimeJournalAnchor {
   id: string
   created: time.Time
@@ -18952,8 +19318,32 @@ namespace apis {
   created: time.Time
   id: string
  }
- type _sGtSTFy = realtimeReplayStoredEvent
- interface realtimeFrontierRow extends _sGtSTFy {
+ /**
+  * ruxbase: realtimeReads runs the client-specific reads of a delete on the
+  * committed state: the deleting transaction may be half way through a cascade.
+  * nil reads with the app of the broadcast.
+  */
+ interface realtimeReads {(read: (app: CoreApp) => void): void }
+ /**
+  * realtimeSentResyncs are the subscriptions that were asked to reload a
+  * collection for its last deleting transaction.
+  */
+ interface realtimeSentResyncs {
+ }
+ /**
+  * requestTokenExpiry is bound to the record that the token produced, so that a
+  * replaced e.Auth doesn't inherit it.
+  */
+ interface requestTokenExpiry {
+ }
+ /**
+  * realtimeAuthExpiry is the expiry of the auth state of one client, with the
+  * timer that closes an idle connection.
+  */
+ interface realtimeAuthExpiry {
+ }
+ type _shcUOPq = realtimeReplayStoredEvent
+ interface realtimeFrontierRow extends _shcUOPq {
   resolved: boolean
   createdText: string
  }
@@ -18977,6 +19367,12 @@ namespace apis {
   (app: CoreApp, fn: () => void): void
  }
  /**
+  * ruxbase: realtimeStoredRecord is a record together with the stored row it was
+  * built from, so that the content can be authorized exactly as it is sent.
+  */
+ interface realtimeStoredRecord {
+ }
+ /**
   * realtimeGate holds back the live frames of a reconnecting client until its
   * replay (which covers everything up to fence) has been queued.
   */
@@ -18986,6 +19382,7 @@ namespace apis {
   /**
    * RealtimeFrontierStats returns the cumulative counters of the node's ordered release loop for
    * diagnostics (loop turns, rows, batch sizes, horizon fallbacks, blocked polls, errors, time spent).
+   * lastReleaseLagMs reports the most recent step's load + prepare + fanout wall time (not commit-to-release lag).
    */
   (app: CoreApp): _TygojaDict
  }
@@ -19134,8 +19531,8 @@ namespace apis {
   recordId: string
   xid: string
  }
- type _sGCVrRn = realtimeJournalAnchor
- interface realtimePruneMarker extends _sGCVrRn {
+ type _sxZBrNS = realtimeJournalAnchor
+ interface realtimePruneMarker extends _sxZBrNS {
   collectionID: string
  }
  interface syncMutation {
@@ -19155,6 +19552,12 @@ namespace apis {
   status: string // "applied", "conflict_server_won", "rejected"
   current: _TygojaDict
   error: string
+ }
+ /**
+  * realtimeWriter writes the messages of one realtime connection with a deadline,
+  * so that a subscriber that stops reading can't block its handler forever.
+  */
+ interface realtimeWriter {
  }
  interface EmailChangeConfirmForm {
   token: string
@@ -19327,6 +19730,10 @@ namespace apis {
  }
  interface iterator<T> {
  }
+ interface recordQueue {
+ }
+ interface recordSlot {
+ }
  interface vectorSearchForm {
   field: string
   vector: types.Vector
@@ -19452,8 +19859,8 @@ namespace ruxbase {
   * It implements [CoreApp] via embedding and all of the app interface methods
   * could be accessed directly through the instance (eg. PocketBase.DataDir()).
   */
- type _sdSFFnp = CoreApp
- interface PocketBase extends _sdSFFnp {
+ type _stRoQFy = CoreApp
+ interface PocketBase extends _stRoQFy {
   /**
    * RootCmd is the main console command
    */
@@ -19543,6 +19950,15 @@ namespace ruxbase {
  }
  interface nopWrite {
   write(p: string|Array<number>): number
+ }
+ interface PocketBase {
+  /**
+   * ruxbase: ReadsRecordsAsBaseApp reports whether app is this PocketBase itself
+   * over a plain [core.BaseApp], so that its records are read in the standard way.
+   * Realtime combines the reads of one event only then: a type that embeds
+   * PocketBase can replace those reads and keeps them one by one.
+   */
+  readsRecordsAsBaseApp(app: CoreApp): boolean
  }
  // @ts-ignore
  import embeddedpostgres = embedded_postgres
@@ -21269,924 +21685,6 @@ namespace bytes {
  }
 }
 
-namespace exec {
- /**
-  * Cmd represents an external command being prepared or run.
-  * 
-  * A Cmd cannot be reused after calling its [Cmd.Start], [Cmd.Run],
-  * [Cmd.Output], or [Cmd.CombinedOutput] methods.
-  */
- interface Cmd {
-  /**
-   * Path is the path of the command to run.
-   * 
-   * This is the only field that must be set to a non-zero
-   * value. If Path is relative, it is evaluated relative
-   * to Dir.
-   */
-  path: string
-  /**
-   * Args holds command line arguments, including the command as Args[0].
-   * If the Args field is empty or nil, Run uses {Path}.
-   * 
-   * In typical use, both Path and Args are set by calling Command.
-   */
-  args: Array<string>
-  /**
-   * Env specifies the environment of the process.
-   * Each entry is of the form "key=value".
-   * If Env is nil, the new process uses the current process's
-   * environment.
-   * If Env contains duplicate environment keys, only the last
-   * value in the slice for each duplicate key is used.
-   * As a special case on Windows, SYSTEMROOT is always added if
-   * missing and not explicitly set to the empty string.
-   * 
-   * See also the Dir field, which may set PWD in the environment.
-   */
-  env: Array<string>
-  /**
-   * Dir specifies the working directory of the command.
-   * If Dir is the empty string, Run runs the command in the
-   * calling process's current directory.
-   * 
-   * On Unix systems, the value of Dir also determines the
-   * child process's PWD environment variable if not otherwise
-   * specified. A Unix process represents its working directory
-   * not by name but as an implicit reference to a node in the
-   * file tree. So, if the child process obtains its working
-   * directory by calling a function such as C's getcwd, which
-   * computes the canonical name by walking up the file tree, it
-   * will not recover the original value of Dir if that value
-   * was an alias involving symbolic links. However, if the
-   * child process calls Go's [os.Getwd] or GNU C's
-   * get_current_dir_name, and the value of PWD is an alias for
-   * the current directory, those functions will return the
-   * value of PWD, which matches the value of Dir.
-   */
-  dir: string
-  /**
-   * Stdin specifies the process's standard input.
-   * 
-   * If Stdin is nil, the process reads from the null device (os.DevNull).
-   * 
-   * If Stdin is an *os.File, the process's standard input is connected
-   * directly to that file.
-   * 
-   * Otherwise, during the execution of the command a separate
-   * goroutine reads from Stdin and delivers that data to the command
-   * over a pipe. In this case, Wait does not complete until the goroutine
-   * stops copying, either because it has reached the end of Stdin
-   * (EOF or a read error), or because writing to the pipe returned an error,
-   * or because a nonzero WaitDelay was set and expired.
-   * 
-   * Regardless of WaitDelay, Wait can block until a Read from
-   * Stdin completes. If you need to use a blocking io.Reader,
-   * use the StdinPipe method to get a pipe, copy from the Reader
-   * to the pipe, and arrange to close the Reader after Wait returns.
-   */
-  stdin: io.Reader
-  /**
-   * Stdout and Stderr specify the process's standard output and error.
-   * 
-   * If either is nil, Run connects the corresponding file descriptor
-   * to the null device (os.DevNull).
-   * 
-   * If either is an *os.File, the corresponding output from the process
-   * is connected directly to that file.
-   * 
-   * Otherwise, during the execution of the command a separate goroutine
-   * reads from the process over a pipe and delivers that data to the
-   * corresponding Writer. In this case, Wait does not complete until the
-   * goroutine reaches EOF or encounters an error or a nonzero WaitDelay
-   * expires.
-   * 
-   * Regardless of WaitDelay, Wait can block until a Write to
-   * Stdout or Stderr completes. If you need to use a blocking io.Writer,
-   * use the StdoutPipe or StderrPipe method to get a pipe,
-   * copy from the pipe to the Writer, and arrange to close the
-   * Writer after Wait returns.
-   * 
-   * If Stdout and Stderr are the same writer, and have a type that can
-   * be compared with ==, at most one goroutine at a time will call Write.
-   */
-  stdout: io.Writer
-  stderr: io.Writer
-  /**
-   * ExtraFiles specifies additional open files to be inherited by the
-   * new process. It does not include standard input, standard output, or
-   * standard error. If non-nil, entry i becomes file descriptor 3+i.
-   * 
-   * ExtraFiles is not supported on Windows.
-   */
-  extraFiles: Array<(os.File | undefined)>
-  /**
-   * SysProcAttr holds optional, operating system-specific attributes.
-   * Run passes it to os.StartProcess as the os.ProcAttr's Sys field.
-   */
-  sysProcAttr?: syscall.SysProcAttr
-  /**
-   * Process is the underlying process, once started.
-   */
-  process?: os.Process
-  /**
-   * ProcessState contains information about an exited process.
-   * If the process was started successfully, Wait or Run will
-   * populate its ProcessState when the command completes.
-   */
-  processState?: os.ProcessState
-  err: Error // LookPath error, if any.
-  /**
-   * If Cancel is non-nil, the command must have been created with
-   * CommandContext and Cancel will be called when the command's
-   * Context is done. By default, CommandContext sets Cancel to
-   * call the Kill method on the command's Process.
-   * 
-   * Typically a custom Cancel will send a signal to the command's
-   * Process, but it may instead take other actions to initiate cancellation,
-   * such as closing a stdin or stdout pipe or sending a shutdown request on a
-   * network socket.
-   * 
-   * If the command exits with a success status after Cancel is
-   * called, and Cancel does not return an error equivalent to
-   * os.ErrProcessDone, then Wait and similar methods will return a non-nil
-   * error: either an error wrapping the one returned by Cancel,
-   * or the error from the Context.
-   * (If the command exits with a non-success status, or Cancel
-   * returns an error that wraps os.ErrProcessDone, Wait and similar methods
-   * continue to return the command's usual exit status.)
-   * 
-   * If Cancel is set to nil, nothing will happen immediately when the command's
-   * Context is done, but a nonzero WaitDelay will still take effect. That may
-   * be useful, for example, to work around deadlocks in commands that do not
-   * support shutdown signals but are expected to always finish quickly.
-   * 
-   * Cancel will not be called if Start returns a non-nil error.
-   */
-  cancel: () => void
-  /**
-   * If WaitDelay is non-zero, it bounds the time spent waiting on two sources
-   * of unexpected delay in Wait: a child process that fails to exit after the
-   * associated Context is canceled, and a child process that exits but leaves
-   * its I/O pipes unclosed.
-   * 
-   * The WaitDelay timer starts when either the associated Context is done or a
-   * call to Wait observes that the child process has exited, whichever occurs
-   * first. When the delay has elapsed, the command shuts down the child process
-   * and/or its I/O pipes.
-   * 
-   * If the child process has failed to exit — perhaps because it ignored or
-   * failed to receive a shutdown signal from a Cancel function, or because no
-   * Cancel function was set — then it will be terminated using os.Process.Kill.
-   * 
-   * Then, if the I/O pipes communicating with the child process are still open,
-   * those pipes are closed in order to unblock any goroutines currently blocked
-   * on Read or Write calls.
-   * 
-   * If pipes are closed due to WaitDelay, no Cancel call has occurred,
-   * and the command has otherwise exited with a successful status, Wait and
-   * similar methods will return ErrWaitDelay instead of nil.
-   * 
-   * If WaitDelay is zero (the default), I/O pipes will be read until EOF,
-   * which might not occur until orphaned subprocesses of the command have
-   * also closed their descriptors for the pipes.
-   */
-  waitDelay: time.Duration
- }
- interface Cmd {
-  /**
-   * String returns a human-readable description of c.
-   * It is intended only for debugging.
-   * In particular, it is not suitable for use as input to a shell.
-   * The output of String may vary across Go releases.
-   */
-  string(): string
- }
- interface Cmd {
-  /**
-   * Run starts the specified command and waits for it to complete.
-   * 
-   * The returned error is nil if the command runs, has no problems
-   * copying stdin, stdout, and stderr, and exits with a zero exit
-   * status.
-   * 
-   * If the command starts but does not complete successfully, the error is of
-   * type [*ExitError]. Other error types may be returned for other situations.
-   * 
-   * If the calling goroutine has locked the operating system thread
-   * with [runtime.LockOSThread] and modified any inheritable OS-level
-   * thread state (for example, Linux or Plan 9 name spaces), the new
-   * process will inherit the caller's thread state.
-   */
-  run(): void
- }
- interface Cmd {
-  /**
-   * Start starts the specified command but does not wait for it to complete.
-   * 
-   * If Start returns successfully, the c.Process field will be set.
-   * 
-   * After a successful call to Start the [Cmd.Wait] method must be called in
-   * order to release associated system resources.
-   */
-  start(): void
- }
- interface Cmd {
-  /**
-   * Wait waits for the command to exit and waits for any copying to
-   * stdin or copying from stdout or stderr to complete.
-   * 
-   * The command must have been started by [Cmd.Start].
-   * 
-   * The returned error is nil if the command runs, has no problems
-   * copying stdin, stdout, and stderr, and exits with a zero exit
-   * status.
-   * 
-   * If the command fails to run or doesn't complete successfully, the
-   * error is of type [*ExitError]. Other error types may be
-   * returned for I/O problems.
-   * 
-   * If any of c.Stdin, c.Stdout or c.Stderr are not an [*os.File], Wait also waits
-   * for the respective I/O loop copying to or from the process to complete.
-   * 
-   * Wait must not be called concurrently from multiple goroutines.
-   * A custom Cmd.Cancel function should not call Wait.
-   * 
-   * Wait releases any resources associated with the [Cmd].
-   */
-  wait(): void
- }
- interface Cmd {
-  /**
-   * Output runs the command and returns its standard output.
-   * Any returned error will usually be of type [*ExitError].
-   * If c.Stderr was nil and the returned error is of type
-   * [*ExitError], Output populates the Stderr field of the
-   * returned error.
-   */
-  output(): string|Array<number>
- }
- interface Cmd {
-  /**
-   * CombinedOutput runs the command and returns its combined standard
-   * output and standard error.
-   */
-  combinedOutput(): string|Array<number>
- }
- interface Cmd {
-  /**
-   * StdinPipe returns a pipe that will be connected to the command's
-   * standard input when the command starts.
-   * The pipe will be closed automatically after [Cmd.Wait] sees the command exit.
-   * A caller need only call Close to force the pipe to close sooner.
-   * For example, if the command being run will not exit until standard input
-   * is closed, the caller must close the pipe.
-   */
-  stdinPipe(): io.WriteCloser
- }
- interface Cmd {
-  /**
-   * StdoutPipe returns a pipe that will be connected to the command's
-   * standard output when the command starts.
-   * 
-   * [Cmd.Wait] will close the pipe after seeing the command exit, so most callers
-   * need not close the pipe themselves. It is thus incorrect to call Wait
-   * before all reads from the pipe have completed.
-   * For the same reason, it is incorrect to call [Cmd.Run] when using StdoutPipe.
-   * See the example for idiomatic usage.
-   */
-  stdoutPipe(): io.ReadCloser
- }
- interface Cmd {
-  /**
-   * StderrPipe returns a pipe that will be connected to the command's
-   * standard error when the command starts.
-   * 
-   * [Cmd.Wait] will close the pipe after seeing the command exit, so most callers
-   * need not close the pipe themselves. It is thus incorrect to call Wait
-   * before all reads from the pipe have completed.
-   * For the same reason, it is incorrect to use [Cmd.Run] when using StderrPipe.
-   * See the StdoutPipe example for idiomatic usage.
-   */
-  stderrPipe(): io.ReadCloser
- }
- interface Cmd {
-  /**
-   * Environ returns a copy of the environment in which the command would be run
-   * as it is currently configured.
-   */
-  environ(): Array<string>
- }
-}
-
-/**
- * Package json implements semantic processing of JSON as specified in RFC 8259.
- * JSON is a simple data interchange format that can represent
- * primitive data types such as booleans, strings, and numbers,
- * in addition to structured data types such as objects and arrays.
- * 
- * See the [Working with JSON] tutorial for an introduction to this package.
- * 
- * [Marshal] and [Unmarshal] encode and decode Go values
- * to/from JSON text contained within a []byte.
- * [MarshalWrite] and [UnmarshalRead] operate on JSON text
- * by writing to or reading from an [io.Writer] or [io.Reader].
- * [MarshalEncode] and [UnmarshalDecode] operate on JSON text
- * by encoding to or decoding from a [jsontext.Encoder] or [jsontext.Decoder].
- * [Options] may be passed to each of the marshal or unmarshal functions
- * to configure the semantic behavior of marshaling and unmarshaling
- * (i.e., alter how JSON data is understood as Go data and vice versa).
- * [jsontext.Options] may also be passed to the marshal or unmarshal functions
- * to configure the syntactic behavior of encoding or decoding.
- * 
- * The data types of JSON are mapped to/from the data types of Go based on
- * the closest logical equivalent between the two type systems. For example,
- * a JSON boolean corresponds with a Go bool,
- * a JSON string corresponds with a Go string,
- * a JSON number corresponds with a Go int, uint or float,
- * a JSON array corresponds with a Go slice or array, and
- * a JSON object corresponds with a Go struct or map.
- * See the documentation on [Marshal] and [Unmarshal] for a comprehensive list
- * of how the JSON and Go type systems correspond.
- * 
- * Arbitrary Go types can customize their JSON representation by implementing
- * [Marshaler], [MarshalerTo], [Unmarshaler], or [UnmarshalerFrom].
- * This provides authors of Go types with control over how their types are
- * serialized as JSON. Alternatively, users can implement functions that match
- * [MarshalFunc], [MarshalToFunc], [UnmarshalFunc], or [UnmarshalFromFunc]
- * to specify the JSON representation for arbitrary types.
- * This provides callers of JSON functionality with control over
- * how any arbitrary type is serialized as JSON.
- * 
- * # JSON Representation of Go structs
- * 
- * A Go struct is naturally represented as a JSON object,
- * where each Go struct field corresponds with a JSON object member.
- * When marshaling, all Go struct fields are recursively encoded in depth-first
- * order as JSON object members except those that are ignored or omitted.
- * When unmarshaling, JSON object members are recursively decoded
- * into the corresponding Go struct fields.
- * Object members that do not match any struct fields,
- * also known as “unknown members”, are ignored by default or rejected
- * if [RejectUnknownMembers] is specified.
- * 
- * The representation of each struct field can be customized in the
- * "json" struct field tag, where the tag is a comma-separated list of options.
- * As a special case, if the entire tag is `json:"-"`,
- * then the field is ignored with regard to its JSON representation.
- * Some options also have equivalent behavior controlled by a caller-specified [Options].
- * Field-specified options take precedence over caller-specified options.
- * 
- * The first option is the JSON object name override for the Go struct field.
- * If the name is not specified, then the Go struct field name
- * is used as the JSON object name.
- * By default, unmarshaling uses case-sensitive matching to identify
- * the Go struct field associated with a JSON object name.
- * 
- * After the name, the following tag options are supported:
- * 
- * ```
- *   - omitzero: When marshaling, the "omitzero" option specifies that
- *     the struct field should be omitted if the field value is zero
- *     as determined by the "IsZero() bool" method if present,
- *     otherwise based on whether the field is the zero Go value.
- *     This option has no effect when unmarshaling.
- * 
- *   - omitempty: When marshaling, the "omitempty" option specifies that
- *     the struct field should be omitted if the field value would have been
- *     encoded as a JSON null, empty string, empty object, or empty array.
- *     This option has no effect when unmarshaling.
- * 
- *   - string: The "string" option specifies that [StringifyNumbers] be set
- *     when marshaling or unmarshaling a struct field value.
- *     This causes types that would normally be encoded as a JSON number
- *     to instead be encoded as a JSON number quoted within a JSON string,
- *     and to be decoded from a JSON string containing the JSON number
- *     without any surrounding whitespace.
- *     The "string" option only applies to the top-level of the Go struct field
- *     value. It is an error to apply this option to any type that does not
- *     encode as a JSON number.
- *     Note that composite types such as arrays, slices, structs, and maps do
- *     not encode as a JSON number, so applying this option will cause an error
- *     rather than affecting JSON numbers within such types.
- *     This extra level of encoding is often necessary since many JSON parsers
- *     cannot precisely represent 64-bit integers.
- * 
- *   - case: When unmarshaling, the "case" option specifies how
- *     JSON object names are matched with the JSON name for Go struct fields.
- *     The option is a key-value pair specified as "case:value" where
- *     the value must either be 'ignore' or 'strict'.
- *     The 'ignore' value specifies that matching is case-insensitive,
- *     and also ignores dashes and underscores. If multiple fields match,
- *     then the field with an exact name match is selected, otherwise an error
- *     is reported because the choice of field to unmarshal into is ambiguous.
- *     The 'strict' value specifies that matching is case-sensitive.
- *     This takes precedence over the [MatchCaseInsensitiveNames] option.
- * 
- *   - embed: The "embed" option specifies that
- *     the JSON representable content of this field type is to be promoted
- *     as if it were specified in the parent struct.
- *     It is the JSON equivalent of Go struct embedding.
- *     A Go embedded field is implicitly JSON embedded unless
- *     an explicit JSON name is specified. The embedded field must be a Go struct
- *     (that does not implement any JSON methods), [jsontext.Value],
- *     map[~string]T, or an unnamed pointer to such types. When marshaling,
- *     embedded fields from a pointer type are omitted if it is nil.
- *     Embedded fields of type [jsontext.Value] and map[~string]T are called
- *     “embedded fallbacks” as they can represent all possible
- *     JSON object members not directly handled by the parent struct.
- *     Only one embedded fallback field may be specified in a struct,
- *     while many non-fallback fields may be specified. This option
- *     must not be specified with any other option (including the JSON name).
- * ```
- * 
- * The "omitzero" and "omitempty" options behave similarly.
- * The former is defined in terms of the Go type system,
- * while the latter in terms of the JSON type system.
- * Consequently they behave differently in some circumstances.
- * For example, only a nil slice or map is omitted under "omitzero", while
- * an empty slice or map is omitted under "omitempty" regardless of nilness.
- * The "omitzero" option is useful for types with a well-defined zero value
- * (e.g., [net/netip.Addr]) or have an IsZero method (e.g., [time.Time.IsZero]).
- * 
- * Every Go struct corresponds to a list of JSON-representable fields
- * which is constructed by performing a breadth-first search over
- * all struct fields (excluding unexported or ignored fields),
- * where the search recursively descends into embedded structs.
- * The set of non-embedded fields in a struct must have unique JSON names.
- * If multiple fields all have the same JSON name, then the one
- * at shallowest depth takes precedence and the other fields at deeper depths
- * are excluded from the list of JSON-representable fields.
- * If multiple fields at the shallowest depth have the same JSON name,
- * but exactly one is explicitly tagged with a JSON name,
- * then that field takes precedence and all others are excluded from the list.
- * This is analogous to Go visibility rules for struct field selection
- * with embedded struct types.
- * 
- * Marshaling or unmarshaling a non-empty struct
- * without any JSON-representable fields results in a [SemanticError],
- * unless the Go struct has a field with an explicit `json` tag,
- * which signals that the type has a valid JSON representation (even if empty).
- * Unexported fields must not have any `json` tags except for `json:"-"`.
- * 
- * # Security Considerations
- * 
- * JSON is frequently used as a data interchange format to communicate
- * between different systems, possibly implemented in different languages.
- * For interoperability and security reasons, it is important that
- * all implementations agree upon the semantic meaning of the data.
- * 
- * [For example, suppose we have two micro-services.]
- * The first service is responsible for authenticating a JSON request,
- * while the second service is responsible for executing the request,
- * assuming that it was authenticated.
- * If an attacker were able to maliciously craft a JSON request such that
- * both services believe that the same request is from different users,
- * it could bypass the authenticator with valid credentials for one user,
- * but maliciously perform an action on behalf of a different user.
- * 
- * According to RFC 8259, there unfortunately exist many JSON texts
- * that are syntactically valid but semantically ambiguous.
- * For example, the standard does not define how to interpret duplicate
- * names within an object.
- * 
- * The v1 [encoding/json] and [encoding/json/v2] packages
- * interpret some inputs in different ways. In particular:
- * 
- * ```
- *   - The standard specifies that JSON must be encoded using UTF-8.
- *     By default, v1 replaces invalid bytes of UTF-8 in JSON strings
- *     with the Unicode replacement character,
- *     while v2 rejects inputs with invalid UTF-8.
- *     To change the default, specify the [jsontext.AllowInvalidUTF8] option.
- *     The replacement of invalid UTF-8 is a form of data corruption
- *     that alters the precise meaning of strings.
- * 
- *   - The standard does not specify a particular behavior when
- *     duplicate names are encountered within a JSON object,
- *     which means that different implementations may behave differently.
- *     By default, v1 allows for the presence of duplicate names,
- *     while v2 rejects duplicate names.
- *     To change the default, specify the [jsontext.AllowDuplicateNames] option.
- *     If allowed, object members are processed in the order they are observed,
- *     meaning that later values will replace or be merged into prior values,
- *     depending on the Go value type.
- * 
- *   - The standard defines a JSON object as an unordered collection of name/value pairs.
- *     While ordering can be observed through the underlying [jsontext] API,
- *     both v1 and v2 generally avoid exposing the ordering.
- *     No application should semantically depend on the order of object members.
- *     Allowing duplicate names is a vector through which ordering of members
- *     can accidentally be observed and depended upon.
- * 
- *   - The standard suggests that JSON object names are typically compared
- *     based on equality of the sequence of Unicode code points,
- *     which implies that comparing names is often case-sensitive.
- *     When unmarshaling a JSON object into a Go struct,
- *     by default, v1 uses a (loose) case-insensitive match on the name,
- *     while v2 uses a (strict) case-sensitive match on the name.
- *     To change the default, specify the [MatchCaseInsensitiveNames] option.
- *     The use of case-insensitive matching provides another vector through
- *     which duplicate names can occur. Allowing case-insensitive matching
- *     means that v1 or v2 might interpret JSON objects differently from most
- *     other JSON implementations (which typically use a case-sensitive match).
- * 
- *   - The standard does not specify a particular behavior when
- *     an unknown name in a JSON object is encountered.
- *     When unmarshaling a JSON object into a Go struct, by default
- *     both v1 and v2 ignore unknown names and their corresponding values.
- *     To change the default, specify the [RejectUnknownMembers] option.
- * 
- *   - The standard suggests that implementations may use a float64
- *     to represent a JSON number. Consequently, large JSON integers
- *     may lose precision when stored as a floating-point type.
- *     Both v1 and v2 correctly preserve precision when marshaling and
- *     unmarshaling a concrete integer type. However, even if v1 and v2
- *     preserve precision for concrete types, other JSON implementations
- *     may not be able to preserve precision for outputs produced by v1 or v2.
- *     The `string` tag option can be used to specify that an integer type
- *     is to be quoted within a JSON string to avoid loss of precision.
- *     Furthermore, v1 and v2 may still lose precision when unmarshaling
- *     into an any interface value, where unmarshal uses a float64
- *     by default to represent a JSON number.
- *     To change the default, specify the [WithUnmarshalers] option
- *     with a custom unmarshaler that pre-populates the interface value
- *     with a concrete Go type that can preserve precision.
- * ```
- * 
- * RFC 8785 specifies a canonical form for any JSON text,
- * which explicitly defines specific behaviors that RFC 8259 leaves undefined.
- * In theory, if a text can successfully [jsontext.Value.Canonicalize]
- * without changing the semantic meaning of the data, then it provides a
- * greater degree of confidence that the data is more secure and interoperable.
- * 
- * The v2 API generally chooses more secure defaults than v1,
- * but care should still be taken with large integers or unknown members.
- * 
- * [Working with JSON]: https://go.dev/doc/tutorial/json
- * [For example, suppose we have two micro-services.]: https://www.youtube.com/watch?v=avilmOcHKHE&t=1057s
- */
-namespace json {
-}
-
-/**
- * Package json implements encoding and decoding of JSON as defined in
- * RFC 7159. The mapping between JSON and Go values is described
- * in the documentation for the Marshal and Unmarshal functions.
- * 
- * See [JSON and Go] for an introduction to this package.
- * 
- * # Security Considerations
- * 
- * See the "Security Considerations" section in [encoding/json/v2].
- * 
- * For historical reasons, the default behavior of v1 [encoding/json]
- * unfortunately operates with less secure defaults.
- * New usages of JSON in Go are encouraged to use [encoding/json/v2] instead.
- * 
- * [JSON and Go]: https://go.dev/blog/json
- */
-/**
- * Migrating to v2
- * 
- * This package (i.e., [encoding/json]) is now formally known as the v1 package
- * since a v2 package now exists at [encoding/json/v2].
- * All the behavior of the v1 package is implemented in terms of
- * the v2 package with the appropriate set of options specified that
- * preserve the historical behavior of v1.
- * 
- * The [jsonv2.Marshal] function is the newer equivalent of v1 [Marshal].
- * The [jsonv2.Unmarshal] function is the newer equivalent of v1 [Unmarshal].
- * The v2 functions have the same calling signature as the v1 equivalent
- * except that they take in variadic [Options] arguments that can be specified
- * to alter the behavior of marshal or unmarshal. Both v1 and v2 generally
- * behave in similar ways, but there are some notable differences.
- * 
- * The following is a list of differences between v1 and v2:
- * 
- * ```
- *   - In v1, JSON object members are unmarshaled into a Go struct using a
- *     case-insensitive name match with the JSON name of the fields.
- *     In contrast, v2 matches fields using an exact, case-sensitive match.
- *     The [jsonv2.MatchCaseInsensitiveNames] and [MatchCaseSensitiveDelimiter]
- *     options control this behavior difference. To explicitly specify a Go struct
- *     field to use a particular name matching scheme, either the `case:ignore`
- *     or the `case:strict` field option can be specified.
- *     Field-specified options take precedence over caller-specified options.
- * 
- *   - In v1, when marshaling a Go struct, a field marked as `omitempty`
- *     is omitted if the field value is an "empty" Go value, which is defined as
- *     false, 0, a nil pointer, a nil interface value, and
- *     any empty array, slice, map, or string. In contrast, v2 redefines
- *     `omitempty` to omit a field if it encodes as an "empty" JSON value,
- *     which is defined as a JSON null, or an empty JSON string, object, or array.
- *     The [OmitEmptyWithLegacySemantics] option controls this behavior difference.
- *     Note that `omitempty` behaves identically in both v1 and v2 for a
- *     Go array, slice, map, or string (assuming no user-defined MarshalJSON method
- *     overrides the default representation). Existing usages of `omitempty` on a
- *     Go bool, number, pointer, or interface value should migrate to specifying
- *     `omitzero` instead (which is identically supported in both v1 and v2).
- * 
- *   - In v1, a Go struct field marked as `string` can be used to quote a
- *     Go string, bool, number, or pointer to such as a JSON string.
- *     In contrast, v2 restricts the `string` option to only quote a value
- *     that would normally be represented as a JSON number,
- *     but also expands support for it to operate with any Go type
- *     that would normally be represented as a JSON number.
- *     The [StringifyWithLegacySemantics] option controls this behavior difference.
- * 
- *   - In v1, a nil Go slice or Go map is marshaled as a JSON null.
- *     In contrast, v2 marshals a nil Go slice or Go map as
- *     an empty JSON array or JSON object, respectively.
- *     The [jsonv2.FormatNilSliceAsNull] and [jsonv2.FormatNilMapAsNull] options
- *     control this behavior difference.
- * 
- *   - In v1, a Go array may be unmarshaled from a JSON array of any length.
- *     In contrast, in v2 a Go array must be unmarshaled from a JSON array
- *     of the same length, otherwise it results in an error.
- *     The [UnmarshalArrayFromAnyLength] option controls this behavior difference.
- * 
- *   - In v1, a Go byte array is represented as a JSON array of JSON numbers.
- *     In contrast, in v2 a Go byte array is represented as a Base64-encoded JSON string.
- *     The [FormatByteArrayAsArray] option controls this behavior difference.
- * 
- *   - In v1, MarshalJSON methods declared on a pointer receiver are only called
- *     if the Go value is addressable. In contrast, in v2 a MarshalJSON method
- *     is always callable regardless of addressability.
- *     The [CallMethodsWithLegacySemantics] option controls this behavior difference.
- * 
- *   - In v1, MarshalJSON and UnmarshalJSON methods are never called for Go map keys.
- *     In contrast, in v2 a MarshalJSON or UnmarshalJSON method is eligible for
- *     being called for Go map keys.
- *     The [CallMethodsWithLegacySemantics] option controls this behavior difference.
- * 
- *   - In v1, a Go map is marshaled in a deterministic order.
- *     In contrast, in v2 a Go map is marshaled in a non-deterministic order.
- *     The [jsonv2.Deterministic] option controls this behavior difference.
- * 
- *   - In v1, JSON strings are encoded with HTML-specific or JavaScript-specific
- *     characters being escaped. In contrast, in v2 JSON strings use the minimal
- *     encoding and only escape if required by the JSON grammar.
- *     The [jsontext.EscapeForHTML] and [jsontext.EscapeForJS] options
- *     control this behavior difference.
- * 
- *   - In v1, bytes of invalid UTF-8 within a string are silently replaced with
- *     the Unicode replacement character. In contrast, in v2 the presence of
- *     invalid UTF-8 results in an error. The [jsontext.AllowInvalidUTF8] option
- *     controls this behavior difference.
- * 
- *   - In v1, a JSON object with duplicate names is permitted.
- *     In contrast, in v2 a JSON object with duplicate names results in an error.
- *     The [jsontext.AllowDuplicateNames] option controls this behavior difference.
- * 
- *   - In v1, when unmarshaling a JSON null into a non-empty Go value it will
- *     inconsistently either zero out the value or do nothing.
- *     In contrast, in v2 unmarshaling a JSON null will consistently and always
- *     zero out the underlying Go value. The [MergeWithLegacySemantics] option
- *     controls this behavior difference.
- * 
- *   - In v1, when unmarshaling a JSON value into a non-zero Go value,
- *     it merges into the original Go value for array elements, slice elements,
- *     struct fields (but not map values),
- *     pointer values, and interface values (only if a non-nil pointer).
- *     In contrast, in v2 unmarshal merges into the Go value
- *     for struct fields, map values, pointer values, and interface values.
- *     In general, the v2 semantic merges when unmarshaling a JSON object,
- *     otherwise it replaces the value. The [MergeWithLegacySemantics] option
- *     controls this behavior difference.
- * 
- *   - In v1, a [time.Duration] is represented as a JSON number containing
- *     the decimal number of nanoseconds. In contrast, in v2 a [time.Duration]
- *     has no default representation and results in a runtime error.
- *     The [FormatDurationAsNano] option controls this behavior difference.
- * 
- *   - In v1, errors are never reported at runtime for Go struct types
- *     that have some form of structural error (e.g., a malformed tag option).
- *     In contrast, v2 reports a runtime error for Go types that are invalid
- *     as they relate to JSON serialization. For example, a Go struct
- *     with only unexported fields cannot be serialized.
- *     The [ReportErrorsWithLegacySemantics] option controls this behavior difference.
- * ```
- * 
- * As mentioned, the entirety of v1 is implemented in terms of v2,
- * where options are implicitly specified to opt into legacy behavior.
- * For example, [Marshal] directly calls [jsonv2.Marshal] with [DefaultOptionsV1].
- * Similarly, [Unmarshal] directly calls [jsonv2.Unmarshal] with [DefaultOptionsV1].
- * The [DefaultOptionsV1] option represents the set of all options that specify
- * default v1 behavior.
- * 
- * For many of the behavior differences, there are Go struct field options
- * that the author of a Go type can specify to control the behavior such that
- * the type is represented identically in JSON under either v1 or v2 semantics.
- * 
- * The availability of [DefaultOptionsV1] and [jsonv2.DefaultOptionsV2],
- * where later options take precedence over former options allows for
- * a gradual migration from v1 to v2. For example:
- * 
- * ```
- *   - jsonv1.Marshal(v)
- *     uses default v1 semantics.
- * 
- *   - jsonv2.Marshal(v, jsonv1.DefaultOptionsV1())
- *     is semantically equivalent to jsonv1.Marshal
- *     and thus uses default v1 semantics.
- * 
- *   - jsonv2.Marshal(v, jsonv1.DefaultOptionsV1(), jsontext.AllowDuplicateNames(false))
- *     uses mostly v1 semantics, but opts into one particular v2-specific behavior.
- * 
- *   - jsonv2.Marshal(v, jsonv1.CallMethodsWithLegacySemantics(true))
- *     uses mostly v2 semantics, but opts into one particular v1-specific behavior.
- * 
- *   - jsonv2.Marshal(v, ..., jsonv2.DefaultOptionsV2())
- *     is semantically equivalent to jsonv2.Marshal since
- *     jsonv2.DefaultOptionsV2 overrides any options specified earlier
- *     and thus uses default v2 semantics.
- * 
- *   - jsonv2.Marshal(v)
- *     uses default v2 semantics.
- * ```
- * 
- * All new usages of "json" in Go should use the v2 package,
- * but the v1 package will forever remain supported.
- * 
- * See the [encoding/json/v2 Migration Guide] for additional detail on migration approaches.
- * 
- * [encoding/json/v2 Migration Guide]: https://go.dev/doc/jsonv2-migration
- */
-namespace json {
- // @ts-ignore
- import jsonv2 = json
- /**
-  * RawMessage is a raw encoded JSON value.
-  * It implements [Marshaler] and [Unmarshaler] and can
-  * be used to delay JSON decoding or precompute a JSON encoding.
-  */
- interface RawMessage extends jsontext.Value{}
-}
-
-/**
- * Package syntax parses regular expressions into parse trees and compiles
- * parse trees into programs. Most clients of regular expressions will use the
- * facilities of package [regexp] (such as [regexp.Compile] and [regexp.Match]) instead of this package.
- * 
- * # Syntax
- * 
- * The regular expression syntax understood by this package when parsing with the [Perl] flag is as follows.
- * Parts of the syntax can be disabled by passing alternate flags to [Parse].
- * 
- * Single characters:
- * 
- * ```
- * 	.              any character, possibly including newline (flag s=true)
- * 	[xyz]          character class
- * 	[^xyz]         negated character class
- * 	\d             Perl character class
- * 	\D             negated Perl character class
- * 	[[:alpha:]]    ASCII character class
- * 	[[:^alpha:]]   negated ASCII character class
- * 	\pN            Unicode character class (one-letter name)
- * 	\p{Greek}      Unicode character class
- * 	\PN            negated Unicode character class (one-letter name)
- * 	\P{Greek}      negated Unicode character class
- * ```
- * 
- * Composites:
- * 
- * ```
- * 	xy             x followed by y
- * 	x|y            x or y (prefer x)
- * ```
- * 
- * Repetitions:
- * 
- * ```
- * 	x*             zero or more x, prefer more
- * 	x+             one or more x, prefer more
- * 	x?             zero or one x, prefer one
- * 	x{n,m}         n or n+1 or ... or m x, prefer more
- * 	x{n,}          n or more x, prefer more
- * 	x{n}           exactly n x
- * 	x*?            zero or more x, prefer fewer
- * 	x+?            one or more x, prefer fewer
- * 	x??            zero or one x, prefer zero
- * 	x{n,m}?        n or n+1 or ... or m x, prefer fewer
- * 	x{n,}?         n or more x, prefer fewer
- * 	x{n}?          exactly n x
- * ```
- * 
- * Implementation restriction: The counting forms x{n,m}, x{n,}, and x{n}
- * reject forms that create a minimum or maximum repetition count above 1000.
- * Unlimited repetitions are not subject to this restriction.
- * 
- * Grouping:
- * 
- * ```
- * 	(re)           numbered capturing group (submatch)
- * 	(?P<name>re)   named & numbered capturing group (submatch)
- * 	(?<name>re)    named & numbered capturing group (submatch)
- * 	(?:re)         non-capturing group
- * 	(?flags)       set flags within current group; non-capturing
- * 	(?flags:re)    set flags during re; non-capturing
- * 
- * 	Flag syntax is xyz (set) or -xyz (clear) or xy-z (set xy, clear z). The flags are:
- * 
- * 	i              case-insensitive (default false)
- * 	m              multi-line mode: ^ and $ match begin/end line in addition to begin/end text (default false)
- * 	s              let . match \n (default false)
- * 	U              ungreedy: swap meaning of x* and x*?, x+ and x+?, etc (default false)
- * ```
- * 
- * Empty strings:
- * 
- * ```
- * 	^              at beginning of text or line (flag m=true)
- * 	$              at end of text (like \z not \Z) or line (flag m=true)
- * 	\A             at beginning of text
- * 	\b             at ASCII word boundary (\w on one side and \W, \A, or \z on the other)
- * 	\B             not at ASCII word boundary
- * 	\z             at end of text
- * ```
- * 
- * Escape sequences:
- * 
- * ```
- * 	\a             bell (== \007)
- * 	\f             form feed (== \014)
- * 	\t             horizontal tab (== \011)
- * 	\n             newline (== \012)
- * 	\r             carriage return (== \015)
- * 	\v             vertical tab character (== \013)
- * 	\*             literal *, for any punctuation character *
- * 	\123           octal character code (up to three digits)
- * 	\x7F           hex character code (exactly two digits)
- * 	\x{10FFFF}     hex character code
- * 	\Q...\E        literal text ... even if ... has punctuation
- * ```
- * 
- * Character class elements:
- * 
- * ```
- * 	x              single character
- * 	A-Z            character range (inclusive)
- * 	\d             Perl character class
- * 	[:foo:]        ASCII character class foo
- * 	\p{Foo}        Unicode character class Foo
- * 	\pF            Unicode character class F (one-letter name)
- * ```
- * 
- * Named character classes as character class elements:
- * 
- * ```
- * 	[\d]           digits (== \d)
- * 	[^\d]          not digits (== \D)
- * 	[\D]           not digits (== \D)
- * 	[^\D]          not not digits (== \d)
- * 	[[:name:]]     named ASCII class inside character class (== [:name:])
- * 	[^[:name:]]    named ASCII class inside negated character class (== [:^name:])
- * 	[\p{Name}]     named Unicode property inside character class (== \p{Name})
- * 	[^\p{Name}]    named Unicode property inside negated character class (== \P{Name})
- * ```
- * 
- * Perl character classes (all ASCII-only):
- * 
- * ```
- * 	\d             digits (== [0-9])
- * 	\D             not digits (== [^0-9])
- * 	\s             whitespace (== [\t\n\f\r ])
- * 	\S             not whitespace (== [^\t\n\f\r ])
- * 	\w             word characters (== [0-9A-Za-z_])
- * 	\W             not word characters (== [^0-9A-Za-z_])
- * ```
- * 
- * ASCII character classes:
- * 
- * ```
- * 	[[:alnum:]]    alphanumeric (== [0-9A-Za-z])
- * 	[[:alpha:]]    alphabetic (== [A-Za-z])
- * 	[[:ascii:]]    ASCII (== [\x00-\x7F])
- * 	[[:blank:]]    blank (== [\t ])
- * 	[[:cntrl:]]    control (== [\x00-\x1F\x7F])
- * 	[[:digit:]]    digits (== [0-9])
- * 	[[:graph:]]    graphical (== [!-~] == [A-Za-z0-9!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])
- * 	[[:lower:]]    lower case (== [a-z])
- * 	[[:print:]]    printable (== [ -~] == [ [:graph:]])
- * 	[[:punct:]]    punctuation (== [!-/:-@[-`{-~])
- * 	[[:space:]]    whitespace (== [\t\n\v\f\r ])
- * 	[[:upper:]]    upper case (== [A-Z])
- * 	[[:word:]]     word characters (== [0-9A-Za-z_])
- * 	[[:xdigit:]]   hex digit (== [0-9A-Fa-f])
- * ```
- * 
- * Unicode character classes are those in [unicode.Categories],
- * [unicode.CategoryAliases], and [unicode.Scripts].
- */
-namespace syntax {
- /**
-  * Flags control the behavior of the parser and record information about regexp context.
-  */
- interface Flags extends Number{}
-}
-
 /**
  * Package bufio implements buffered I/O. It wraps an io.Reader or io.Writer
  * object, creating another object (Reader or Writer) that also implements
@@ -22197,1686 +21695,8 @@ namespace bufio {
   * ReadWriter stores pointers to a [Reader] and a [Writer].
   * It implements [io.ReadWriter].
   */
- type _saSrAVE = Reader&Writer
- interface ReadWriter extends _saSrAVE {
- }
-}
-
-/**
- * Package sql provides a generic interface around SQL (or SQL-like)
- * databases.
- * 
- * The sql package must be used in conjunction with a database driver.
- * See https://golang.org/s/sqldrivers for a list of drivers.
- * 
- * Drivers that do not support context cancellation will not return until
- * after the query is completed.
- * 
- * For usage examples, see the wiki page at
- * https://golang.org/s/sqlwiki.
- */
-namespace sql {
- /**
-  * TxOptions holds the transaction options to be used in [DB.BeginTx].
-  */
- interface TxOptions {
-  /**
-   * Isolation is the transaction isolation level.
-   * If zero, the driver or database's default level is used.
-   */
-  isolation: IsolationLevel
-  readOnly: boolean
- }
- /**
-  * NullString represents a string that may be null.
-  * NullString implements the [Scanner] interface so
-  * it can be used as a scan destination:
-  * 
-  * ```
-  * 	var s NullString
-  * 	err := db.QueryRow("SELECT name FROM foo WHERE id=?", id).Scan(&s)
-  * 	...
-  * 	if s.Valid {
-  * 	   // use s.String
-  * 	} else {
-  * 	   // NULL value
-  * 	}
-  * ```
-  */
- interface NullString {
-  string: string
-  valid: boolean // Valid is true if String is not NULL
- }
- interface NullString {
-  /**
-   * Scan implements the [Scanner] interface.
-   */
-  scan(value: any): void
- }
- interface NullString {
-  /**
-   * Value implements the [driver.Valuer] interface.
-   */
-  value(): any
- }
- /**
-  * DB is a database handle representing a pool of zero or more
-  * underlying connections. It's safe for concurrent use by multiple
-  * goroutines.
-  * 
-  * The sql package creates and frees connections automatically; it
-  * also maintains a free pool of idle connections. If the database has
-  * a concept of per-connection state, such state can be reliably observed
-  * within a transaction ([Tx]) or connection ([Conn]). Once [DB.Begin] is called, the
-  * returned [Tx] is bound to a single connection. Once [Tx.Commit] or
-  * [Tx.Rollback] is called on the transaction, that transaction's
-  * connection is returned to [DB]'s idle connection pool. The pool size
-  * can be controlled with [DB.SetMaxIdleConns].
-  */
- interface DB {
- }
- interface DB {
-  /**
-   * PingContext verifies a connection to the database is still alive,
-   * establishing a connection if necessary.
-   */
-  pingContext(ctx: context.Context): void
- }
- interface DB {
-  /**
-   * Ping verifies a connection to the database is still alive,
-   * establishing a connection if necessary.
-   * 
-   * Ping uses [context.Background] internally; to specify the context, use
-   * [DB.PingContext].
-   */
-  ping(): void
- }
- interface DB {
-  /**
-   * Close closes the database and prevents new queries from starting.
-   * Close then waits for all queries that have started processing on the server
-   * to finish.
-   * 
-   * It is rare to Close a [DB], as the [DB] handle is meant to be
-   * long-lived and shared between many goroutines.
-   */
-  close(): void
- }
- interface DB {
-  /**
-   * SetMaxIdleConns sets the maximum number of connections in the idle
-   * connection pool.
-   * 
-   * If MaxOpenConns is greater than 0 but less than the new MaxIdleConns,
-   * then the new MaxIdleConns will be reduced to match the MaxOpenConns limit.
-   * 
-   * If n <= 0, no idle connections are retained.
-   * 
-   * The default max idle connections is currently 2. This may change in
-   * a future release.
-   */
-  setMaxIdleConns(n: number): void
- }
- interface DB {
-  /**
-   * SetMaxOpenConns sets the maximum number of open connections to the database.
-   * 
-   * If MaxIdleConns is greater than 0 and the new MaxOpenConns is less than
-   * MaxIdleConns, then MaxIdleConns will be reduced to match the new
-   * MaxOpenConns limit.
-   * 
-   * If n <= 0, then there is no limit on the number of open connections.
-   * The default is 0 (unlimited).
-   */
-  setMaxOpenConns(n: number): void
- }
- interface DB {
-  /**
-   * SetConnMaxLifetime sets the maximum amount of time a connection may be reused.
-   * 
-   * Expired connections may be closed lazily before reuse.
-   * 
-   * If d <= 0, connections are not closed due to a connection's age.
-   */
-  setConnMaxLifetime(d: time.Duration): void
- }
- interface DB {
-  /**
-   * SetConnMaxIdleTime sets the maximum amount of time a connection may be idle.
-   * 
-   * Expired connections may be closed lazily before reuse.
-   * 
-   * If d <= 0, connections are not closed due to a connection's idle time.
-   */
-  setConnMaxIdleTime(d: time.Duration): void
- }
- interface DB {
-  /**
-   * Stats returns database statistics.
-   */
-  stats(): DBStats
- }
- interface DB {
-  /**
-   * PrepareContext creates a prepared statement for later queries or executions.
-   * Multiple queries or executions may be run concurrently from the
-   * returned statement.
-   * The caller must call the statement's [*Stmt.Close] method
-   * when the statement is no longer needed.
-   * 
-   * The provided context is used for the preparation of the statement, not for the
-   * execution of the statement.
-   */
-  prepareContext(ctx: context.Context, query: string): (Stmt)
- }
- interface DB {
-  /**
-   * Prepare creates a prepared statement for later queries or executions.
-   * Multiple queries or executions may be run concurrently from the
-   * returned statement.
-   * The caller must call the statement's [*Stmt.Close] method
-   * when the statement is no longer needed.
-   * 
-   * Prepare uses [context.Background] internally; to specify the context, use
-   * [DB.PrepareContext].
-   */
-  prepare(query: string): (Stmt)
- }
- interface DB {
-  /**
-   * ExecContext executes a query without returning any rows.
-   * The args are for any placeholder parameters in the query.
-   */
-  execContext(ctx: context.Context, query: string, ...args: any[]): Result
- }
- interface DB {
-  /**
-   * Exec executes a query without returning any rows.
-   * The args are for any placeholder parameters in the query.
-   * 
-   * Exec uses [context.Background] internally; to specify the context, use
-   * [DB.ExecContext].
-   */
-  exec(query: string, ...args: any[]): Result
- }
- interface DB {
-  /**
-   * QueryContext executes a query that returns rows, typically a SELECT.
-   * The args are for any placeholder parameters in the query.
-   */
-  queryContext(ctx: context.Context, query: string, ...args: any[]): (Rows)
- }
- interface DB {
-  /**
-   * Query executes a query that returns rows, typically a SELECT.
-   * The args are for any placeholder parameters in the query.
-   * 
-   * Query uses [context.Background] internally; to specify the context, use
-   * [DB.QueryContext].
-   */
-  query(query: string, ...args: any[]): (Rows)
- }
- interface DB {
-  /**
-   * QueryRowContext executes a query that is expected to return at most one row.
-   * QueryRowContext always returns a non-nil value. Errors are deferred until
-   * [Row]'s Scan method is called.
-   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
-   * Otherwise, [*Row.Scan] scans the first selected row and discards
-   * the rest.
-   */
-  queryRowContext(ctx: context.Context, query: string, ...args: any[]): (Row)
- }
- interface DB {
-  /**
-   * QueryRow executes a query that is expected to return at most one row.
-   * QueryRow always returns a non-nil value. Errors are deferred until
-   * [Row]'s Scan method is called.
-   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
-   * Otherwise, [*Row.Scan] scans the first selected row and discards
-   * the rest.
-   * 
-   * QueryRow uses [context.Background] internally; to specify the context, use
-   * [DB.QueryRowContext].
-   */
-  queryRow(query: string, ...args: any[]): (Row)
- }
- interface DB {
-  /**
-   * BeginTx starts a transaction.
-   * 
-   * The provided context is used until the transaction is committed or rolled back.
-   * If the context is canceled, the sql package will roll back
-   * the transaction. [Tx.Commit] will return an error if the context provided to
-   * BeginTx is canceled.
-   * 
-   * The provided [TxOptions] is optional and may be nil if defaults should be used.
-   * If a non-default isolation level is used that the driver doesn't support,
-   * an error will be returned.
-   */
-  beginTx(ctx: context.Context, opts: TxOptions): (Tx)
- }
- interface DB {
-  /**
-   * Begin starts a transaction. The default isolation level is dependent on
-   * the driver.
-   * 
-   * Begin uses [context.Background] internally; to specify the context, use
-   * [DB.BeginTx].
-   */
-  begin(): (Tx)
- }
- interface DB {
-  /**
-   * Driver returns the database's underlying driver.
-   */
-  driver(): any
- }
- interface DB {
-  /**
-   * Conn returns a single connection by either opening a new connection
-   * or returning an existing connection from the connection pool. Conn will
-   * block until either a connection is returned or ctx is canceled.
-   * Queries run on the same Conn will be run in the same database session.
-   * 
-   * Every Conn must be returned to the database pool after use by
-   * calling [Conn.Close].
-   */
-  conn(ctx: context.Context): (Conn)
- }
- /**
-  * Tx is an in-progress database transaction.
-  * 
-  * A transaction must end with a call to [Tx.Commit] or [Tx.Rollback].
-  * 
-  * After a call to [Tx.Commit] or [Tx.Rollback], all operations on the
-  * transaction fail with [ErrTxDone].
-  * 
-  * The statements prepared for a transaction by calling
-  * the transaction's [Tx.Prepare] or [Tx.Stmt] methods are closed
-  * by the call to [Tx.Commit] or [Tx.Rollback].
-  */
- interface Tx {
- }
- interface Tx {
-  /**
-   * Commit commits the transaction.
-   */
-  commit(): void
- }
- interface Tx {
-  /**
-   * Rollback aborts the transaction.
-   */
-  rollback(): void
- }
- interface Tx {
-  /**
-   * PrepareContext creates a prepared statement for use within a transaction.
-   * 
-   * The returned statement operates within the transaction and will be closed
-   * when the transaction has been committed or rolled back.
-   * 
-   * To use an existing prepared statement on this transaction, see [Tx.Stmt].
-   * 
-   * The provided context will be used for the preparation of the context, not
-   * for the execution of the returned statement. The returned statement
-   * will run in the transaction context.
-   */
-  prepareContext(ctx: context.Context, query: string): (Stmt)
- }
- interface Tx {
-  /**
-   * Prepare creates a prepared statement for use within a transaction.
-   * 
-   * The returned statement operates within the transaction and will be closed
-   * when the transaction has been committed or rolled back.
-   * 
-   * To use an existing prepared statement on this transaction, see [Tx.Stmt].
-   * 
-   * Prepare uses [context.Background] internally; to specify the context, use
-   * [Tx.PrepareContext].
-   */
-  prepare(query: string): (Stmt)
- }
- interface Tx {
-  /**
-   * StmtContext returns a transaction-specific prepared statement from
-   * an existing statement.
-   * 
-   * Example:
-   * 
-   * ```
-   * 	updateMoney, err := db.Prepare("UPDATE balance SET money=money+? WHERE id=?")
-   * 	...
-   * 	tx, err := db.Begin()
-   * 	...
-   * 	res, err := tx.StmtContext(ctx, updateMoney).Exec(123.45, 98293203)
-   * ```
-   * 
-   * The provided context is used for the preparation of the statement, not for the
-   * execution of the statement.
-   * 
-   * The returned statement operates within the transaction and will be closed
-   * when the transaction has been committed or rolled back.
-   */
-  stmtContext(ctx: context.Context, stmt: Stmt): (Stmt)
- }
- interface Tx {
-  /**
-   * Stmt returns a transaction-specific prepared statement from
-   * an existing statement.
-   * 
-   * Example:
-   * 
-   * ```
-   * 	updateMoney, err := db.Prepare("UPDATE balance SET money=money+? WHERE id=?")
-   * 	...
-   * 	tx, err := db.Begin()
-   * 	...
-   * 	res, err := tx.Stmt(updateMoney).Exec(123.45, 98293203)
-   * ```
-   * 
-   * The returned statement operates within the transaction and will be closed
-   * when the transaction has been committed or rolled back.
-   * 
-   * Stmt uses [context.Background] internally; to specify the context, use
-   * [Tx.StmtContext].
-   */
-  stmt(stmt: Stmt): (Stmt)
- }
- interface Tx {
-  /**
-   * ExecContext executes a query that doesn't return rows.
-   * For example: an INSERT and UPDATE.
-   */
-  execContext(ctx: context.Context, query: string, ...args: any[]): Result
- }
- interface Tx {
-  /**
-   * Exec executes a query that doesn't return rows.
-   * For example: an INSERT and UPDATE.
-   * 
-   * Exec uses [context.Background] internally; to specify the context, use
-   * [Tx.ExecContext].
-   */
-  exec(query: string, ...args: any[]): Result
- }
- interface Tx {
-  /**
-   * QueryContext executes a query that returns rows, typically a SELECT.
-   */
-  queryContext(ctx: context.Context, query: string, ...args: any[]): (Rows)
- }
- interface Tx {
-  /**
-   * Query executes a query that returns rows, typically a SELECT.
-   * 
-   * Query uses [context.Background] internally; to specify the context, use
-   * [Tx.QueryContext].
-   */
-  query(query: string, ...args: any[]): (Rows)
- }
- interface Tx {
-  /**
-   * QueryRowContext executes a query that is expected to return at most one row.
-   * QueryRowContext always returns a non-nil value. Errors are deferred until
-   * [Row]'s Scan method is called.
-   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
-   * Otherwise, the [*Row.Scan] scans the first selected row and discards
-   * the rest.
-   */
-  queryRowContext(ctx: context.Context, query: string, ...args: any[]): (Row)
- }
- interface Tx {
-  /**
-   * QueryRow executes a query that is expected to return at most one row.
-   * QueryRow always returns a non-nil value. Errors are deferred until
-   * [Row]'s Scan method is called.
-   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
-   * Otherwise, the [*Row.Scan] scans the first selected row and discards
-   * the rest.
-   * 
-   * QueryRow uses [context.Background] internally; to specify the context, use
-   * [Tx.QueryRowContext].
-   */
-  queryRow(query: string, ...args: any[]): (Row)
- }
- /**
-  * Stmt is a prepared statement.
-  * A Stmt is safe for concurrent use by multiple goroutines.
-  * 
-  * If a Stmt is prepared on a [Tx] or [Conn], it will be bound to a single
-  * underlying connection forever. If the [Tx] or [Conn] closes, the Stmt will
-  * become unusable and all operations will return an error.
-  * If a Stmt is prepared on a [DB], it will remain usable for the lifetime of the
-  * [DB]. When the Stmt needs to execute on a new underlying connection, it will
-  * prepare itself on the new connection automatically.
-  */
- interface Stmt {
- }
- interface Stmt {
-  /**
-   * ExecContext executes a prepared statement with the given arguments and
-   * returns a [Result] summarizing the effect of the statement.
-   */
-  execContext(ctx: context.Context, ...args: any[]): Result
- }
- interface Stmt {
-  /**
-   * Exec executes a prepared statement with the given arguments and
-   * returns a [Result] summarizing the effect of the statement.
-   * 
-   * Exec uses [context.Background] internally; to specify the context, use
-   * [Stmt.ExecContext].
-   */
-  exec(...args: any[]): Result
- }
- interface Stmt {
-  /**
-   * QueryContext executes a prepared query statement with the given arguments
-   * and returns the query results as a [*Rows].
-   */
-  queryContext(ctx: context.Context, ...args: any[]): (Rows)
- }
- interface Stmt {
-  /**
-   * Query executes a prepared query statement with the given arguments
-   * and returns the query results as a *Rows.
-   * 
-   * Query uses [context.Background] internally; to specify the context, use
-   * [Stmt.QueryContext].
-   */
-  query(...args: any[]): (Rows)
- }
- interface Stmt {
-  /**
-   * QueryRowContext executes a prepared query statement with the given arguments.
-   * If an error occurs during the execution of the statement, that error will
-   * be returned by a call to Scan on the returned [*Row], which is always non-nil.
-   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
-   * Otherwise, the [*Row.Scan] scans the first selected row and discards
-   * the rest.
-   */
-  queryRowContext(ctx: context.Context, ...args: any[]): (Row)
- }
- interface Stmt {
-  /**
-   * QueryRow executes a prepared query statement with the given arguments.
-   * If an error occurs during the execution of the statement, that error will
-   * be returned by a call to Scan on the returned [*Row], which is always non-nil.
-   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
-   * Otherwise, the [*Row.Scan] scans the first selected row and discards
-   * the rest.
-   * 
-   * Example usage:
-   * 
-   * ```
-   * 	var name string
-   * 	err := nameByUseridStmt.QueryRow(id).Scan(&name)
-   * ```
-   * 
-   * QueryRow uses [context.Background] internally; to specify the context, use
-   * [Stmt.QueryRowContext].
-   */
-  queryRow(...args: any[]): (Row)
- }
- interface Stmt {
-  /**
-   * Close closes the statement.
-   */
-  close(): void
- }
- /**
-  * Rows is the result of a query. Its cursor starts before the first row
-  * of the result set. Use [Rows.Next] to advance from row to row.
-  */
- interface Rows {
- }
- interface Rows {
-  /**
-   * Next prepares the next result row for reading with the [Rows.Scan] method. It
-   * returns true on success, or false if there is no next result row or an error
-   * happened while preparing it. [Rows.Err] should be consulted to distinguish between
-   * the two cases.
-   * 
-   * Every call to [Rows.Scan], even the first one, must be preceded by a call to [Rows.Next].
-   */
-  next(): boolean
- }
- interface Rows {
-  /**
-   * NextResultSet prepares the next result set for reading. It reports whether
-   * there is further result sets, or false if there is no further result set
-   * or if there is an error advancing to it. The [Rows.Err] method should be consulted
-   * to distinguish between the two cases.
-   * 
-   * After calling NextResultSet, the [Rows.Next] method should always be called before
-   * scanning. If there are further result sets they may not have rows in the result
-   * set.
-   */
-  nextResultSet(): boolean
- }
- interface Rows {
-  /**
-   * Err returns the error, if any, that was encountered during iteration.
-   * Err may be called after an explicit or implicit [Rows.Close].
-   */
-  err(): void
- }
- interface Rows {
-  /**
-   * Columns returns the column names.
-   * Columns returns an error if the rows are closed.
-   */
-  columns(): Array<string>
- }
- interface Rows {
-  /**
-   * ColumnTypes returns column information such as column type, length,
-   * and nullable. Some information may not be available from some drivers.
-   */
-  columnTypes(): Array<(ColumnType | undefined)>
- }
- interface Rows {
-  /**
-   * Scan copies the columns in the current row into the values pointed
-   * at by dest. The number of values in dest must be the same as the
-   * number of columns in [Rows].
-   * 
-   * Scan converts columns read from the database into the following
-   * common Go types and special types provided by the sql package:
-   * 
-   * ```
-   * 	*string
-   * 	*[]byte
-   * 	*int, *int8, *int16, *int32, *int64
-   * 	*uint, *uint8, *uint16, *uint32, *uint64
-   * 	*bool
-   * 	*float32, *float64
-   * 	*any
-   * 	*RawBytes
-   * 	*Rows (cursor value)
-   * 	*time.Time
-   * 	*uuid.UUID
-   * 	any type implementing Scanner (see Scanner docs)
-   * ```
-   * 
-   * In the most simple case, if the type of the value from the source
-   * column is an integer, bool or string type T and dest is of type *T,
-   * Scan simply assigns the value through the pointer.
-   * 
-   * Scan also converts between string and numeric types, as long as no
-   * information would be lost. While Scan stringifies all numbers
-   * scanned from numeric database columns into *string, scans into
-   * numeric types are checked for overflow. For example, a float64 with
-   * value 300 or a string with value "300" can scan into a uint16, but
-   * not into a uint8, though float64(255) or "255" can scan into a
-   * uint8. One exception is that scans of some float64 numbers to
-   * strings may lose information when stringifying. In general, scan
-   * floating point columns into *float64.
-   * 
-   * If a dest argument has type *[]byte, Scan saves in that argument a
-   * copy of the corresponding data. The copy is owned by the caller and
-   * can be modified and held indefinitely. The copy can be avoided by
-   * using an argument of type [*RawBytes] instead; see the documentation
-   * for [RawBytes] for restrictions on its use.
-   * 
-   * If an argument has type *any, Scan copies the value
-   * provided by the underlying driver without conversion. When scanning
-   * from a source value of type []byte to *interface{}, a copy of the
-   * slice is made and the caller owns the result.
-   * 
-   * Source values of type [time.Time] may be scanned into values of type
-   * *time.Time, *interface{}, *string, or *[]byte. When converting to
-   * the latter two, [time.RFC3339Nano] is used.
-   * 
-   * Source values of type string and byte may be scanned into
-   * values of type [*uuid.UUID]. The source may contain the string
-   * representation of a UUID, or a 16-byte []byte.
-   * 
-   * Source values of type bool may be scanned into types *bool,
-   * *interface{}, *string, *[]byte, or [*RawBytes].
-   * 
-   * For scanning into *bool, the source may be true, false, 1, 0, or
-   * string inputs parseable by [strconv.ParseBool].
-   * 
-   * Scan can also convert a cursor returned from a query, such as
-   * "select cursor(select * from my_table) from dual", into a
-   * [*Rows] value that can itself be scanned from. The parent
-   * select query will close any cursor [*Rows] if the parent [*Rows] is closed.
-   * 
-   * If any of the first arguments implementing [Scanner] returns an error,
-   * that error will be wrapped in the returned error.
-   */
-  scan(...dest: any[]): void
- }
- interface Rows {
-  /**
-   * Close closes the [Rows], preventing further enumeration. If [Rows.Next] is called
-   * and returns false and there are no further result sets,
-   * the [Rows] are closed automatically and it will suffice to check the
-   * result of [Rows.Err]. Close is idempotent and does not affect the result of [Rows.Err].
-   */
-  close(): void
- }
- /**
-  * A Result summarizes an executed SQL command.
-  */
- interface Result {
-  [key:string]: any;
-  /**
-   * LastInsertId returns the integer generated by the database
-   * in response to a command. Typically this will be from an
-   * "auto increment" column when inserting a new row. Not all
-   * databases support this feature, and the syntax of such
-   * statements varies.
-   */
-  lastInsertId(): number
-  /**
-   * RowsAffected returns the number of rows affected by an
-   * update, insert, or delete. Not every database or database
-   * driver may support this.
-   */
-  rowsAffected(): number
- }
-}
-
-namespace store {
- /**
-  * Store defines a concurrent safe in memory key-value data store.
-  */
- interface Store<K,T> {
- }
- interface Store<K, T> {
-  /**
-   * Reset clears the store and replaces the store data with a
-   * shallow copy of the provided newData.
-   */
-  reset(newData: _TygojaDict): void
- }
- interface Store<K, T> {
-  /**
-   * Length returns the current number of elements in the store.
-   */
-  length(): number
- }
- interface Store<K, T> {
-  /**
-   * RemoveAll removes all the existing store entries.
-   */
-  removeAll(): void
- }
- interface Store<K, T> {
-  /**
-   * Remove removes a single entry from the store.
-   * 
-   * Remove does nothing if key doesn't exist in the store.
-   */
-  remove(key: K): void
- }
- interface Store<K, T> {
-  /**
-   * Has checks if element with the specified key exist or not.
-   */
-  has(key: K): boolean
- }
- interface Store<K, T> {
-  /**
-   * Get returns a single element value from the store.
-   * 
-   * If key is not set, the zero T value is returned.
-   */
-  get(key: K): T
- }
- interface Store<K, T> {
-  /**
-   * GetOk is similar to Get but returns also a boolean indicating whether the key exists or not.
-   */
-  getOk(key: K): [T, boolean]
- }
- interface Store<K, T> {
-  /**
-   * GetAll returns a shallow copy of the current store data.
-   */
-  getAll(): _TygojaDict
- }
- interface Store<K, T> {
-  /**
-   * Keys returns a slice with all of the store keys.
-   */
-  keys(): Array<K>
- }
- interface Store<K, T> {
-  /**
-   * Values returns a slice with all of the store values.
-   */
-  values(): Array<T>
- }
- interface Store<K, T> {
-  /**
-   * Set sets (or overwrite if already exists) a new value for key.
-   */
-  set(key: K, value: T): void
- }
- interface Store<K, T> {
-  /**
-   * SetFunc sets (or overwrite if already exists) a new value resolved
-   * from the function callback for the provided key.
-   * 
-   * The function callback receives as argument the old store element value (if exists).
-   * If there is no old store element, the argument will be the T zero value.
-   * 
-   * Example:
-   * 
-   * ```
-   * 	s := store.New[string, int](nil)
-   * 	s.SetFunc("count", func(old int) int {
-   * 	    return old + 1
-   * 	})
-   * ```
-   */
-  setFunc(key: K, fn: (old: T) => T): void
- }
- interface Store<K, T> {
-  /**
-   * GetOrSet retrieves a single existing value for the provided key
-   * or stores a new one if it doesn't exist.
-   */
-  getOrSet(key: K, setFunc: () => T): T
- }
- interface Store<K, T> {
-  /**
-   * SetIfLessThanLimit sets (or overwrite if already exist) a new value for key.
-   * 
-   * This method is similar to Set() but **it will skip adding new elements**
-   * to the store if the store length has reached the specified limit.
-   * false is returned if maxAllowedElements limit is reached.
-   */
-  setIfLessThanLimit(key: K, value: T, maxAllowedElements: number): boolean
- }
- interface Store<K, T> {
-  /**
-   * UnmarshalJSON implements [json.Unmarshaler] and imports the
-   * provided JSON data into the store.
-   * 
-   * The store entries that match with the ones from the data will be overwritten with the new value.
-   */
-  unmarshalJSON(data: string|Array<number>): void
- }
- interface Store<K, T> {
-  /**
-   * MarshalJSON implements [json.Marshaler] and export the current
-   * store data into valid JSON.
-   */
-  marshalJSON(): string|Array<number>
- }
-}
-
-/**
- * Package jwt is a Go implementation of JSON Web Tokens: http://self-issued.info/docs/draft-jones-json-web-token.html
- * 
- * See README.md for more info.
- */
-namespace jwt {
- /**
-  * MapClaims is a claims type that uses the map[string]any for JSON
-  * decoding. This is the default claims type if you don't supply one
-  */
- interface MapClaims extends _TygojaDict{}
- interface MapClaims {
-  /**
-   * GetExpirationTime implements the Claims interface.
-   */
-  getExpirationTime(): (NumericDate)
- }
- interface MapClaims {
-  /**
-   * GetNotBefore implements the Claims interface.
-   */
-  getNotBefore(): (NumericDate)
- }
- interface MapClaims {
-  /**
-   * GetIssuedAt implements the Claims interface.
-   */
-  getIssuedAt(): (NumericDate)
- }
- interface MapClaims {
-  /**
-   * GetAudience implements the Claims interface.
-   */
-  getAudience(): ClaimStrings
- }
- interface MapClaims {
-  /**
-   * GetIssuer implements the Claims interface.
-   */
-  getIssuer(): string
- }
- interface MapClaims {
-  /**
-   * GetSubject implements the Claims interface.
-   */
-  getSubject(): string
- }
-}
-
-/**
- * Package slog provides structured logging,
- * in which log records include a message,
- * a severity level, and various other attributes
- * expressed as key-value pairs.
- * 
- * It defines a type, [Logger],
- * which provides several methods (such as [Logger.Info] and [Logger.Error])
- * for reporting events of interest.
- * 
- * Each Logger is associated with a [Handler].
- * A Logger output method creates a [Record] from the method arguments
- * and passes it to the Handler, which decides how to handle it.
- * There is a default Logger accessible through top-level functions
- * (such as [Info] and [Error]) that call the corresponding Logger methods.
- * 
- * A log record consists of a time, a level, a message, and a set of key-value
- * pairs, where the keys are strings and the values may be of any type.
- * As an example,
- * 
- * ```
- * 	slog.Info("hello", "count", 3)
- * ```
- * 
- * creates a record containing the time of the call,
- * a level of Info, the message "hello", and a single
- * pair with key "count" and value 3.
- * 
- * The [Info] top-level function calls the [Logger.Info] method on the default Logger.
- * In addition to [Logger.Info], there are methods for Debug, Warn and Error levels.
- * Besides these convenience methods for common levels,
- * there is also a [Logger.Log] method which takes the level as an argument.
- * Each of these methods has a corresponding top-level function that uses the
- * default logger.
- * 
- * The default handler formats the log record's message, time, level, and attributes
- * as a string and passes it to the [log] package.
- * 
- * ```
- * 	2022/11/08 15:28:26 INFO hello count=3
- * ```
- * 
- * For more control over the output format, create a logger with a different handler.
- * This statement uses [New] to create a new logger with a [TextHandler]
- * that writes structured records in text form to standard error:
- * 
- * ```
- * 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
- * ```
- * 
- * [TextHandler] output is a sequence of key=value pairs, easily and unambiguously
- * parsed by machine. This statement:
- * 
- * ```
- * 	logger.Info("hello", "count", 3)
- * ```
- * 
- * produces this output:
- * 
- * ```
- * 	time=2022-11-08T15:28:26.000-05:00 level=INFO msg=hello count=3
- * ```
- * 
- * The package also provides [JSONHandler], whose output is line-delimited JSON:
- * 
- * ```
- * 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
- * 	logger.Info("hello", "count", 3)
- * ```
- * 
- * produces this output:
- * 
- * ```
- * 	{"time":"2022-11-08T15:28:26.000000000-05:00","level":"INFO","msg":"hello","count":3}
- * ```
- * 
- * Both [TextHandler] and [JSONHandler] can be configured with [HandlerOptions].
- * There are options for setting the minimum level (see Levels, below),
- * displaying the source file and line of the log call, and
- * modifying attributes before they are logged.
- * 
- * Setting a logger as the default with
- * 
- * ```
- * 	slog.SetDefault(logger)
- * ```
- * 
- * will cause the top-level functions like [Info] to use it.
- * [SetDefault] also updates the default logger used by the [log] package,
- * so that existing applications that use [log.Printf] and related functions
- * will send log records to the logger's handler without needing to be rewritten.
- * 
- * Some attributes are common to many log calls.
- * For example, you may wish to include the URL or trace identifier of a server request
- * with all log events arising from the request.
- * Rather than repeat the attribute with every log call, you can use [Logger.With]
- * to construct a new Logger containing the attributes:
- * 
- * ```
- * 	logger2 := logger.With("url", r.URL)
- * ```
- * 
- * The arguments to With are the same key-value pairs used in [Logger.Info].
- * The result is a new Logger with the same handler as the original, but additional
- * attributes that will appear in the output of every call.
- * 
- * # Levels
- * 
- * A [Level] is an integer representing the importance or severity of a log event.
- * The higher the level, the more severe the event.
- * This package defines constants for the most common levels,
- * but any int can be used as a level.
- * 
- * In an application, you may wish to log messages only at a certain level or greater.
- * One common configuration is to log messages at Info or higher levels,
- * suppressing debug logging until it is needed.
- * The built-in handlers can be configured with the minimum level to output by
- * setting [HandlerOptions.Level].
- * The program's `main` function typically does this.
- * The default value is LevelInfo.
- * 
- * Setting the [HandlerOptions.Level] field to a [Level] value
- * fixes the handler's minimum level throughout its lifetime.
- * Setting it to a [LevelVar] allows the level to be varied dynamically.
- * A LevelVar holds a Level and is safe to read or write from multiple
- * goroutines.
- * To vary the level dynamically for an entire program, first initialize
- * a global LevelVar:
- * 
- * ```
- * 	var programLevel = new(slog.LevelVar) // Info by default
- * ```
- * 
- * Then use the LevelVar to construct a handler, and make it the default:
- * 
- * ```
- * 	h := slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: programLevel})
- * 	slog.SetDefault(slog.New(h))
- * ```
- * 
- * Now the program can change its logging level with a single statement:
- * 
- * ```
- * 	programLevel.Set(slog.LevelDebug)
- * ```
- * 
- * # Groups
- * 
- * Attributes can be collected into groups.
- * A group has a name that is used to qualify the names of its attributes.
- * How this qualification is displayed depends on the handler.
- * [TextHandler] separates the group and attribute names with a dot.
- * [JSONHandler] treats each group as a separate JSON object, with the group name as the key.
- * 
- * Use [Group] to create a Group attribute from a name and a list of key-value pairs:
- * 
- * ```
- * 	slog.Group("request",
- * 	    "method", r.Method,
- * 	    "url", r.URL)
- * ```
- * 
- * TextHandler would display this group as
- * 
- * ```
- * 	request.method=GET request.url=http://example.com
- * ```
- * 
- * JSONHandler would display it as
- * 
- * ```
- * 	"request":{"method":"GET","url":"http://example.com"}
- * ```
- * 
- * Use [Logger.WithGroup] to qualify all of a Logger's output
- * with a group name. Calling WithGroup on a Logger results in a
- * new Logger with the same Handler as the original, but with all
- * its attributes qualified by the group name.
- * 
- * This can help prevent duplicate attribute keys in large systems,
- * where subsystems might use the same keys.
- * Pass each subsystem a different Logger with its own group name so that
- * potential duplicates are qualified:
- * 
- * ```
- * 	logger := slog.Default().With("id", systemID)
- * 	parserLogger := logger.WithGroup("parser")
- * 	parseInput(input, parserLogger)
- * ```
- * 
- * When parseInput logs with parserLogger, its keys will be qualified with "parser",
- * so even if it uses the common key "id", the log line will have distinct keys.
- * 
- * # Contexts
- * 
- * Some handlers may wish to include information from the [context.Context] that is
- * available at the call site. One example of such information
- * is the identifier for the current span when tracing is enabled.
- * 
- * The [Logger.Log] and [Logger.LogAttrs] methods take a context as a first
- * argument, as do their corresponding top-level functions.
- * 
- * Although the convenience methods on Logger (Info and so on) and the
- * corresponding top-level functions do not take a context, the alternatives ending
- * in "Context" do. For example,
- * 
- * ```
- * 	slog.InfoContext(ctx, "message")
- * ```
- * 
- * It is recommended to pass a context to an output method if one is available.
- * 
- * # Attrs and Values
- * 
- * An [Attr] is a key-value pair. The Logger output methods accept Attrs as well as
- * alternating keys and values. The statement
- * 
- * ```
- * 	slog.Info("hello", slog.Int("count", 3))
- * ```
- * 
- * behaves the same as
- * 
- * ```
- * 	slog.Info("hello", "count", 3)
- * ```
- * 
- * There are convenience constructors for [Attr] such as [Int], [String], and [Bool]
- * for common types, as well as the function [Any] for constructing Attrs of any
- * type.
- * 
- * The value part of an Attr is a type called [Value].
- * Like an [any], a Value can hold any Go value,
- * but it can represent typical values, including all numbers and strings,
- * without an allocation.
- * 
- * For the most efficient log output, use [Logger.LogAttrs].
- * It is similar to [Logger.Log] but accepts only Attrs, not alternating
- * keys and values; this allows it, too, to avoid allocation.
- * 
- * The call
- * 
- * ```
- * 	logger.LogAttrs(ctx, slog.LevelInfo, "hello", slog.Int("count", 3))
- * ```
- * 
- * is the most efficient way to achieve the same output as
- * 
- * ```
- * 	slog.InfoContext(ctx, "hello", "count", 3)
- * ```
- * 
- * # Customizing a type's logging behavior
- * 
- * If a type implements the [LogValuer] interface, the [Value] returned from its LogValue
- * method is used for logging. You can use this to control how values of the type
- * appear in logs. For example, you can redact secret information like passwords,
- * or gather a struct's fields in a Group. See the examples under [LogValuer] for
- * details.
- * 
- * A LogValue method may return a Value that itself implements [LogValuer]. The [Value.Resolve]
- * method handles these cases carefully, avoiding infinite loops and unbounded recursion.
- * Handler authors and others may wish to use [Value.Resolve] instead of calling LogValue directly.
- * 
- * # Wrapping output methods
- * 
- * The logger functions use reflection over the call stack to find the file name
- * and line number of the logging call within the application. This can produce
- * incorrect source information for functions that wrap slog. For instance, if you
- * define this function in file mylog.go:
- * 
- * ```
- * 	func Infof(logger *slog.Logger, format string, args ...any) {
- * 	    logger.Info(fmt.Sprintf(format, args...))
- * 	}
- * ```
- * 
- * and you call it like this in main.go:
- * 
- * ```
- * 	Infof(slog.Default(), "hello, %s", "world")
- * ```
- * 
- * then slog will report the source file as mylog.go, not main.go.
- * 
- * A correct implementation of Infof will obtain the source location
- * (pc) and pass it to NewRecord.
- * The Infof function in the package-level example called "wrapping"
- * demonstrates how to do this.
- * 
- * # Working with Records
- * 
- * Sometimes a Handler will need to modify a Record
- * before passing it on to another Handler or backend.
- * A Record contains a mixture of simple public fields (e.g. Time, Level, Message)
- * and hidden fields that refer to state (such as attributes) indirectly. This
- * means that modifying a simple copy of a Record (e.g. by calling
- * [Record.Add] or [Record.AddAttrs] to add attributes)
- * may have unexpected effects on the original.
- * Before modifying a Record, use [Record.Clone] to
- * create a copy that shares no state with the original,
- * or create a new Record with [NewRecord]
- * and build up its Attrs by traversing the old ones with [Record.Attrs].
- * 
- * # Performance considerations
- * 
- * If profiling your application demonstrates that logging is taking significant time,
- * the following suggestions may help.
- * 
- * If many log lines have a common attribute, use [Logger.With] to create a Logger with
- * that attribute. The built-in handlers will format that attribute only once, at the
- * call to [Logger.With]. The [Handler] interface is designed to allow that optimization,
- * and a well-written Handler should take advantage of it.
- * 
- * The arguments to a log call are always evaluated, even if the log event is discarded.
- * If possible, defer computation so that it happens only if the value is actually logged.
- * For example, consider the call
- * 
- * ```
- * 	slog.Info("starting request", "url", r.URL.String())  // may compute String unnecessarily
- * ```
- * 
- * The URL.String method will be called even if the logger discards Info-level events.
- * Instead, pass the URL directly:
- * 
- * ```
- * 	slog.Info("starting request", "url", &r.URL) // calls URL.String only if needed
- * ```
- * 
- * The built-in [TextHandler] will call its String method, but only
- * if the log event is enabled.
- * Avoiding the call to String also preserves the structure of the underlying value.
- * For example [JSONHandler] emits the components of the parsed URL as a JSON object.
- * If you want to avoid eagerly paying the cost of the String call
- * without causing the handler to potentially inspect the structure of the value,
- * wrap the value in a fmt.Stringer implementation that hides its Marshal methods.
- * 
- * You can also use the [LogValuer] interface to avoid unnecessary work in disabled log
- * calls. Say you need to log some expensive value:
- * 
- * ```
- * 	slog.Debug("frobbing", "value", computeExpensiveValue(arg))
- * ```
- * 
- * Even if this line is disabled, computeExpensiveValue will be called.
- * To avoid that, define a type implementing LogValuer:
- * 
- * ```
- * 	type expensive struct { arg int }
- * 
- * 	func (e expensive) LogValue() slog.Value {
- * 	    return slog.AnyValue(computeExpensiveValue(e.arg))
- * 	}
- * ```
- * 
- * Then use a value of that type in log calls:
- * 
- * ```
- * 	slog.Debug("frobbing", "value", expensive{arg})
- * ```
- * 
- * Now computeExpensiveValue will only be called when the line is enabled.
- * 
- * The built-in handlers acquire a lock before calling [io.Writer.Write]
- * to ensure that exactly one [Record] is written at a time in its entirety.
- * Although each log record has a timestamp,
- * the built-in handlers do not use that time to sort the written records.
- * User-defined handlers are responsible for their own locking and sorting.
- * 
- * # Writing a handler
- * 
- * For a guide to writing a custom handler, see https://golang.org/s/slog-handler-guide.
- */
-namespace slog {
- // @ts-ignore
- import loginternal = internal
- /**
-  * A Logger records structured information about each call to its
-  * Log, Debug, Info, Warn, and Error methods.
-  * For each call, it creates a [Record] and passes it to a [Handler].
-  * 
-  * To create a new Logger, call [New] or a Logger method
-  * that begins "With".
-  */
- interface Logger {
- }
- interface Logger {
-  /**
-   * Handler returns l's Handler.
-   */
-  handler(): Handler
- }
- interface Logger {
-  /**
-   * With returns a Logger that includes the given attributes
-   * in each output operation. Arguments are converted to
-   * attributes as if by [Logger.Log].
-   */
-  with(...args: any[]): (Logger)
- }
- interface Logger {
-  /**
-   * WithGroup returns a Logger that starts a group, if name is non-empty.
-   * The keys of all attributes added to the Logger will be qualified by the given
-   * name. (How that qualification happens depends on the [Handler.WithGroup]
-   * method of the Logger's Handler.)
-   * 
-   * If name is empty, WithGroup returns the receiver.
-   */
-  withGroup(name: string): (Logger)
- }
- interface Logger {
-  /**
-   * Enabled reports whether l emits log records at the given context and level.
-   */
-  enabled(ctx: context.Context, level: Level): boolean
- }
- interface Logger {
-  /**
-   * Log emits a log record with the current time and the given level and message.
-   * The Record's Attrs consist of the Logger's attributes followed by
-   * the Attrs specified by args.
-   * 
-   * The attribute arguments are processed as follows:
-   * ```
-   *   - If an argument is an Attr, it is used as is.
-   *   - If an argument is a string and this is not the last argument,
-   *     the following argument is treated as the value and the two are combined
-   *     into an Attr.
-   *   - Otherwise, the argument is treated as a value with key "!BADKEY".
-   * ```
-   */
-  log(ctx: context.Context, level: Level, msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * LogAttrs is a more efficient version of [Logger.Log] that accepts only Attrs.
-   */
-  logAttrs(ctx: context.Context, level: Level, msg: string, ...attrs: Attr[]): void
- }
- interface Logger {
-  /**
-   * Debug logs at [LevelDebug].
-   * It uses [context.Background] internally; to specify the context, use
-   * [Logger.DebugContext].
-   */
-  debug(msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * DebugContext logs at [LevelDebug] with the given context.
-   */
-  debugContext(ctx: context.Context, msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * Info logs at [LevelInfo].
-   * It uses [context.Background] internally; to specify the context, use
-   * [Logger.InfoContext].
-   */
-  info(msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * InfoContext logs at [LevelInfo] with the given context.
-   */
-  infoContext(ctx: context.Context, msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * Warn logs at [LevelWarn].
-   * It uses [context.Background] internally; to specify the context, use
-   * [Logger.WarnContext].
-   */
-  warn(msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * WarnContext logs at [LevelWarn] with the given context.
-   */
-  warnContext(ctx: context.Context, msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * Error logs at [LevelError].
-   * It uses [context.Background] internally; to specify the context, use
-   * [Logger.ErrorContext].
-   */
-  error(msg: string, ...args: any[]): void
- }
- interface Logger {
-  /**
-   * ErrorContext logs at [LevelError] with the given context.
-   */
-  errorContext(ctx: context.Context, msg: string, ...args: any[]): void
- }
-}
-
-/**
- * Package cluster implements the coordination of the ruxbase app instances
- * (nodes) that share the same Postgres database.
- * 
- * The nodes exchange short messages with LISTEN/NOTIFY. All messages are sent
- * on a single Postgres channel and are routed to the subscribers by their
- * topic, so that new topics don't require a new LISTEN.
- * 
- * Postgres doesn't restrict LISTEN and NOTIFY with privileges (any role that can
- * connect to the database can use them), so the channel name is derived from a
- * secret stored in the database (see [Config.Secret]) and each message is signed
- * with it. The messages with an invalid signature are ignored.
- * 
- * The NOTIFY payloads are limited to 8000 bytes by Postgres, so the messages
- * are expected to carry only ids (the larger data should be stored in a table).
- */
-namespace cluster {
- /**
-  * Cluster manages the LISTEN connection of a node and the dispatch
-  * of the received messages to the topic subscribers.
-  * 
-  * The LISTEN connection is dedicated (it is not part of the app pool) and it
-  * is automatically reconnected with a backoff in case of an error.
-  * 
-  * The received messages are dispatched by two goroutines with separate queues:
-  * one for the state changes (eg. the collections and settings, see [Cluster.Subscribe])
-  * and one for the data events that could take longer to handle
-  * (eg. the realtime events, see [Cluster.SubscribeData]).
-  */
- interface Cluster {
- }
- interface Cluster {
-  /**
-   * Enabled reports whether the cluster mode is enabled.
-   * 
-   * The state synchronization of the nodes (eg. the cached collections and
-   * the realtime events) works always, while the features with an extra
-   * cost per request (eg. the shared rate limits) are used only in cluster mode.
-   */
-  enabled(): boolean
- }
- interface Cluster {
-  /**
-   * KV returns the key-value store with expiration shared by all nodes.
-   */
-  kv(): (KV)
- }
- interface Cluster {
-  /**
-   * NodeId returns the unique id of the current node (app instance).
-   */
-  nodeId(): string
- }
- interface Cluster {
-  /**
-   * NodeAlive reports whether the specified node is connected to the cluster
-   * (its LISTEN connection is active), based on the heartbeats that the nodes
-   * store in the key-value store in cluster mode.
-   * 
-   * It returns false for an invalid node id without querying the database.
-   */
-  nodeAlive(nodeId: string): boolean
- }
- interface Cluster {
-  /**
-   * Subscribe registers a handler for the messages of the specified topic
-   * and returns a function that removes it.
-   * 
-   * The handlers are called sequentially from the state changes dispatch
-   * goroutine, so they must not block (see also [Cluster.SubscribeData]).
-   * The messages published by the current node are delivered too
-   * (check [Message.NodeId] to skip them).
-   * 
-   * If a message can't be dispatched (the queue is full), the resync
-   * handlers are called (see [Cluster.OnResync]).
-   */
-  subscribe(topic: string, handler: Handler): () => void
- }
- interface Cluster {
-  /**
-   * SubscribeData is similar to [Cluster.Subscribe] but the handlers are called
-   * from a separate dispatch goroutine (and queue) for the data events that could
-   * take longer to handle (eg. the realtime events), so that they don't delay the
-   * state changes messages.
-   * 
-   * The data messages that can't be dispatched (the queue is full) are dropped.
-   */
-  subscribeData(topic: string, handler: Handler): () => void
- }
- interface Cluster {
-  /**
-   * OnResync registers a function that resyncs the state of a subscriber
-   * and returns a function that removes it.
-   * 
-   * The messages could be lost, so the resync functions are called:
-   * ```
-   *   - after each (re)connection of the LISTEN connection (the messages
-   *     published while it was not connected are not received);
-   *   - after a state changes message is dropped (see [Cluster.Subscribe]);
-   *   - periodically (see [Config.ResyncInterval]).
-   * ```
-   * 
-   * They are called in a background goroutine, so they could run concurrently with
-   * the message handlers (and with themselves if a resync is requested while running).
-   */
-  onResync(fn: () => void): () => void
- }
- interface Cluster {
-  /**
-   * Channel returns the name of the Postgres LISTEN/NOTIFY channel of the cluster messages.
-   */
-  channel(): string
- }
- interface Cluster {
-  /**
-   * Publish sends a message to all nodes (including the current one).
-   * 
-   * The message is sent with pg_notify using the provided db builder. If the
-   * builder is a transaction, the message is delivered only after its commit.
-   * 
-   * It is no-op if the cluster secret is not available yet (no node can listen without it).
-   */
-  publish(db: dbx.Builder, topic: string, payload: string): void
- }
- interface Cluster {
-  /**
-   * Notify is similar to [Cluster.Publish] but the message is sent with the
-   * main database pool (it is not part of the current transaction, if any).
-   */
-  notify(topic: string, payload: string): void
- }
- interface Cluster {
-  /**
-   * Ready returns a channel that is closed after the first successful LISTEN.
-   */
-  ready(): undefined
- }
- interface Cluster {
-  /**
-   * Start starts listening for the cluster messages in the background.
-   * 
-   * It is no-op if the cluster is already started.
-   */
-  start(): void
- }
- interface Cluster {
-  /**
-   * Stop closes the LISTEN connection and waits for the background goroutines to finish.
-   * 
-   * It is no-op if the cluster is not started.
-   */
-  stop(): void
- }
- interface Cluster {
-  /**
-   * Resync calls the resync handlers in the background (see [Cluster.OnResync]).
-   */
-  resync(): void
- }
- interface Cluster {
-  /**
-   * WarnLimited logs a warning at most once per 10 seconds for the same kind
-   * (eg. so that a flood of invalid messages doesn't flood the logs).
-   */
-  warnLimited(kind: string, message: string, ...args: any[]): void
- }
- interface Cluster {
-  /**
-   * Connected reports whether the LISTEN connection of the node is connected
-   * (the node doesn't receive the cluster messages while it is disconnected).
-   */
-  connected(): boolean
- }
- interface Cluster {
-  /**
-   * DroppedMessages returns the number of the received messages that were
-   * dropped because their dispatch queue was full.
-   */
-  droppedMessages(): number
- }
- interface Cluster {
-  /**
-   * InvalidMessages returns the number of the received messages that were
-   * ignored because of an invalid format or signature.
-   */
-  invalidMessages(): number
- }
- interface Cluster {
-  /**
-   * AddRealtimeFailure increments the counter of the realtime replication
-   * events that couldn't be broadcasted (see [Cluster.RealtimeFailures]).
-   */
-  addRealtimeFailure(): void
- }
- interface Cluster {
-  /**
-   * RealtimeFailures returns the number of the realtime replication events
-   * that couldn't be broadcasted to the local clients.
-   */
-  realtimeFailures(): number
- }
- interface Cluster {
-  /**
-   * TryLock tries to acquire the named session level advisory lock without waiting.
-   * 
-   * On success it returns a function that releases the lock. The lock is held by
-   * a dedicated connection of the main pool until it is released (or until the
-   * connection is closed, eg. if the app instance crashes).
-   * 
-   * It returns nil (and no error) if the lock is held by another session.
-   */
-  tryLock(ctx: context.Context, name: string): () => void
- }
- interface Cluster {
-  /**
-   * IsLocked reports whether the named session level advisory lock is held by a session.
-   */
-  isLocked(ctx: context.Context, name: string): boolean
- }
- interface Cluster {
-  /**
-   * ClaimCronRun claims the execution of a cron job for the specified
-   * scheduled slot and reports whether the current node should run it.
-   * 
-   * Only one node can claim the same job and slot.
-   */
-  claimCronRun(jobId: string, slot: time.Time): boolean
- }
- interface Cluster {
-  /**
-   * DeleteExpired deletes the expired rows of the cluster tables
-   * (the old cron runs, the expired keys and rate limits, and the old realtime events).
-   */
-  deleteExpired(): void
- }
- interface Cluster {
-  /**
-   * RateLimitHit registers a hit of the specified rate limit key and reports
-   * whether it is allowed (aka. the total hits in the current window are <= maxAllowed).
-   * 
-   * It implements the same fixed window strategy as the in-memory app rate
-   * limiter: the window starts with the first hit and resets after interval.
-   */
-  rateLimitHit(key: string, maxAllowed: number, interval: time.Duration): boolean
- }
- interface Cluster {
-  /**
-   * SetRealtimeSource sets the realtime source of the current node (see [RealtimeSourceHooks]).
-   */
-  setRealtimeSource(source: string): void
- }
- interface Cluster {
-  /**
-   * RealtimeSource returns the realtime source of the current node
-   * ([RealtimeSourceHooks] if not set).
-   */
-  realtimeSource(): string
- }
- interface Cluster {
-  /**
-   * IsReplicationLeader reports whether the current node consumes the replication slot.
-   */
-  isReplicationLeader(): boolean
- }
- interface Cluster {
-  /**
-   * CheckReplicationSupport reports whether the logical replication can be used
-   * for the realtime events (wal_level=logical and a role with the REPLICATION attribute).
-   */
-  checkReplicationSupport(ctx: context.Context): void
- }
- interface Cluster {
-  /**
-   * CheckConfiguredReplicationSupport preserves the legacy path unless a
-   * dedicated identity is explicitly configured. Incomplete configuration
-   * cannot fall back to the application login.
-   */
-  checkConfiguredReplicationSupport(ctx: context.Context, dedicated: DedicatedReplication): void
- }
- interface Cluster {
-  /**
-   * StartReplication starts competing for the replication leadership in the background.
-   * 
-   * It is no-op if it is already started.
-   */
-  startReplication(config: ReplicationConfig): void
- }
- interface Cluster {
-  /**
-   * StopReplication stops the replication (releasing the leadership) and waits for it to finish.
-   */
-  stopReplication(): void
- }
- interface Cluster {
-  /**
-   * SlotMetrics returns the realtime replication slot metrics of the database
-   * (or nil if there is no slot).
-   */
-  slotMetrics(ctx: context.Context): (SlotMetrics)
- }
- interface Cluster {
-  /**
-   * FindRealtimeEvents returns the stored realtime events with the specified ids (ordered by id).
-   */
-  findRealtimeEvents(ids: Array<string>): Array<(RealtimeEvent | undefined)>
- }
- /**
-  * DedicatedReplication identifies a separately provisioned WAL login.
-  * It is opt-in. The SQL pool and listener continue to use the app identity.
-  */
- interface DedicatedReplication {
-  databaseURL: string
-  role: string
- }
- interface DedicatedReplication {
-  enabled(): boolean
+ type _sgexnFc = Reader&Writer
+ interface ReadWriter extends _sgexnFc {
  }
 }
 
@@ -24751,12 +22571,9 @@ namespace http {
    * MaxHeaderValueCount controls the maximum number of header
    * values that the server is willing to parse from a request.
    * If zero, DefaultMaxHeaderValueCount is used.
-   * Comma-separated values in a single header line are counted
-   * once, while values sent as multiple header lines are
-   * counted multiple times. An exception to this is the Trailer
-   * header, whose comma-separated values are counted separately,
-   * as each of them is expected to be received later as an
-   * individual trailer header line.
+   * Note that comma-separated values in a single header line are
+   * counted once, while values sent as multiple header lines are
+   * counted multiple times.
    */
   maxHeaderValueCount: number
   /**
@@ -25235,183 +23052,1285 @@ namespace blob {
  }
 }
 
-namespace hook {
+/**
+ * Package sql provides a generic interface around SQL (or SQL-like)
+ * databases.
+ * 
+ * The sql package must be used in conjunction with a database driver.
+ * See https://golang.org/s/sqldrivers for a list of drivers.
+ * 
+ * Drivers that do not support context cancellation will not return until
+ * after the query is completed.
+ * 
+ * For usage examples, see the wiki page at
+ * https://golang.org/s/sqlwiki.
+ */
+namespace sql {
  /**
-  * Event implements [Resolver] and it is intended to be used as a base
-  * Hook event that you can embed in your custom typed event structs.
-  * 
-  * Example:
+  * TxOptions holds the transaction options to be used in [DB.BeginTx].
+  */
+ interface TxOptions {
+  /**
+   * Isolation is the transaction isolation level.
+   * If zero, the driver or database's default level is used.
+   */
+  isolation: IsolationLevel
+  readOnly: boolean
+ }
+ /**
+  * NullString represents a string that may be null.
+  * NullString implements the [Scanner] interface so
+  * it can be used as a scan destination:
   * 
   * ```
-  * 	type CustomEvent struct {
-  * 		hook.Event
-  * 
-  * 		SomeField int
+  * 	var s NullString
+  * 	err := db.QueryRow("SELECT name FROM foo WHERE id=?", id).Scan(&s)
+  * 	...
+  * 	if s.Valid {
+  * 	   // use s.String
+  * 	} else {
+  * 	   // NULL value
   * 	}
   * ```
   */
- interface Event {
-  /**
-   * Extra holds any dynamic data that could be passed between event handlers.
-   */
-  extra: _TygojaDict
+ interface NullString {
+  string: string
+  valid: boolean // Valid is true if String is not NULL
  }
- interface Event {
+ interface NullString {
   /**
-   * Next calls the next hook handler.
+   * Scan implements the [Scanner] interface.
    */
-  next(): void
+  scan(value: any): void
  }
- /**
-  * Handler defines a single Hook handler.
-  * Multiple handlers can share the same id.
-  * If Id is not explicitly set it will be autogenerated by Hook.Add and Hook.AddHandler.
-  */
- interface Handler<T> {
+ interface NullString {
   /**
-   * Func defines the handler function to execute.
-   * 
-   * Note that users need to call e.Next() in order to proceed with
-   * the execution of the hook chain.
+   * Value implements the [driver.Valuer] interface.
    */
-  func: (_arg0: T) => void
-  /**
-   * Id is the unique identifier of the handler.
-   * 
-   * It could be used later to remove the handler from a hook via [Hook.Remove].
-   * 
-   * If missing, an autogenerated value will be assigned when adding
-   * the handler to a hook.
-   */
-  id: string
-  /**
-   * Priority allows changing the default exec priority of the handler within a hook.
-   * 
-   * If 0, the handler will be executed in the same order it was registered.
-   */
-  priority: number
+  value(): any
  }
  /**
-  * Hook defines a generic concurrent safe structure for managing event hooks.
+  * DB is a database handle representing a pool of zero or more
+  * underlying connections. It's safe for concurrent use by multiple
+  * goroutines.
   * 
-  * When using custom event it must embed the base [hook.Event].
-  * 
-  * Example:
-  * 
-  * ```
-  * 	type CustomEvent struct {
-  * 		hook.Event
-  * 		SomeField int
-  * 	}
-  * 
-  * 	h := Hook[*CustomEvent]{}
-  * 
-  * 	h.BindFunc(func(e *CustomEvent) error {
-  * 		println(e.SomeField)
-  * 
-  * 		return e.Next()
-  * 	})
-  * 
-  * 	h.Trigger(&CustomEvent{ SomeField: 123 })
-  * ```
+  * The sql package creates and frees connections automatically; it
+  * also maintains a free pool of idle connections. If the database has
+  * a concept of per-connection state, such state can be reliably observed
+  * within a transaction ([Tx]) or connection ([Conn]). Once [DB.Begin] is called, the
+  * returned [Tx] is bound to a single connection. Once [Tx.Commit] or
+  * [Tx.Rollback] is called on the transaction, that transaction's
+  * connection is returned to [DB]'s idle connection pool. The pool size
+  * can be controlled with [DB.SetMaxIdleConns].
   */
- interface Hook<T> {
+ interface DB {
  }
- interface Hook<T> {
+ interface DB {
   /**
-   * Bind registers the provided handler to the current hooks queue.
-   * 
-   * If handler.Id is empty it is updated with autogenerated value.
-   * 
-   * If a handler from the current hook list has Id matching handler.Id
-   * then the old handler is replaced with the new one.
+   * PingContext verifies a connection to the database is still alive,
+   * establishing a connection if necessary.
    */
-  bind(handler: Handler<T>): string
+  pingContext(ctx: context.Context): void
  }
- interface Hook<T> {
+ interface DB {
   /**
-   * BindFunc is similar to Bind but registers a new handler from just the provided function.
+   * Ping verifies a connection to the database is still alive,
+   * establishing a connection if necessary.
    * 
-   * The registered handler is added with a default 0 priority and the id will be autogenerated.
+   * Ping uses [context.Background] internally; to specify the context, use
+   * [DB.PingContext].
+   */
+  ping(): void
+ }
+ interface DB {
+  /**
+   * Close closes the database and prevents new queries from starting.
+   * Close then waits for all queries that have started processing on the server
+   * to finish.
    * 
-   * If you want to register a handler with custom priority or id use the [Hook.Bind] method.
+   * It is rare to Close a [DB], as the [DB] handle is meant to be
+   * long-lived and shared between many goroutines.
    */
-  bindFunc(fn: (e: T) => void): string
+  close(): void
  }
- interface Hook<T> {
+ interface DB {
   /**
-   * Unbind removes one or many hook handler by their id.
-   */
-  unbind(...idsToRemove: string[]): void
- }
- interface Hook<T> {
-  /**
-   * UnbindAll removes all registered handlers.
-   */
-  unbindAll(): void
- }
- interface Hook<T> {
-  /**
-   * Length returns to total number of registered hook handlers.
-   */
-  length(): number
- }
- interface Hook<T> {
-  /**
-   * HasApplicableHandlersExcludingPtrs reports whether any registered handler
-   * is applicable to eventTags and is not one of the exact excludedPtrs handlers.
+   * SetMaxIdleConns sets the maximum number of connections in the idle
+   * connection pool.
    * 
-   * Pointer identity (rather than string Id) ensures a caller-registered handler
-   * with a colliding Id is never mistakenly excluded.
+   * If MaxOpenConns is greater than 0 but less than the new MaxIdleConns,
+   * then the new MaxIdleConns will be reduced to match the MaxOpenConns limit.
+   * 
+   * If n <= 0, no idle connections are retained.
+   * 
+   * The default max idle connections is currently 2. This may change in
+   * a future release.
    */
-  hasApplicableHandlersExcludingPtrs(eventTags: Array<string>, ...excludedPtrs: (Handler<T> | undefined)[]): boolean
+  setMaxIdleConns(n: number): void
  }
- interface Hook<T> {
+ interface DB {
   /**
-   * Trigger executes all registered hook handlers one by one
-   * with the specified event as an argument.
+   * SetMaxOpenConns sets the maximum number of open connections to the database.
    * 
-   * Optionally, this method allows also to register additional one off
-   * handler funcs that will be temporary appended to the handlers queue.
+   * If MaxIdleConns is greater than 0 and the new MaxOpenConns is less than
+   * MaxIdleConns, then MaxIdleConns will be reduced to match the new
+   * MaxOpenConns limit.
    * 
-   * NB! Each hook handler must call event.Next() in order the hook chain to proceed.
+   * If n <= 0, then there is no limit on the number of open connections.
+   * The default is 0 (unlimited).
    */
-  trigger(event: T, ...oneOffHandlerFuncs: ((_arg0: T) => void)[]): void
+  setMaxOpenConns(n: number): void
+ }
+ interface DB {
+  /**
+   * SetConnMaxLifetime sets the maximum amount of time a connection may be reused.
+   * 
+   * Expired connections may be closed lazily before reuse.
+   * 
+   * If d <= 0, connections are not closed due to a connection's age.
+   */
+  setConnMaxLifetime(d: time.Duration): void
+ }
+ interface DB {
+  /**
+   * SetConnMaxIdleTime sets the maximum amount of time a connection may be idle.
+   * 
+   * Expired connections may be closed lazily before reuse.
+   * 
+   * If d <= 0, connections are not closed due to a connection's idle time.
+   */
+  setConnMaxIdleTime(d: time.Duration): void
+ }
+ interface DB {
+  /**
+   * Stats returns database statistics.
+   */
+  stats(): DBStats
+ }
+ interface DB {
+  /**
+   * PrepareContext creates a prepared statement for later queries or executions.
+   * Multiple queries or executions may be run concurrently from the
+   * returned statement.
+   * The caller must call the statement's [*Stmt.Close] method
+   * when the statement is no longer needed.
+   * 
+   * The provided context is used for the preparation of the statement, not for the
+   * execution of the statement.
+   */
+  prepareContext(ctx: context.Context, query: string): (Stmt)
+ }
+ interface DB {
+  /**
+   * Prepare creates a prepared statement for later queries or executions.
+   * Multiple queries or executions may be run concurrently from the
+   * returned statement.
+   * The caller must call the statement's [*Stmt.Close] method
+   * when the statement is no longer needed.
+   * 
+   * Prepare uses [context.Background] internally; to specify the context, use
+   * [DB.PrepareContext].
+   */
+  prepare(query: string): (Stmt)
+ }
+ interface DB {
+  /**
+   * ExecContext executes a query without returning any rows.
+   * The args are for any placeholder parameters in the query.
+   */
+  execContext(ctx: context.Context, query: string, ...args: any[]): Result
+ }
+ interface DB {
+  /**
+   * Exec executes a query without returning any rows.
+   * The args are for any placeholder parameters in the query.
+   * 
+   * Exec uses [context.Background] internally; to specify the context, use
+   * [DB.ExecContext].
+   */
+  exec(query: string, ...args: any[]): Result
+ }
+ interface DB {
+  /**
+   * QueryContext executes a query that returns rows, typically a SELECT.
+   * The args are for any placeholder parameters in the query.
+   */
+  queryContext(ctx: context.Context, query: string, ...args: any[]): (Rows)
+ }
+ interface DB {
+  /**
+   * Query executes a query that returns rows, typically a SELECT.
+   * The args are for any placeholder parameters in the query.
+   * 
+   * Query uses [context.Background] internally; to specify the context, use
+   * [DB.QueryContext].
+   */
+  query(query: string, ...args: any[]): (Rows)
+ }
+ interface DB {
+  /**
+   * QueryRowContext executes a query that is expected to return at most one row.
+   * QueryRowContext always returns a non-nil value. Errors are deferred until
+   * [Row]'s Scan method is called.
+   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
+   * Otherwise, [*Row.Scan] scans the first selected row and discards
+   * the rest.
+   */
+  queryRowContext(ctx: context.Context, query: string, ...args: any[]): (Row)
+ }
+ interface DB {
+  /**
+   * QueryRow executes a query that is expected to return at most one row.
+   * QueryRow always returns a non-nil value. Errors are deferred until
+   * [Row]'s Scan method is called.
+   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
+   * Otherwise, [*Row.Scan] scans the first selected row and discards
+   * the rest.
+   * 
+   * QueryRow uses [context.Background] internally; to specify the context, use
+   * [DB.QueryRowContext].
+   */
+  queryRow(query: string, ...args: any[]): (Row)
+ }
+ interface DB {
+  /**
+   * BeginTx starts a transaction.
+   * 
+   * The provided context is used until the transaction is committed or rolled back.
+   * If the context is canceled, the sql package will roll back
+   * the transaction. [Tx.Commit] will return an error if the context provided to
+   * BeginTx is canceled.
+   * 
+   * The provided [TxOptions] is optional and may be nil if defaults should be used.
+   * If a non-default isolation level is used that the driver doesn't support,
+   * an error will be returned.
+   */
+  beginTx(ctx: context.Context, opts: TxOptions): (Tx)
+ }
+ interface DB {
+  /**
+   * Begin starts a transaction. The default isolation level is dependent on
+   * the driver.
+   * 
+   * Begin uses [context.Background] internally; to specify the context, use
+   * [DB.BeginTx].
+   */
+  begin(): (Tx)
+ }
+ interface DB {
+  /**
+   * Driver returns the database's underlying driver.
+   */
+  driver(): any
+ }
+ interface DB {
+  /**
+   * Conn returns a single connection by either opening a new connection
+   * or returning an existing connection from the connection pool. Conn will
+   * block until either a connection is returned or ctx is canceled.
+   * Queries run on the same Conn will be run in the same database session.
+   * 
+   * Every Conn must be returned to the database pool after use by
+   * calling [Conn.Close].
+   */
+  conn(ctx: context.Context): (Conn)
  }
  /**
-  * TaggedHook defines a proxy hook which register handlers that are triggered only
-  * if the TaggedHook.tags are empty or includes at least one of the event data tag(s).
+  * Tx is an in-progress database transaction.
+  * 
+  * A transaction must end with a call to [Tx.Commit] or [Tx.Rollback].
+  * 
+  * After a call to [Tx.Commit] or [Tx.Rollback], all operations on the
+  * transaction fail with [ErrTxDone].
+  * 
+  * The statements prepared for a transaction by calling
+  * the transaction's [Tx.Prepare] or [Tx.Stmt] methods are closed
+  * by the call to [Tx.Commit] or [Tx.Rollback].
   */
- type _sVaOlzg<T> = mainHook<T>
- interface TaggedHook<T> extends _sVaOlzg<T> {
+ interface Tx {
  }
- interface TaggedHook<T> {
+ interface Tx {
   /**
-   * CanTriggerOn checks if the current TaggedHook can be triggered with
-   * the provided event data tags.
-   * 
-   * It returns always true if the hook doesn't have any tags.
+   * Commit commits the transaction.
    */
-  canTriggerOn(tagsToCheck: Array<string>): boolean
+  commit(): void
  }
- interface TaggedHook<T> {
+ interface Tx {
   /**
-   * Bind registers the provided handler to the current hooks queue.
-   * 
-   * It is similar to [Hook.Bind] with the difference that the handler
-   * function is invoked only if the event data tags satisfy h.CanTriggerOn.
+   * Rollback aborts the transaction.
    */
-  bind(handler: Handler<T>): string
+  rollback(): void
  }
- interface TaggedHook<T> {
+ interface Tx {
   /**
-   * BindFunc registers a new handler with the specified function.
+   * PrepareContext creates a prepared statement for use within a transaction.
    * 
-   * It is similar to [Hook.Bind] with the difference that the handler
-   * function is invoked only if the event data tags satisfy h.CanTriggerOn.
+   * The returned statement operates within the transaction and will be closed
+   * when the transaction has been committed or rolled back.
+   * 
+   * To use an existing prepared statement on this transaction, see [Tx.Stmt].
+   * 
+   * The provided context will be used for the preparation of the context, not
+   * for the execution of the returned statement. The returned statement
+   * will run in the transaction context.
    */
-  bindFunc(fn: (e: T) => void): string
+  prepareContext(ctx: context.Context, query: string): (Stmt)
  }
+ interface Tx {
+  /**
+   * Prepare creates a prepared statement for use within a transaction.
+   * 
+   * The returned statement operates within the transaction and will be closed
+   * when the transaction has been committed or rolled back.
+   * 
+   * To use an existing prepared statement on this transaction, see [Tx.Stmt].
+   * 
+   * Prepare uses [context.Background] internally; to specify the context, use
+   * [Tx.PrepareContext].
+   */
+  prepare(query: string): (Stmt)
+ }
+ interface Tx {
+  /**
+   * StmtContext returns a transaction-specific prepared statement from
+   * an existing statement.
+   * 
+   * Example:
+   * 
+   * ```
+   * 	updateMoney, err := db.Prepare("UPDATE balance SET money=money+? WHERE id=?")
+   * 	...
+   * 	tx, err := db.Begin()
+   * 	...
+   * 	res, err := tx.StmtContext(ctx, updateMoney).Exec(123.45, 98293203)
+   * ```
+   * 
+   * The provided context is used for the preparation of the statement, not for the
+   * execution of the statement.
+   * 
+   * The returned statement operates within the transaction and will be closed
+   * when the transaction has been committed or rolled back.
+   */
+  stmtContext(ctx: context.Context, stmt: Stmt): (Stmt)
+ }
+ interface Tx {
+  /**
+   * Stmt returns a transaction-specific prepared statement from
+   * an existing statement.
+   * 
+   * Example:
+   * 
+   * ```
+   * 	updateMoney, err := db.Prepare("UPDATE balance SET money=money+? WHERE id=?")
+   * 	...
+   * 	tx, err := db.Begin()
+   * 	...
+   * 	res, err := tx.Stmt(updateMoney).Exec(123.45, 98293203)
+   * ```
+   * 
+   * The returned statement operates within the transaction and will be closed
+   * when the transaction has been committed or rolled back.
+   * 
+   * Stmt uses [context.Background] internally; to specify the context, use
+   * [Tx.StmtContext].
+   */
+  stmt(stmt: Stmt): (Stmt)
+ }
+ interface Tx {
+  /**
+   * ExecContext executes a query that doesn't return rows.
+   * For example: an INSERT and UPDATE.
+   */
+  execContext(ctx: context.Context, query: string, ...args: any[]): Result
+ }
+ interface Tx {
+  /**
+   * Exec executes a query that doesn't return rows.
+   * For example: an INSERT and UPDATE.
+   * 
+   * Exec uses [context.Background] internally; to specify the context, use
+   * [Tx.ExecContext].
+   */
+  exec(query: string, ...args: any[]): Result
+ }
+ interface Tx {
+  /**
+   * QueryContext executes a query that returns rows, typically a SELECT.
+   */
+  queryContext(ctx: context.Context, query: string, ...args: any[]): (Rows)
+ }
+ interface Tx {
+  /**
+   * Query executes a query that returns rows, typically a SELECT.
+   * 
+   * Query uses [context.Background] internally; to specify the context, use
+   * [Tx.QueryContext].
+   */
+  query(query: string, ...args: any[]): (Rows)
+ }
+ interface Tx {
+  /**
+   * QueryRowContext executes a query that is expected to return at most one row.
+   * QueryRowContext always returns a non-nil value. Errors are deferred until
+   * [Row]'s Scan method is called.
+   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
+   * Otherwise, the [*Row.Scan] scans the first selected row and discards
+   * the rest.
+   */
+  queryRowContext(ctx: context.Context, query: string, ...args: any[]): (Row)
+ }
+ interface Tx {
+  /**
+   * QueryRow executes a query that is expected to return at most one row.
+   * QueryRow always returns a non-nil value. Errors are deferred until
+   * [Row]'s Scan method is called.
+   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
+   * Otherwise, the [*Row.Scan] scans the first selected row and discards
+   * the rest.
+   * 
+   * QueryRow uses [context.Background] internally; to specify the context, use
+   * [Tx.QueryRowContext].
+   */
+  queryRow(query: string, ...args: any[]): (Row)
+ }
+ /**
+  * Stmt is a prepared statement.
+  * A Stmt is safe for concurrent use by multiple goroutines.
+  * 
+  * If a Stmt is prepared on a [Tx] or [Conn], it will be bound to a single
+  * underlying connection forever. If the [Tx] or [Conn] closes, the Stmt will
+  * become unusable and all operations will return an error.
+  * If a Stmt is prepared on a [DB], it will remain usable for the lifetime of the
+  * [DB]. When the Stmt needs to execute on a new underlying connection, it will
+  * prepare itself on the new connection automatically.
+  */
+ interface Stmt {
+ }
+ interface Stmt {
+  /**
+   * ExecContext executes a prepared statement with the given arguments and
+   * returns a [Result] summarizing the effect of the statement.
+   */
+  execContext(ctx: context.Context, ...args: any[]): Result
+ }
+ interface Stmt {
+  /**
+   * Exec executes a prepared statement with the given arguments and
+   * returns a [Result] summarizing the effect of the statement.
+   * 
+   * Exec uses [context.Background] internally; to specify the context, use
+   * [Stmt.ExecContext].
+   */
+  exec(...args: any[]): Result
+ }
+ interface Stmt {
+  /**
+   * QueryContext executes a prepared query statement with the given arguments
+   * and returns the query results as a [*Rows].
+   */
+  queryContext(ctx: context.Context, ...args: any[]): (Rows)
+ }
+ interface Stmt {
+  /**
+   * Query executes a prepared query statement with the given arguments
+   * and returns the query results as a *Rows.
+   * 
+   * Query uses [context.Background] internally; to specify the context, use
+   * [Stmt.QueryContext].
+   */
+  query(...args: any[]): (Rows)
+ }
+ interface Stmt {
+  /**
+   * QueryRowContext executes a prepared query statement with the given arguments.
+   * If an error occurs during the execution of the statement, that error will
+   * be returned by a call to Scan on the returned [*Row], which is always non-nil.
+   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
+   * Otherwise, the [*Row.Scan] scans the first selected row and discards
+   * the rest.
+   */
+  queryRowContext(ctx: context.Context, ...args: any[]): (Row)
+ }
+ interface Stmt {
+  /**
+   * QueryRow executes a prepared query statement with the given arguments.
+   * If an error occurs during the execution of the statement, that error will
+   * be returned by a call to Scan on the returned [*Row], which is always non-nil.
+   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
+   * Otherwise, the [*Row.Scan] scans the first selected row and discards
+   * the rest.
+   * 
+   * Example usage:
+   * 
+   * ```
+   * 	var name string
+   * 	err := nameByUseridStmt.QueryRow(id).Scan(&name)
+   * ```
+   * 
+   * QueryRow uses [context.Background] internally; to specify the context, use
+   * [Stmt.QueryRowContext].
+   */
+  queryRow(...args: any[]): (Row)
+ }
+ interface Stmt {
+  /**
+   * Close closes the statement.
+   */
+  close(): void
+ }
+ /**
+  * Rows is the result of a query. Its cursor starts before the first row
+  * of the result set. Use [Rows.Next] to advance from row to row.
+  */
+ interface Rows {
+ }
+ interface Rows {
+  /**
+   * Next prepares the next result row for reading with the [Rows.Scan] method. It
+   * returns true on success, or false if there is no next result row or an error
+   * happened while preparing it. [Rows.Err] should be consulted to distinguish between
+   * the two cases.
+   * 
+   * Every call to [Rows.Scan], even the first one, must be preceded by a call to [Rows.Next].
+   */
+  next(): boolean
+ }
+ interface Rows {
+  /**
+   * NextResultSet prepares the next result set for reading. It reports whether
+   * there is further result sets, or false if there is no further result set
+   * or if there is an error advancing to it. The [Rows.Err] method should be consulted
+   * to distinguish between the two cases.
+   * 
+   * After calling NextResultSet, the [Rows.Next] method should always be called before
+   * scanning. If there are further result sets they may not have rows in the result
+   * set.
+   */
+  nextResultSet(): boolean
+ }
+ interface Rows {
+  /**
+   * Err returns the error, if any, that was encountered during iteration.
+   * Err may be called after an explicit or implicit [Rows.Close].
+   */
+  err(): void
+ }
+ interface Rows {
+  /**
+   * Columns returns the column names.
+   * Columns returns an error if the rows are closed.
+   */
+  columns(): Array<string>
+ }
+ interface Rows {
+  /**
+   * ColumnTypes returns column information such as column type, length,
+   * and nullable. Some information may not be available from some drivers.
+   */
+  columnTypes(): Array<(ColumnType | undefined)>
+ }
+ interface Rows {
+  /**
+   * Scan copies the columns in the current row into the values pointed
+   * at by dest. The number of values in dest must be the same as the
+   * number of columns in [Rows].
+   * 
+   * Scan converts columns read from the database into the following
+   * common Go types and special types provided by the sql package:
+   * 
+   * ```
+   * 	*string
+   * 	*[]byte
+   * 	*int, *int8, *int16, *int32, *int64
+   * 	*uint, *uint8, *uint16, *uint32, *uint64
+   * 	*bool
+   * 	*float32, *float64
+   * 	*interface{}
+   * 	*RawBytes
+   * 	*Rows (cursor value)
+   * 	any type implementing Scanner (see Scanner docs)
+   * ```
+   * 
+   * In the most simple case, if the type of the value from the source
+   * column is an integer, bool or string type T and dest is of type *T,
+   * Scan simply assigns the value through the pointer.
+   * 
+   * Scan also converts between string and numeric types, as long as no
+   * information would be lost. While Scan stringifies all numbers
+   * scanned from numeric database columns into *string, scans into
+   * numeric types are checked for overflow. For example, a float64 with
+   * value 300 or a string with value "300" can scan into a uint16, but
+   * not into a uint8, though float64(255) or "255" can scan into a
+   * uint8. One exception is that scans of some float64 numbers to
+   * strings may lose information when stringifying. In general, scan
+   * floating point columns into *float64.
+   * 
+   * If a dest argument has type *[]byte, Scan saves in that argument a
+   * copy of the corresponding data. The copy is owned by the caller and
+   * can be modified and held indefinitely. The copy can be avoided by
+   * using an argument of type [*RawBytes] instead; see the documentation
+   * for [RawBytes] for restrictions on its use.
+   * 
+   * If an argument has type *interface{}, Scan copies the value
+   * provided by the underlying driver without conversion. When scanning
+   * from a source value of type []byte to *interface{}, a copy of the
+   * slice is made and the caller owns the result.
+   * 
+   * Source values of type [time.Time] may be scanned into values of type
+   * *time.Time, *interface{}, *string, or *[]byte. When converting to
+   * the latter two, [time.RFC3339Nano] is used.
+   * 
+   * Source values of type bool may be scanned into types *bool,
+   * *interface{}, *string, *[]byte, or [*RawBytes].
+   * 
+   * For scanning into *bool, the source may be true, false, 1, 0, or
+   * string inputs parseable by [strconv.ParseBool].
+   * 
+   * Scan can also convert a cursor returned from a query, such as
+   * "select cursor(select * from my_table) from dual", into a
+   * [*Rows] value that can itself be scanned from. The parent
+   * select query will close any cursor [*Rows] if the parent [*Rows] is closed.
+   * 
+   * If any of the first arguments implementing [Scanner] returns an error,
+   * that error will be wrapped in the returned error.
+   */
+  scan(...dest: any[]): void
+ }
+ interface Rows {
+  /**
+   * Close closes the [Rows], preventing further enumeration. If [Rows.Next] is called
+   * and returns false and there are no further result sets,
+   * the [Rows] are closed automatically and it will suffice to check the
+   * result of [Rows.Err]. Close is idempotent and does not affect the result of [Rows.Err].
+   */
+  close(): void
+ }
+ /**
+  * A Result summarizes an executed SQL command.
+  */
+ interface Result {
+  [key:string]: any;
+  /**
+   * LastInsertId returns the integer generated by the database
+   * in response to a command. Typically this will be from an
+   * "auto increment" column when inserting a new row. Not all
+   * databases support this feature, and the syntax of such
+   * statements varies.
+   */
+  lastInsertId(): number
+  /**
+   * RowsAffected returns the number of rows affected by an
+   * update, insert, or delete. Not every database or database
+   * driver may support this.
+   */
+  rowsAffected(): number
+ }
+}
+
+/**
+ * Package json implements semantic processing of JSON as specified in RFC 8259.
+ * JSON is a simple data interchange format that can represent
+ * primitive data types such as booleans, strings, and numbers,
+ * in addition to structured data types such as objects and arrays.
+ * 
+ * See the [Working with JSON] tutorial for an introduction to this package.
+ * 
+ * [Marshal] and [Unmarshal] encode and decode Go values
+ * to/from JSON text contained within a []byte.
+ * [MarshalWrite] and [UnmarshalRead] operate on JSON text
+ * by writing to or reading from an [io.Writer] or [io.Reader].
+ * [MarshalEncode] and [UnmarshalDecode] operate on JSON text
+ * by encoding to or decoding from a [jsontext.Encoder] or [jsontext.Decoder].
+ * [Options] may be passed to each of the marshal or unmarshal functions
+ * to configure the semantic behavior of marshaling and unmarshaling
+ * (i.e., alter how JSON data is understood as Go data and vice versa).
+ * [jsontext.Options] may also be passed to the marshal or unmarshal functions
+ * to configure the syntactic behavior of encoding or decoding.
+ * 
+ * The data types of JSON are mapped to/from the data types of Go based on
+ * the closest logical equivalent between the two type systems. For example,
+ * a JSON boolean corresponds with a Go bool,
+ * a JSON string corresponds with a Go string,
+ * a JSON number corresponds with a Go int, uint or float,
+ * a JSON array corresponds with a Go slice or array, and
+ * a JSON object corresponds with a Go struct or map.
+ * See the documentation on [Marshal] and [Unmarshal] for a comprehensive list
+ * of how the JSON and Go type systems correspond.
+ * 
+ * Arbitrary Go types can customize their JSON representation by implementing
+ * [Marshaler], [MarshalerTo], [Unmarshaler], or [UnmarshalerFrom].
+ * This provides authors of Go types with control over how their types are
+ * serialized as JSON. Alternatively, users can implement functions that match
+ * [MarshalFunc], [MarshalToFunc], [UnmarshalFunc], or [UnmarshalFromFunc]
+ * to specify the JSON representation for arbitrary types.
+ * This provides callers of JSON functionality with control over
+ * how any arbitrary type is serialized as JSON.
+ * 
+ * # JSON Representation of Go structs
+ * 
+ * A Go struct is naturally represented as a JSON object,
+ * where each Go struct field corresponds with a JSON object member.
+ * When marshaling, all Go struct fields are recursively encoded in depth-first
+ * order as JSON object members except those that are ignored or omitted.
+ * When unmarshaling, JSON object members are recursively decoded
+ * into the corresponding Go struct fields.
+ * Object members that do not match any struct fields,
+ * also known as “unknown members”, are ignored by default or rejected
+ * if [RejectUnknownMembers] is specified.
+ * 
+ * The representation of each struct field can be customized in the
+ * "json" struct field tag, where the tag is a comma-separated list of options.
+ * As a special case, if the entire tag is `json:"-"`,
+ * then the field is ignored with regard to its JSON representation.
+ * Some options also have equivalent behavior controlled by a caller-specified [Options].
+ * Field-specified options take precedence over caller-specified options.
+ * 
+ * The first option is the JSON object name override for the Go struct field.
+ * If the name is not specified, then the Go struct field name
+ * is used as the JSON object name.
+ * By default, unmarshaling uses case-sensitive matching to identify
+ * the Go struct field associated with a JSON object name.
+ * 
+ * After the name, the following tag options are supported:
+ * 
+ * ```
+ *   - omitzero: When marshaling, the "omitzero" option specifies that
+ *     the struct field should be omitted if the field value is zero
+ *     as determined by the "IsZero() bool" method if present,
+ *     otherwise based on whether the field is the zero Go value.
+ *     This option has no effect when unmarshaling.
+ * 
+ *   - omitempty: When marshaling, the "omitempty" option specifies that
+ *     the struct field should be omitted if the field value would have been
+ *     encoded as a JSON null, empty string, empty object, or empty array.
+ *     This option has no effect when unmarshaling.
+ * 
+ *   - string: The "string" option specifies that [StringifyNumbers] be set
+ *     when marshaling or unmarshaling a struct field value.
+ *     This causes types that would normally be encoded as a JSON number
+ *     to instead be encoded as a JSON number quoted within a JSON string,
+ *     and to be decoded from a JSON string containing the JSON number
+ *     without any surrounding whitespace.
+ *     The "string" option only applies to the top-level of the Go struct field
+ *     value. It is an error to apply this option to any type that does not
+ *     encode as a JSON number.
+ *     Note that composite types such as arrays, slices, structs, and maps do
+ *     not encode as a JSON number, so applying this option will cause an error
+ *     rather than affecting JSON numbers within such types.
+ *     This extra level of encoding is often necessary since many JSON parsers
+ *     cannot precisely represent 64-bit integers.
+ * 
+ *   - case: When unmarshaling, the "case" option specifies how
+ *     JSON object names are matched with the JSON name for Go struct fields.
+ *     The option is a key-value pair specified as "case:value" where
+ *     the value must either be 'ignore' or 'strict'.
+ *     The 'ignore' value specifies that matching is case-insensitive,
+ *     and also ignores dashes and underscores. If multiple fields match,
+ *     then the field with an exact name match is selected, otherwise an error
+ *     is reported because the choice of field to unmarshal into is ambiguous.
+ *     The 'strict' value specifies that matching is case-sensitive.
+ *     This takes precedence over the [MatchCaseInsensitiveNames] option.
+ * 
+ *   - embed: The "embed" option specifies that
+ *     the JSON representable content of this field type is to be promoted
+ *     as if it were specified in the parent struct.
+ *     It is the JSON equivalent of Go struct embedding.
+ *     A Go embedded field is implicitly JSON embedded unless
+ *     an explicit JSON name is specified. The embedded field must be a Go struct
+ *     (that does not implement any JSON methods), [jsontext.Value],
+ *     map[~string]T, or an unnamed pointer to such types. When marshaling,
+ *     embedded fields from a pointer type are omitted if it is nil.
+ *     Embedded fields of type [jsontext.Value] and map[~string]T are called
+ *     “embedded fallbacks” as they can represent all possible
+ *     JSON object members not directly handled by the parent struct.
+ *     Only one embedded fallback field may be specified in a struct,
+ *     while many non-fallback fields may be specified. This option
+ *     must not be specified with any other option (including the JSON name).
+ * ```
+ * 
+ * The "omitzero" and "omitempty" options behave similarly.
+ * The former is defined in terms of the Go type system,
+ * while the latter in terms of the JSON type system.
+ * Consequently they behave differently in some circumstances.
+ * For example, only a nil slice or map is omitted under "omitzero", while
+ * an empty slice or map is omitted under "omitempty" regardless of nilness.
+ * The "omitzero" option is useful for types with a well-defined zero value
+ * (e.g., [net/netip.Addr]) or have an IsZero method (e.g., [time.Time.IsZero]).
+ * 
+ * Every Go struct corresponds to a list of JSON-representable fields
+ * which is constructed by performing a breadth-first search over
+ * all struct fields (excluding unexported or ignored fields),
+ * where the search recursively descends into embedded structs.
+ * The set of non-embedded fields in a struct must have unique JSON names.
+ * If multiple fields all have the same JSON name, then the one
+ * at shallowest depth takes precedence and the other fields at deeper depths
+ * are excluded from the list of JSON-representable fields.
+ * If multiple fields at the shallowest depth have the same JSON name,
+ * but exactly one is explicitly tagged with a JSON name,
+ * then that field takes precedence and all others are excluded from the list.
+ * This is analogous to Go visibility rules for struct field selection
+ * with embedded struct types.
+ * 
+ * Marshaling or unmarshaling a non-empty struct
+ * without any JSON-representable fields results in a [SemanticError].
+ * Unexported fields must not have any `json` tags except for `json:"-"`.
+ * 
+ * # Security Considerations
+ * 
+ * JSON is frequently used as a data interchange format to communicate
+ * between different systems, possibly implemented in different languages.
+ * For interoperability and security reasons, it is important that
+ * all implementations agree upon the semantic meaning of the data.
+ * 
+ * [For example, suppose we have two micro-services.]
+ * The first service is responsible for authenticating a JSON request,
+ * while the second service is responsible for executing the request,
+ * assuming that it was authenticated.
+ * If an attacker were able to maliciously craft a JSON request such that
+ * both services believe that the same request is from different users,
+ * it could bypass the authenticator with valid credentials for one user,
+ * but maliciously perform an action on behalf of a different user.
+ * 
+ * According to RFC 8259, there unfortunately exist many JSON texts
+ * that are syntactically valid but semantically ambiguous.
+ * For example, the standard does not define how to interpret duplicate
+ * names within an object.
+ * 
+ * The v1 [encoding/json] and [encoding/json/v2] packages
+ * interpret some inputs in different ways. In particular:
+ * 
+ * ```
+ *   - The standard specifies that JSON must be encoded using UTF-8.
+ *     By default, v1 replaces invalid bytes of UTF-8 in JSON strings
+ *     with the Unicode replacement character,
+ *     while v2 rejects inputs with invalid UTF-8.
+ *     To change the default, specify the [jsontext.AllowInvalidUTF8] option.
+ *     The replacement of invalid UTF-8 is a form of data corruption
+ *     that alters the precise meaning of strings.
+ * 
+ *   - The standard does not specify a particular behavior when
+ *     duplicate names are encountered within a JSON object,
+ *     which means that different implementations may behave differently.
+ *     By default, v1 allows for the presence of duplicate names,
+ *     while v2 rejects duplicate names.
+ *     To change the default, specify the [jsontext.AllowDuplicateNames] option.
+ *     If allowed, object members are processed in the order they are observed,
+ *     meaning that later values will replace or be merged into prior values,
+ *     depending on the Go value type.
+ * 
+ *   - The standard defines a JSON object as an unordered collection of name/value pairs.
+ *     While ordering can be observed through the underlying [jsontext] API,
+ *     both v1 and v2 generally avoid exposing the ordering.
+ *     No application should semantically depend on the order of object members.
+ *     Allowing duplicate names is a vector through which ordering of members
+ *     can accidentally be observed and depended upon.
+ * 
+ *   - The standard suggests that JSON object names are typically compared
+ *     based on equality of the sequence of Unicode code points,
+ *     which implies that comparing names is often case-sensitive.
+ *     When unmarshaling a JSON object into a Go struct,
+ *     by default, v1 uses a (loose) case-insensitive match on the name,
+ *     while v2 uses a (strict) case-sensitive match on the name.
+ *     To change the default, specify the [MatchCaseInsensitiveNames] option.
+ *     The use of case-insensitive matching provides another vector through
+ *     which duplicate names can occur. Allowing case-insensitive matching
+ *     means that v1 or v2 might interpret JSON objects differently from most
+ *     other JSON implementations (which typically use a case-sensitive match).
+ * 
+ *   - The standard does not specify a particular behavior when
+ *     an unknown name in a JSON object is encountered.
+ *     When unmarshaling a JSON object into a Go struct, by default
+ *     both v1 and v2 ignore unknown names and their corresponding values.
+ *     To change the default, specify the [RejectUnknownMembers] option.
+ * 
+ *   - The standard suggests that implementations may use a float64
+ *     to represent a JSON number. Consequently, large JSON integers
+ *     may lose precision when stored as a floating-point type.
+ *     Both v1 and v2 correctly preserve precision when marshaling and
+ *     unmarshaling a concrete integer type. However, even if v1 and v2
+ *     preserve precision for concrete types, other JSON implementations
+ *     may not be able to preserve precision for outputs produced by v1 or v2.
+ *     The `string` tag option can be used to specify that an integer type
+ *     is to be quoted within a JSON string to avoid loss of precision.
+ *     Furthermore, v1 and v2 may still lose precision when unmarshaling
+ *     into an any interface value, where unmarshal uses a float64
+ *     by default to represent a JSON number.
+ *     To change the default, specify the [WithUnmarshalers] option
+ *     with a custom unmarshaler that pre-populates the interface value
+ *     with a concrete Go type that can preserve precision.
+ * ```
+ * 
+ * RFC 8785 specifies a canonical form for any JSON text,
+ * which explicitly defines specific behaviors that RFC 8259 leaves undefined.
+ * In theory, if a text can successfully [jsontext.Value.Canonicalize]
+ * without changing the semantic meaning of the data, then it provides a
+ * greater degree of confidence that the data is more secure and interoperable.
+ * 
+ * The v2 API generally chooses more secure defaults than v1,
+ * but care should still be taken with large integers or unknown members.
+ * 
+ * [Working with JSON]: https://go.dev/doc/tutorial/json
+ * [For example, suppose we have two micro-services.]: https://www.youtube.com/watch?v=avilmOcHKHE&t=1057s
+ */
+namespace json {
+}
+
+/**
+ * Package json implements encoding and decoding of JSON as defined in
+ * RFC 7159. The mapping between JSON and Go values is described
+ * in the documentation for the Marshal and Unmarshal functions.
+ * 
+ * See [JSON and Go] for an introduction to this package.
+ * 
+ * # Security Considerations
+ * 
+ * See the "Security Considerations" section in [encoding/json/v2].
+ * 
+ * For historical reasons, the default behavior of v1 [encoding/json]
+ * unfortunately operates with less secure defaults.
+ * New usages of JSON in Go are encouraged to use [encoding/json/v2] instead.
+ * 
+ * [JSON and Go]: https://go.dev/blog/json
+ */
+/**
+ * Migrating to v2
+ * 
+ * This package (i.e., [encoding/json]) is now formally known as the v1 package
+ * since a v2 package now exists at [encoding/json/v2].
+ * All the behavior of the v1 package is implemented in terms of
+ * the v2 package with the appropriate set of options specified that
+ * preserve the historical behavior of v1.
+ * 
+ * The [jsonv2.Marshal] function is the newer equivalent of v1 [Marshal].
+ * The [jsonv2.Unmarshal] function is the newer equivalent of v1 [Unmarshal].
+ * The v2 functions have the same calling signature as the v1 equivalent
+ * except that they take in variadic [Options] arguments that can be specified
+ * to alter the behavior of marshal or unmarshal. Both v1 and v2 generally
+ * behave in similar ways, but there are some notable differences.
+ * 
+ * The following is a list of differences between v1 and v2:
+ * 
+ * ```
+ *   - In v1, JSON object members are unmarshaled into a Go struct using a
+ *     case-insensitive name match with the JSON name of the fields.
+ *     In contrast, v2 matches fields using an exact, case-sensitive match.
+ *     The [jsonv2.MatchCaseInsensitiveNames] and [MatchCaseSensitiveDelimiter]
+ *     options control this behavior difference. To explicitly specify a Go struct
+ *     field to use a particular name matching scheme, either the `case:ignore`
+ *     or the `case:strict` field option can be specified.
+ *     Field-specified options take precedence over caller-specified options.
+ * 
+ *   - In v1, when marshaling a Go struct, a field marked as `omitempty`
+ *     is omitted if the field value is an "empty" Go value, which is defined as
+ *     false, 0, a nil pointer, a nil interface value, and
+ *     any empty array, slice, map, or string. In contrast, v2 redefines
+ *     `omitempty` to omit a field if it encodes as an "empty" JSON value,
+ *     which is defined as a JSON null, or an empty JSON string, object, or array.
+ *     The [OmitEmptyWithLegacySemantics] option controls this behavior difference.
+ *     Note that `omitempty` behaves identically in both v1 and v2 for a
+ *     Go array, slice, map, or string (assuming no user-defined MarshalJSON method
+ *     overrides the default representation). Existing usages of `omitempty` on a
+ *     Go bool, number, pointer, or interface value should migrate to specifying
+ *     `omitzero` instead (which is identically supported in both v1 and v2).
+ * 
+ *   - In v1, a Go struct field marked as `string` can be used to quote a
+ *     Go string, bool, number, or pointer to such as a JSON string.
+ *     In contrast, v2 restricts the `string` option to only quote a value
+ *     that would normally be represented as a JSON number,
+ *     but also expands support for it to operate with any Go type
+ *     that would normally be represented as a JSON number.
+ *     The [StringifyWithLegacySemantics] option controls this behavior difference.
+ * 
+ *   - In v1, a nil Go slice or Go map is marshaled as a JSON null.
+ *     In contrast, v2 marshals a nil Go slice or Go map as
+ *     an empty JSON array or JSON object, respectively.
+ *     The [jsonv2.FormatNilSliceAsNull] and [jsonv2.FormatNilMapAsNull] options
+ *     control this behavior difference.
+ * 
+ *   - In v1, a Go array may be unmarshaled from a JSON array of any length.
+ *     In contrast, in v2 a Go array must be unmarshaled from a JSON array
+ *     of the same length, otherwise it results in an error.
+ *     The [UnmarshalArrayFromAnyLength] option controls this behavior difference.
+ * 
+ *   - In v1, a Go byte array is represented as a JSON array of JSON numbers.
+ *     In contrast, in v2 a Go byte array is represented as a Base64-encoded JSON string.
+ *     The [FormatByteArrayAsArray] option controls this behavior difference.
+ * 
+ *   - In v1, MarshalJSON methods declared on a pointer receiver are only called
+ *     if the Go value is addressable. In contrast, in v2 a MarshalJSON method
+ *     is always callable regardless of addressability.
+ *     The [CallMethodsWithLegacySemantics] option controls this behavior difference.
+ * 
+ *   - In v1, MarshalJSON and UnmarshalJSON methods are never called for Go map keys.
+ *     In contrast, in v2 a MarshalJSON or UnmarshalJSON method is eligible for
+ *     being called for Go map keys.
+ *     The [CallMethodsWithLegacySemantics] option controls this behavior difference.
+ * 
+ *   - In v1, a Go map is marshaled in a deterministic order.
+ *     In contrast, in v2 a Go map is marshaled in a non-deterministic order.
+ *     The [jsonv2.Deterministic] option controls this behavior difference.
+ * 
+ *   - In v1, JSON strings are encoded with HTML-specific or JavaScript-specific
+ *     characters being escaped. In contrast, in v2 JSON strings use the minimal
+ *     encoding and only escape if required by the JSON grammar.
+ *     The [jsontext.EscapeForHTML] and [jsontext.EscapeForJS] options
+ *     control this behavior difference.
+ * 
+ *   - In v1, bytes of invalid UTF-8 within a string are silently replaced with
+ *     the Unicode replacement character. In contrast, in v2 the presence of
+ *     invalid UTF-8 results in an error. The [jsontext.AllowInvalidUTF8] option
+ *     controls this behavior difference.
+ * 
+ *   - In v1, a JSON object with duplicate names is permitted.
+ *     In contrast, in v2 a JSON object with duplicate names results in an error.
+ *     The [jsontext.AllowDuplicateNames] option controls this behavior difference.
+ * 
+ *   - In v1, when unmarshaling a JSON null into a non-empty Go value it will
+ *     inconsistently either zero out the value or do nothing.
+ *     In contrast, in v2 unmarshaling a JSON null will consistently and always
+ *     zero out the underlying Go value. The [MergeWithLegacySemantics] option
+ *     controls this behavior difference.
+ * 
+ *   - In v1, when unmarshaling a JSON value into a non-zero Go value,
+ *     it merges into the original Go value for array elements, slice elements,
+ *     struct fields (but not map values),
+ *     pointer values, and interface values (only if a non-nil pointer).
+ *     In contrast, in v2 unmarshal merges into the Go value
+ *     for struct fields, map values, pointer values, and interface values.
+ *     In general, the v2 semantic merges when unmarshaling a JSON object,
+ *     otherwise it replaces the value. The [MergeWithLegacySemantics] option
+ *     controls this behavior difference.
+ * 
+ *   - In v1, a [time.Duration] is represented as a JSON number containing
+ *     the decimal number of nanoseconds. In contrast, in v2 a [time.Duration]
+ *     has no default representation and results in a runtime error.
+ *     The [FormatDurationAsNano] option controls this behavior difference.
+ * 
+ *   - In v1, errors are never reported at runtime for Go struct types
+ *     that have some form of structural error (e.g., a malformed tag option).
+ *     In contrast, v2 reports a runtime error for Go types that are invalid
+ *     as they relate to JSON serialization. For example, a Go struct
+ *     with only unexported fields cannot be serialized.
+ *     The [ReportErrorsWithLegacySemantics] option controls this behavior difference.
+ * ```
+ * 
+ * As mentioned, the entirety of v1 is implemented in terms of v2,
+ * where options are implicitly specified to opt into legacy behavior.
+ * For example, [Marshal] directly calls [jsonv2.Marshal] with [DefaultOptionsV1].
+ * Similarly, [Unmarshal] directly calls [jsonv2.Unmarshal] with [DefaultOptionsV1].
+ * The [DefaultOptionsV1] option represents the set of all options that specify
+ * default v1 behavior.
+ * 
+ * For many of the behavior differences, there are Go struct field options
+ * that the author of a Go type can specify to control the behavior such that
+ * the type is represented identically in JSON under either v1 or v2 semantics.
+ * 
+ * The availability of [DefaultOptionsV1] and [jsonv2.DefaultOptionsV2],
+ * where later options take precedence over former options allows for
+ * a gradual migration from v1 to v2. For example:
+ * 
+ * ```
+ *   - jsonv1.Marshal(v)
+ *     uses default v1 semantics.
+ * 
+ *   - jsonv2.Marshal(v, jsonv1.DefaultOptionsV1())
+ *     is semantically equivalent to jsonv1.Marshal
+ *     and thus uses default v1 semantics.
+ * 
+ *   - jsonv2.Marshal(v, jsonv1.DefaultOptionsV1(), jsontext.AllowDuplicateNames(false))
+ *     uses mostly v1 semantics, but opts into one particular v2-specific behavior.
+ * 
+ *   - jsonv2.Marshal(v, jsonv1.CallMethodsWithLegacySemantics(true))
+ *     uses mostly v2 semantics, but opts into one particular v1-specific behavior.
+ * 
+ *   - jsonv2.Marshal(v, ..., jsonv2.DefaultOptionsV2())
+ *     is semantically equivalent to jsonv2.Marshal since
+ *     jsonv2.DefaultOptionsV2 overrides any options specified earlier
+ *     and thus uses default v2 semantics.
+ * 
+ *   - jsonv2.Marshal(v)
+ *     uses default v2 semantics.
+ * ```
+ * 
+ * All new usages of "json" in Go should use the v2 package,
+ * but the v1 package will forever remain supported.
+ * 
+ * See the [encoding/json/v2 Migration Guide] for additional detail on migration approaches.
+ * 
+ * [encoding/json/v2 Migration Guide]: https://go.dev/doc/jsonv2-migration
+ */
+namespace json {
+ // @ts-ignore
+ import jsonv2 = json
+ /**
+  * RawMessage is a raw encoded JSON value.
+  * It implements [Marshaler] and [Unmarshaler] and can
+  * be used to delay JSON decoding or precompute a JSON encoding.
+  */
+ interface RawMessage extends jsontext.Value{}
+}
+
+/**
+ * Package syntax parses regular expressions into parse trees and compiles
+ * parse trees into programs. Most clients of regular expressions will use the
+ * facilities of package [regexp] (such as [regexp.Compile] and [regexp.Match]) instead of this package.
+ * 
+ * # Syntax
+ * 
+ * The regular expression syntax understood by this package when parsing with the [Perl] flag is as follows.
+ * Parts of the syntax can be disabled by passing alternate flags to [Parse].
+ * 
+ * Single characters:
+ * 
+ * ```
+ * 	.              any character, possibly including newline (flag s=true)
+ * 	[xyz]          character class
+ * 	[^xyz]         negated character class
+ * 	\d             Perl character class
+ * 	\D             negated Perl character class
+ * 	[[:alpha:]]    ASCII character class
+ * 	[[:^alpha:]]   negated ASCII character class
+ * 	\pN            Unicode character class (one-letter name)
+ * 	\p{Greek}      Unicode character class
+ * 	\PN            negated Unicode character class (one-letter name)
+ * 	\P{Greek}      negated Unicode character class
+ * ```
+ * 
+ * Composites:
+ * 
+ * ```
+ * 	xy             x followed by y
+ * 	x|y            x or y (prefer x)
+ * ```
+ * 
+ * Repetitions:
+ * 
+ * ```
+ * 	x*             zero or more x, prefer more
+ * 	x+             one or more x, prefer more
+ * 	x?             zero or one x, prefer one
+ * 	x{n,m}         n or n+1 or ... or m x, prefer more
+ * 	x{n,}          n or more x, prefer more
+ * 	x{n}           exactly n x
+ * 	x*?            zero or more x, prefer fewer
+ * 	x+?            one or more x, prefer fewer
+ * 	x??            zero or one x, prefer zero
+ * 	x{n,m}?        n or n+1 or ... or m x, prefer fewer
+ * 	x{n,}?         n or more x, prefer fewer
+ * 	x{n}?          exactly n x
+ * ```
+ * 
+ * Implementation restriction: The counting forms x{n,m}, x{n,}, and x{n}
+ * reject forms that create a minimum or maximum repetition count above 1000.
+ * Unlimited repetitions are not subject to this restriction.
+ * 
+ * Grouping:
+ * 
+ * ```
+ * 	(re)           numbered capturing group (submatch)
+ * 	(?P<name>re)   named & numbered capturing group (submatch)
+ * 	(?<name>re)    named & numbered capturing group (submatch)
+ * 	(?:re)         non-capturing group
+ * 	(?flags)       set flags within current group; non-capturing
+ * 	(?flags:re)    set flags during re; non-capturing
+ * 
+ * 	Flag syntax is xyz (set) or -xyz (clear) or xy-z (set xy, clear z). The flags are:
+ * 
+ * 	i              case-insensitive (default false)
+ * 	m              multi-line mode: ^ and $ match begin/end line in addition to begin/end text (default false)
+ * 	s              let . match \n (default false)
+ * 	U              ungreedy: swap meaning of x* and x*?, x+ and x+?, etc (default false)
+ * ```
+ * 
+ * Empty strings:
+ * 
+ * ```
+ * 	^              at beginning of text or line (flag m=true)
+ * 	$              at end of text (like \z not \Z) or line (flag m=true)
+ * 	\A             at beginning of text
+ * 	\b             at ASCII word boundary (\w on one side and \W, \A, or \z on the other)
+ * 	\B             not at ASCII word boundary
+ * 	\z             at end of text
+ * ```
+ * 
+ * Escape sequences:
+ * 
+ * ```
+ * 	\a             bell (== \007)
+ * 	\f             form feed (== \014)
+ * 	\t             horizontal tab (== \011)
+ * 	\n             newline (== \012)
+ * 	\r             carriage return (== \015)
+ * 	\v             vertical tab character (== \013)
+ * 	\*             literal *, for any punctuation character *
+ * 	\123           octal character code (up to three digits)
+ * 	\x7F           hex character code (exactly two digits)
+ * 	\x{10FFFF}     hex character code
+ * 	\Q...\E        literal text ... even if ... has punctuation
+ * ```
+ * 
+ * Character class elements:
+ * 
+ * ```
+ * 	x              single character
+ * 	A-Z            character range (inclusive)
+ * 	\d             Perl character class
+ * 	[:foo:]        ASCII character class foo
+ * 	\p{Foo}        Unicode character class Foo
+ * 	\pF            Unicode character class F (one-letter name)
+ * ```
+ * 
+ * Named character classes as character class elements:
+ * 
+ * ```
+ * 	[\d]           digits (== \d)
+ * 	[^\d]          not digits (== \D)
+ * 	[\D]           not digits (== \D)
+ * 	[^\D]          not not digits (== \d)
+ * 	[[:name:]]     named ASCII class inside character class (== [:name:])
+ * 	[^[:name:]]    named ASCII class inside negated character class (== [:^name:])
+ * 	[\p{Name}]     named Unicode property inside character class (== \p{Name})
+ * 	[^\p{Name}]    named Unicode property inside negated character class (== \P{Name})
+ * ```
+ * 
+ * Perl character classes (all ASCII-only):
+ * 
+ * ```
+ * 	\d             digits (== [0-9])
+ * 	\D             not digits (== [^0-9])
+ * 	\s             whitespace (== [\t\n\f\r ])
+ * 	\S             not whitespace (== [^\t\n\f\r ])
+ * 	\w             word characters (== [0-9A-Za-z_])
+ * 	\W             not word characters (== [^0-9A-Za-z_])
+ * ```
+ * 
+ * ASCII character classes:
+ * 
+ * ```
+ * 	[[:alnum:]]    alphanumeric (== [0-9A-Za-z])
+ * 	[[:alpha:]]    alphabetic (== [A-Za-z])
+ * 	[[:ascii:]]    ASCII (== [\x00-\x7F])
+ * 	[[:blank:]]    blank (== [\t ])
+ * 	[[:cntrl:]]    control (== [\x00-\x1F\x7F])
+ * 	[[:digit:]]    digits (== [0-9])
+ * 	[[:graph:]]    graphical (== [!-~] == [A-Za-z0-9!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])
+ * 	[[:lower:]]    lower case (== [a-z])
+ * 	[[:print:]]    printable (== [ -~] == [ [:graph:]])
+ * 	[[:punct:]]    punctuation (== [!-/:-@[-`{-~])
+ * 	[[:space:]]    whitespace (== [\t\n\v\f\r ])
+ * 	[[:upper:]]    upper case (== [A-Z])
+ * 	[[:word:]]     word characters (== [0-9A-Za-z_])
+ * 	[[:xdigit:]]   hex digit (== [0-9A-Fa-f])
+ * ```
+ * 
+ * Unicode character classes are those in [unicode.Categories],
+ * [unicode.CategoryAliases], and [unicode.Scripts].
+ */
+namespace syntax {
+ /**
+  * Flags control the behavior of the parser and record information about regexp context.
+  */
+ interface Flags extends Number{}
 }
 
 /**
@@ -25474,31 +24393,182 @@ namespace pgrolecheck {
 }
 
 /**
- * Package syncjournal implements the database-side foundation of a future
- * loss-resistant offline sync protocol. It is not wired to public routes.
- * Callers must keep capture, authorization, generation and retention contracts
- * separate from the snapshot-window primitive.
+ * Package jwt is a Go implementation of JSON Web Tokens: http://self-issued.info/docs/draft-jones-json-web-token.html
+ * 
+ * See README.md for more info.
  */
-namespace syncjournal {
+namespace jwt {
  /**
-  * Visibility is a server-held, bounded manifest of a complete authorized
-  * identifier set. Never construct it from client-supplied IDs or raw journal
-  * rows. Persist/acknowledge it only after the corresponding response succeeds.
-  * The prototype deliberately has no serialization or public endpoint.
+  * MapClaims is a claims type that uses the map[string]any for JSON
+  * decoding. This is the default claims type if you don't supply one
   */
- interface Visibility {
- }
- interface Visibility {
-  scope(): CursorScope
- }
- interface Visibility {
-  snapshot(): string
- }
- interface Visibility {
+ interface MapClaims extends _TygojaDict{}
+ interface MapClaims {
   /**
-   * IDs is an internal authorized identifier set, not an enriched record body.
+   * GetExpirationTime implements the Claims interface.
    */
-  iDs(): Array<string>
+  getExpirationTime(): (NumericDate)
+ }
+ interface MapClaims {
+  /**
+   * GetNotBefore implements the Claims interface.
+   */
+  getNotBefore(): (NumericDate)
+ }
+ interface MapClaims {
+  /**
+   * GetIssuedAt implements the Claims interface.
+   */
+  getIssuedAt(): (NumericDate)
+ }
+ interface MapClaims {
+  /**
+   * GetAudience implements the Claims interface.
+   */
+  getAudience(): ClaimStrings
+ }
+ interface MapClaims {
+  /**
+   * GetIssuer implements the Claims interface.
+   */
+  getIssuer(): string
+ }
+ interface MapClaims {
+  /**
+   * GetSubject implements the Claims interface.
+   */
+  getSubject(): string
+ }
+}
+
+namespace store {
+ /**
+  * Store defines a concurrent safe in memory key-value data store.
+  */
+ interface Store<K,T> {
+ }
+ interface Store<K, T> {
+  /**
+   * Reset clears the store and replaces the store data with a
+   * shallow copy of the provided newData.
+   */
+  reset(newData: _TygojaDict): void
+ }
+ interface Store<K, T> {
+  /**
+   * Length returns the current number of elements in the store.
+   */
+  length(): number
+ }
+ interface Store<K, T> {
+  /**
+   * RemoveAll removes all the existing store entries.
+   */
+  removeAll(): void
+ }
+ interface Store<K, T> {
+  /**
+   * Remove removes a single entry from the store.
+   * 
+   * Remove does nothing if key doesn't exist in the store.
+   */
+  remove(key: K): void
+ }
+ interface Store<K, T> {
+  /**
+   * Has checks if element with the specified key exist or not.
+   */
+  has(key: K): boolean
+ }
+ interface Store<K, T> {
+  /**
+   * Get returns a single element value from the store.
+   * 
+   * If key is not set, the zero T value is returned.
+   */
+  get(key: K): T
+ }
+ interface Store<K, T> {
+  /**
+   * GetOk is similar to Get but returns also a boolean indicating whether the key exists or not.
+   */
+  getOk(key: K): [T, boolean]
+ }
+ interface Store<K, T> {
+  /**
+   * GetAll returns a shallow copy of the current store data.
+   */
+  getAll(): _TygojaDict
+ }
+ interface Store<K, T> {
+  /**
+   * Keys returns a slice with all of the store keys.
+   */
+  keys(): Array<K>
+ }
+ interface Store<K, T> {
+  /**
+   * Values returns a slice with all of the store values.
+   */
+  values(): Array<T>
+ }
+ interface Store<K, T> {
+  /**
+   * Set sets (or overwrite if already exists) a new value for key.
+   */
+  set(key: K, value: T): void
+ }
+ interface Store<K, T> {
+  /**
+   * SetFunc sets (or overwrite if already exists) a new value resolved
+   * from the function callback for the provided key.
+   * 
+   * The function callback receives as argument the old store element value (if exists).
+   * If there is no old store element, the argument will be the T zero value.
+   * 
+   * Example:
+   * 
+   * ```
+   * 	s := store.New[string, int](nil)
+   * 	s.SetFunc("count", func(old int) int {
+   * 	    return old + 1
+   * 	})
+   * ```
+   */
+  setFunc(key: K, fn: (old: T) => T): void
+ }
+ interface Store<K, T> {
+  /**
+   * GetOrSet retrieves a single existing value for the provided key
+   * or stores a new one if it doesn't exist.
+   */
+  getOrSet(key: K, setFunc: () => T): T
+ }
+ interface Store<K, T> {
+  /**
+   * SetIfLessThanLimit sets (or overwrite if already exist) a new value for key.
+   * 
+   * This method is similar to Set() but **it will skip adding new elements**
+   * to the store if the store length has reached the specified limit.
+   * false is returned if maxAllowedElements limit is reached.
+   */
+  setIfLessThanLimit(key: K, value: T, maxAllowedElements: number): boolean
+ }
+ interface Store<K, T> {
+  /**
+   * UnmarshalJSON implements [json.Unmarshaler] and imports the
+   * provided JSON data into the store.
+   * 
+   * The store entries that match with the ones from the data will be overwritten with the new value.
+   */
+  unmarshalJSON(data: string|Array<number>): void
+ }
+ interface Store<K, T> {
+  /**
+   * MarshalJSON implements [json.Marshaler] and export the current
+   * store data into valid JSON.
+   */
+  marshalJSON(): string|Array<number>
  }
 }
 
@@ -25982,195 +25052,182 @@ namespace auth {
  }
 }
 
-/**
- * Package cron implements a crontab-like service to execute and schedule
- * repeative tasks/jobs.
- * 
- * Example:
- * 
- * ```
- * 	c := cron.New()
- * 	c.MustAdd("dailyReport", "0 0 * * *", func() { ... })
- * 	c.Start()
- * ```
- */
-namespace cron {
+namespace hook {
  /**
-  * Cron is a crontab-like struct for tasks/jobs scheduling.
+  * Event implements [Resolver] and it is intended to be used as a base
+  * Hook event that you can embed in your custom typed event structs.
   * 
-  * ruxbase: the claim field (see ClaimFunc)
+  * Example:
+  * 
+  * ```
+  * 	type CustomEvent struct {
+  * 		hook.Event
+  * 
+  * 		SomeField int
+  * 	}
+  * ```
   */
- interface Cron {
- }
- interface Cron {
+ interface Event {
   /**
-   * SetInterval changes the current cron tick interval
-   * (it usually should be >= 1 minute).
+   * Extra holds any dynamic data that could be passed between event handlers.
    */
-  setInterval(d: time.Duration): void
+  extra: _TygojaDict
  }
- interface Cron {
+ interface Event {
   /**
-   * SetClaimFunc registers an optional function that is called before
-   * running each scheduled job (see [ClaimFunc]).
-   * 
-   * It is not called for the jobs that are executed manually with [Job.Run].
+   * Next calls the next hook handler.
    */
-  setClaimFunc(fn: ClaimFunc): void
- }
- interface Cron {
-  /**
-   * SetTimezone changes the current cron tick timezone.
-   */
-  setTimezone(l: time.Location): void
- }
- interface Cron {
-  /**
-   * MustAdd is similar to Add() but panic on failure.
-   */
-  mustAdd(jobId: string, cronExpr: string, run: () => void): void
- }
- interface Cron {
-  /**
-   * Add registers a single cron job.
-   * 
-   * If there is already a job with the provided id, then the old job
-   * will be replaced with the new one.
-   * 
-   * cronExpr is a regular cron expression, eg. "0 *\/3 * * *" (aka. at minute 0 past every 3rd hour).
-   * Check cron.NewSchedule() for the supported tokens.
-   */
-  add(jobId: string, cronExpr: string, fn: () => void): void
- }
- interface Cron {
-  /**
-   * Remove removes a single cron job by its id.
-   */
-  remove(jobId: string): void
- }
- interface Cron {
-  /**
-   * RemoveAll removes all registered cron jobs.
-   */
-  removeAll(): void
- }
- interface Cron {
-  /**
-   * Total returns the current total number of registered cron jobs.
-   */
-  total(): number
- }
- interface Cron {
-  /**
-   * Jobs returns a shallow copy of the currently registered cron jobs.
-   */
-  jobs(): Array<(Job | undefined)>
- }
- interface Cron {
-  /**
-   * Stop stops the current cron ticker (if not already).
-   * 
-   * You can resume the ticker by calling Start().
-   * 
-   * ruxbase: fix deadlock in Stop() by closing stopCh instead of blocking chan send (RB-CRON-01)
-   * ruxbase: scheduling cancellation is deliberately separated from draining:
-   * Stop only stops scheduling and returns immediately (safe from any
-   * goroutine, including jobs and their children); shutdown paths that must
-   * wait for in-flight jobs call Drain with a bounded context (cron drain fix).
-   */
-  stop(): void
- }
- interface Cron {
-  /**
-   * StopAndDrain stops scheduling atomically with marking the cron draining
-   * (Start is a no-op until the drain finishes, so no new jobs can be admitted
-   * across the teardown boundary), then waits for the jobs in flight at
-   * snapshot time or ctx expiry.
-   * 
-   * ruxbase: on ctx expiry it returns the context error with scheduling left
-   * stopped and resources untouched, so a later StopAndDrain (or Start) can
-   * complete safely (cron drain fix).
-   */
-  stopAndDrain(ctx: context.Context): void
- }
- interface Cron {
-  /**
-   * BeginTeardown stops scheduling, registers a teardown hold (Start stays a
-   * no-op while any hold is active), then waits for in-flight jobs like Drain.
-   * 
-   * ruxbase: the caller MUST call EndTeardown exactly once after a successful
-   * BeginTeardown, once its teardown completes; on ctx expiry BeginTeardown
-   * releases its own hold and returns the error with scheduling left stopped,
-   * so a later BeginTeardown can retry safely (cron drain fix).
-   */
-  beginTeardown(ctx: context.Context): void
- }
- interface Cron {
-  /**
-   * EndTeardown releases one BeginTeardown hold, reopening Start admission
-   * (scheduling itself still requires an explicit Start).
-   * 
-   * ruxbase: counterpart of BeginTeardown (cron drain fix).
-   */
-  endTeardown(): void
- }
- interface Cron {
-  /**
-   * Drain waits until the jobs that were in flight when Drain was called have
-   * finished, or ctx is done.
-   * 
-   * ruxbase: the wait touches no lifecycle lock (it snapshots idleCh under mux
-   * and then selects), so concurrent Start/Stop/Drain and job/child lifecycle
-   * calls cannot deadlock; a wedged or self-draining job is bounded by ctx
-   * (cron drain fix).
-   */
-  drain(ctx: context.Context): void
- }
- interface Cron {
-  /**
-   * Start starts the cron ticker.
-   * 
-   * Calling Start() on already started cron will restart the ticker.
-   * 
-   * ruxbase: atomically stops previous run and initializes cancellation channel (RB-CRON-01)
-   * ruxbase: each Start bumps the generation so ticks from a previous run are
-   * rejected by runDue instead of launching after a restart (cron drain fix)
-   */
-  start(): void
- }
- interface Cron {
-  /**
-   * HasStarted checks whether the current Cron ticker has been started.
-   */
-  hasStarted(): boolean
- }
-}
-
-namespace mailer {
- /**
-  * Message defines a generic email message struct.
-  */
- interface Message {
-  from: { address: string; name?: string; }
-  to: Array<{ address: string; name?: string; }>
-  bcc: Array<{ address: string; name?: string; }>
-  cc: Array<{ address: string; name?: string; }>
-  subject: string
-  html: string
-  text: string
-  headers: _TygojaDict
-  attachments: _TygojaDict
-  inlineAttachments: _TygojaDict
+  next(): void
  }
  /**
-  * Mailer defines a base mail client interface.
+  * Handler defines a single Hook handler.
+  * Multiple handlers can share the same id.
+  * If Id is not explicitly set it will be autogenerated by Hook.Add and Hook.AddHandler.
   */
- interface Mailer {
-  [key:string]: any;
+ interface Handler<T> {
   /**
-   * Send sends an email with the provided Message.
+   * Func defines the handler function to execute.
+   * 
+   * Note that users need to call e.Next() in order to proceed with
+   * the execution of the hook chain.
    */
-  send(message: Message): void
+  func: (_arg0: T) => void
+  /**
+   * Id is the unique identifier of the handler.
+   * 
+   * It could be used later to remove the handler from a hook via [Hook.Remove].
+   * 
+   * If missing, an autogenerated value will be assigned when adding
+   * the handler to a hook.
+   */
+  id: string
+  /**
+   * Priority allows changing the default exec priority of the handler within a hook.
+   * 
+   * If 0, the handler will be executed in the same order it was registered.
+   */
+  priority: number
+ }
+ /**
+  * Hook defines a generic concurrent safe structure for managing event hooks.
+  * 
+  * When using custom event it must embed the base [hook.Event].
+  * 
+  * Example:
+  * 
+  * ```
+  * 	type CustomEvent struct {
+  * 		hook.Event
+  * 		SomeField int
+  * 	}
+  * 
+  * 	h := Hook[*CustomEvent]{}
+  * 
+  * 	h.BindFunc(func(e *CustomEvent) error {
+  * 		println(e.SomeField)
+  * 
+  * 		return e.Next()
+  * 	})
+  * 
+  * 	h.Trigger(&CustomEvent{ SomeField: 123 })
+  * ```
+  */
+ interface Hook<T> {
+ }
+ interface Hook<T> {
+  /**
+   * Bind registers the provided handler to the current hooks queue.
+   * 
+   * If handler.Id is empty it is updated with autogenerated value.
+   * 
+   * If a handler from the current hook list has Id matching handler.Id
+   * then the old handler is replaced with the new one.
+   */
+  bind(handler: Handler<T>): string
+ }
+ interface Hook<T> {
+  /**
+   * BindFunc is similar to Bind but registers a new handler from just the provided function.
+   * 
+   * The registered handler is added with a default 0 priority and the id will be autogenerated.
+   * 
+   * If you want to register a handler with custom priority or id use the [Hook.Bind] method.
+   */
+  bindFunc(fn: (e: T) => void): string
+ }
+ interface Hook<T> {
+  /**
+   * Unbind removes one or many hook handler by their id.
+   */
+  unbind(...idsToRemove: string[]): void
+ }
+ interface Hook<T> {
+  /**
+   * UnbindAll removes all registered handlers.
+   */
+  unbindAll(): void
+ }
+ interface Hook<T> {
+  /**
+   * Length returns to total number of registered hook handlers.
+   */
+  length(): number
+ }
+ interface Hook<T> {
+  /**
+   * HasApplicableHandlersExcludingPtrs reports whether any registered handler
+   * is applicable to eventTags and is not one of the exact excludedPtrs handlers.
+   * 
+   * Pointer identity (rather than string Id) ensures a caller-registered handler
+   * with a colliding Id is never mistakenly excluded.
+   */
+  hasApplicableHandlersExcludingPtrs(eventTags: Array<string>, ...excludedPtrs: (Handler<T> | undefined)[]): boolean
+ }
+ interface Hook<T> {
+  /**
+   * Trigger executes all registered hook handlers one by one
+   * with the specified event as an argument.
+   * 
+   * Optionally, this method allows also to register additional one off
+   * handler funcs that will be temporary appended to the handlers queue.
+   * 
+   * NB! Each hook handler must call event.Next() in order the hook chain to proceed.
+   */
+  trigger(event: T, ...oneOffHandlerFuncs: ((_arg0: T) => void)[]): void
+ }
+ /**
+  * TaggedHook defines a proxy hook which register handlers that are triggered only
+  * if the TaggedHook.tags are empty or includes at least one of the event data tag(s).
+  */
+ type _srfeSrM<T> = mainHook<T>
+ interface TaggedHook<T> extends _srfeSrM<T> {
+ }
+ interface TaggedHook<T> {
+  /**
+   * CanTriggerOn checks if the current TaggedHook can be triggered with
+   * the provided event data tags.
+   * 
+   * It returns always true if the hook doesn't have any tags.
+   */
+  canTriggerOn(tagsToCheck: Array<string>): boolean
+ }
+ interface TaggedHook<T> {
+  /**
+   * Bind registers the provided handler to the current hooks queue.
+   * 
+   * It is similar to [Hook.Bind] with the difference that the handler
+   * function is invoked only if the event data tags satisfy h.CanTriggerOn.
+   */
+  bind(handler: Handler<T>): string
+ }
+ interface TaggedHook<T> {
+  /**
+   * BindFunc registers a new handler with the specified function.
+   * 
+   * It is similar to [Hook.Bind] with the difference that the handler
+   * function is invoked only if the event data tags satisfy h.CanTriggerOn.
+   */
+  bindFunc(fn: (e: T) => void): string
  }
 }
 
@@ -26277,8 +25334,8 @@ namespace router {
   * 
   * NB! It is expected that the Response and Request fields are always set.
   */
- type _sOrjTYU = hook.Event
- interface Event extends _sOrjTYU {
+ type _snteHIf = hook.Event
+ interface Event extends _snteHIf {
   response: http.ResponseWriter
   request?: http.Request
  }
@@ -26517,178 +25574,14 @@ namespace router {
   * 	http.ListenAndServe("localhost:8090", mux)
   * ```
   */
- type _srXxBMa<T> = RouterGroup<T>
- interface Router<T> extends _srXxBMa<T> {
+ type _sOnNGJX<T> = RouterGroup<T>
+ interface Router<T> extends _sOnNGJX<T> {
  }
  interface Router<T> {
   /**
    * BuildMux constructs a new mux [http.Handler] instance from the current router configurations.
    */
   buildMux(): http.Handler
- }
-}
-
-namespace subscriptions {
- /**
-  * Broker defines a struct for managing subscriptions clients.
-  */
- interface Broker {
- }
- interface Broker {
-  /**
-   * SetUnregisterHook registers a function that runs right before Unregister discards a client, while
-   * the client can still receive messages. It lets the realtime qualification observer take the exact
-   * delivery boundary of a connection (what was owed to it) before it stops receiving.
-   */
-  setUnregisterHook(fn: (clientId: string) => void): void
- }
- interface Broker {
-  /**
-   * Clients returns a shallow copy of all registered clients indexed
-   * with their connection id.
-   */
-  clients(): _TygojaDict
- }
- interface Broker {
-  /**
-   * ChunkedClients splits the current clients into a chunked slice.
-   */
-  chunkedClients(chunkSize: number): Array<Array<Client>>
- }
- interface Broker {
-  /**
-   * TotalClients returns the total number of registered clients.
-   */
-  totalClients(): number
- }
- interface Broker {
-  /**
-   * ClientById finds a registered client by its id.
-   * 
-   * Returns non-nil error when client with clientId is not registered.
-   */
-  clientById(clientId: string): Client
- }
- interface Broker {
-  /**
-   * Register adds a new client to the broker instance.
-   */
-  register(client: Client): void
- }
- interface Broker {
-  /**
-   * Unregister removes a single client by its id and marks it as discarded.
-   * 
-   * If client with clientId doesn't exist, this method does nothing.
-   */
-  unregister(clientId: string): void
- }
- /**
-  * Client is an interface for a generic subscription client.
-  */
- interface Client {
-  [key:string]: any;
-  /**
-   * Id Returns the unique id of the client.
-   */
-  id(): string
-  /**
-   * Channel returns the client's communication channel.
-   * 
-   * NB! The channel shouldn't be used after calling Discard().
-   */
-  channel(): undefined
-  /**
-   * Subscriptions returns a shallow copy of the client subscriptions matching the prefixes.
-   * If no prefix is specified, returns all subscriptions.
-   */
-  subscriptions(...prefixes: string[]): _TygojaDict
-  /**
-   * Subscribe subscribes the client to the provided subscriptions list.
-   * 
-   * Each subscription can also have "options" (json serialized SubscriptionOptions) as query parameter.
-   * 
-   * Example:
-   * 
-   * ```
-   * 	Subscribe(
-   * 	    "subscriptionA",
-   * 	    `subscriptionB?options={"query":{"a":1},"headers":{"x_token":"abc"}}`,
-   * 	)
-   * ```
-   */
-  subscribe(...subs: string[]): void
-  /**
-   * Unsubscribe unsubscribes the client from the provided subscriptions list.
-   */
-  unsubscribe(...subs: string[]): void
-  /**
-   * HasSubscription checks if the client is subscribed to `sub`.
-   */
-  hasSubscription(sub: string): boolean
-  /**
-   * Set stores any value to the client's context.
-   */
-  set(key: string, value: any): void
-  /**
-   * Unset removes a single value from the client's context.
-   */
-  unset(key: string): void
-  /**
-   * Get retrieves the key value from the client's context.
-   */
-  get(key: string): any
-  /**
-   * Discard marks the client as "discarded" (and closes its channel),
-   * meaning that it shouldn't be used anymore for sending new messages.
-   * 
-   * It is safe to call Discard() multiple times.
-   */
-  discard(): void
-  /**
-   * IsDiscarded indicates whether the client has been "discarded"
-   * and should no longer be used.
-   */
-  isDiscarded(): boolean
-  /**
-   * Send sends the specified message to the client's channel (if not discarded).
-   */
-  send(m: Message): void
- }
- /**
-  * Message defines a client's channel data.
-  */
- interface Message {
-  /**
-   * ruxbase: optional event id propagated for PostgreSQL WAL/cluster realtime ordering
-   */
-  id: string
-  name: string
-  data: string|Array<number>
-  /**
-   * ruxbase: qualification-only delivery provenance. It is never serialized by
-   * WriteSSE, so the SSE wire format and the SDK-visible stream are unchanged.
-   */
-  provenance?: Provenance
-  /**
-   * ruxbase: opaque in-memory ordering key of the journal row of a live frame,
-   * used by the reconnect gate. It is never serialized by WriteSSE.
-   */
-  order: any
- }
- interface Message {
-  /**
-   * WriteSSE writes the current message in a SSE format into the provided writer.
-   * 
-   * For example, writing to a router.Event:
-   * 
-   * ```
-   * 	m := Message{Name: "users/create", Data: []byte{...}}
-   * 	m.WriteSSE(e.Response, "yourEventId")
-   * 	e.Flush()
-   * ```
-   */
-  writeSSE(w: io.Writer, eventId: string): void
  }
 }
 
@@ -27774,27 +26667,196 @@ namespace cobra {
  }
 }
 
-namespace cmd {
+namespace subscriptions {
  /**
-  * VersionInfo reports build runtime version alongside centralized upstream-aligned manifest metadata.
+  * Broker defines a struct for managing subscriptions clients.
   */
- interface VersionInfo {
-  version: string
-  mcpVersion: string
-  versionPolicy: string
-  ruxbaseBaseVersion: string
-  ruxbaseMaintenanceRevision: number
-  ruxbaseDisplayVersion: string
-  publishedRuxbaseVersion: string
-  publishedUpstreamBaseline: string
-  upstreamIntegratedVersion: string
-  upstreamIntegratedCommit: string
-  upstreamIntegratedTree: string
-  lastReviewedUpstreamVersion: string
-  lastCertifiedUpstreamVersion: string
-  lastMergedUpstreamVersion: string
-  latestDiscoveredUpstreamVersion: string
-  releaseQualificationStatus: string
+ interface Broker {
+ }
+ interface Broker {
+  /**
+   * SetUnregisterHook registers a function that runs right before Unregister discards a client, while
+   * the client can still receive messages. It lets the realtime qualification observer take the exact
+   * delivery boundary of a connection (what was owed to it) before it stops receiving.
+   */
+  setUnregisterHook(fn: (clientId: string) => void): void
+ }
+ interface Broker {
+  /**
+   * Clients returns a shallow copy of all registered clients indexed
+   * with their connection id.
+   */
+  clients(): _TygojaDict
+ }
+ interface Broker {
+  /**
+   * ChunkedClients splits the current clients into a chunked slice.
+   */
+  chunkedClients(chunkSize: number): Array<Array<Client>>
+ }
+ interface Broker {
+  /**
+   * TotalClients returns the total number of registered clients.
+   */
+  totalClients(): number
+ }
+ interface Broker {
+  /**
+   * ClientById finds a registered client by its id.
+   * 
+   * Returns non-nil error when client with clientId is not registered.
+   */
+  clientById(clientId: string): Client
+ }
+ interface Broker {
+  /**
+   * Register adds a new client to the broker instance.
+   */
+  register(client: Client): void
+ }
+ interface Broker {
+  /**
+   * Unregister removes a single client by its id and marks it as discarded.
+   * 
+   * If client with clientId doesn't exist, this method does nothing.
+   */
+  unregister(clientId: string): void
+ }
+ /**
+  * Client is an interface for a generic subscription client.
+  */
+ interface Client {
+  [key:string]: any;
+  /**
+   * Id Returns the unique id of the client.
+   */
+  id(): string
+  /**
+   * Channel returns the client's communication channel.
+   * 
+   * NB! The channel shouldn't be used after calling Discard().
+   */
+  channel(): undefined
+  /**
+   * Subscriptions returns a shallow copy of the client subscriptions matching the prefixes.
+   * If no prefix is specified, returns all subscriptions.
+   */
+  subscriptions(...prefixes: string[]): _TygojaDict
+  /**
+   * Subscribe subscribes the client to the provided subscriptions list.
+   * 
+   * Each subscription can also have "options" (json serialized SubscriptionOptions) as query parameter.
+   * 
+   * Example:
+   * 
+   * ```
+   * 	Subscribe(
+   * 	    "subscriptionA",
+   * 	    `subscriptionB?options={"query":{"a":1},"headers":{"x_token":"abc"}}`,
+   * 	)
+   * ```
+   */
+  subscribe(...subs: string[]): void
+  /**
+   * Unsubscribe unsubscribes the client from the provided subscriptions list.
+   */
+  unsubscribe(...subs: string[]): void
+  /**
+   * HasSubscription checks if the client is subscribed to `sub`.
+   */
+  hasSubscription(sub: string): boolean
+  /**
+   * Set stores any value to the client's context.
+   */
+  set(key: string, value: any): void
+  /**
+   * Unset removes a single value from the client's context.
+   */
+  unset(key: string): void
+  /**
+   * Get retrieves the key value from the client's context.
+   */
+  get(key: string): any
+  /**
+   * Discard marks the client as "discarded" (and closes its channel),
+   * meaning that it shouldn't be used anymore for sending new messages.
+   * 
+   * It is safe to call Discard() multiple times.
+   */
+  discard(): void
+  /**
+   * IsDiscarded indicates whether the client has been "discarded"
+   * and should no longer be used.
+   */
+  isDiscarded(): boolean
+  /**
+   * Send sends the specified message to the client's channel (if not discarded).
+   */
+  send(m: Message): void
+ }
+ /**
+  * Message defines a client's channel data.
+  */
+ interface Message {
+  /**
+   * ruxbase: optional event id propagated for PostgreSQL WAL/cluster realtime ordering
+   */
+  id: string
+  name: string
+  data: string|Array<number>
+  /**
+   * ruxbase: qualification-only delivery provenance. It is never serialized by
+   * WriteSSE, so the SSE wire format and the SDK-visible stream are unchanged.
+   */
+  provenance?: Provenance
+  /**
+   * ruxbase: opaque in-memory ordering key of the journal row of a live frame,
+   * used by the reconnect gate. It is never serialized by WriteSSE.
+   */
+  order: any
+ }
+ interface Message {
+  /**
+   * WriteSSE writes the current message in a SSE format into the provided writer.
+   * 
+   * For example, writing to a router.Event:
+   * 
+   * ```
+   * 	m := Message{Name: "users/create", Data: []byte{...}}
+   * 	m.WriteSSE(e.Response, "yourEventId")
+   * 	e.Flush()
+   * ```
+   */
+  writeSSE(w: io.Writer, eventId: string): void
+ }
+}
+
+/**
+ * Package syncjournal implements the database-side foundation of a future
+ * loss-resistant offline sync protocol. It is not wired to public routes.
+ * Callers must keep capture, authorization, generation and retention contracts
+ * separate from the snapshot-window primitive.
+ */
+namespace syncjournal {
+ /**
+  * Visibility is a server-held, bounded manifest of a complete authorized
+  * identifier set. Never construct it from client-supplied IDs or raw journal
+  * rows. Persist/acknowledge it only after the corresponding response succeeds.
+  * The prototype deliberately has no serialization or public endpoint.
+  */
+ interface Visibility {
+ }
+ interface Visibility {
+  scope(): CursorScope
+ }
+ interface Visibility {
+  snapshot(): string
+ }
+ interface Visibility {
+  /**
+   * IDs is an internal authorized identifier set, not an enriched record body.
+   */
+  iDs(): Array<string>
  }
 }
 
@@ -27833,6 +26895,1360 @@ namespace version {
    * Publication is a separate decision; other development builds use "-dev".
    */
   defaultCandidateVersion(): string
+ }
+}
+
+/**
+ * Package slog provides structured logging,
+ * in which log records include a message,
+ * a severity level, and various other attributes
+ * expressed as key-value pairs.
+ * 
+ * It defines a type, [Logger],
+ * which provides several methods (such as [Logger.Info] and [Logger.Error])
+ * for reporting events of interest.
+ * 
+ * Each Logger is associated with a [Handler].
+ * A Logger output method creates a [Record] from the method arguments
+ * and passes it to the Handler, which decides how to handle it.
+ * There is a default Logger accessible through top-level functions
+ * (such as [Info] and [Error]) that call the corresponding Logger methods.
+ * 
+ * A log record consists of a time, a level, a message, and a set of key-value
+ * pairs, where the keys are strings and the values may be of any type.
+ * As an example,
+ * 
+ * ```
+ * 	slog.Info("hello", "count", 3)
+ * ```
+ * 
+ * creates a record containing the time of the call,
+ * a level of Info, the message "hello", and a single
+ * pair with key "count" and value 3.
+ * 
+ * The [Info] top-level function calls the [Logger.Info] method on the default Logger.
+ * In addition to [Logger.Info], there are methods for Debug, Warn and Error levels.
+ * Besides these convenience methods for common levels,
+ * there is also a [Logger.Log] method which takes the level as an argument.
+ * Each of these methods has a corresponding top-level function that uses the
+ * default logger.
+ * 
+ * The default handler formats the log record's message, time, level, and attributes
+ * as a string and passes it to the [log] package.
+ * 
+ * ```
+ * 	2022/11/08 15:28:26 INFO hello count=3
+ * ```
+ * 
+ * For more control over the output format, create a logger with a different handler.
+ * This statement uses [New] to create a new logger with a [TextHandler]
+ * that writes structured records in text form to standard error:
+ * 
+ * ```
+ * 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+ * ```
+ * 
+ * [TextHandler] output is a sequence of key=value pairs, easily and unambiguously
+ * parsed by machine. This statement:
+ * 
+ * ```
+ * 	logger.Info("hello", "count", 3)
+ * ```
+ * 
+ * produces this output:
+ * 
+ * ```
+ * 	time=2022-11-08T15:28:26.000-05:00 level=INFO msg=hello count=3
+ * ```
+ * 
+ * The package also provides [JSONHandler], whose output is line-delimited JSON:
+ * 
+ * ```
+ * 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+ * 	logger.Info("hello", "count", 3)
+ * ```
+ * 
+ * produces this output:
+ * 
+ * ```
+ * 	{"time":"2022-11-08T15:28:26.000000000-05:00","level":"INFO","msg":"hello","count":3}
+ * ```
+ * 
+ * Both [TextHandler] and [JSONHandler] can be configured with [HandlerOptions].
+ * There are options for setting the minimum level (see Levels, below),
+ * displaying the source file and line of the log call, and
+ * modifying attributes before they are logged.
+ * 
+ * Setting a logger as the default with
+ * 
+ * ```
+ * 	slog.SetDefault(logger)
+ * ```
+ * 
+ * will cause the top-level functions like [Info] to use it.
+ * [SetDefault] also updates the default logger used by the [log] package,
+ * so that existing applications that use [log.Printf] and related functions
+ * will send log records to the logger's handler without needing to be rewritten.
+ * 
+ * Some attributes are common to many log calls.
+ * For example, you may wish to include the URL or trace identifier of a server request
+ * with all log events arising from the request.
+ * Rather than repeat the attribute with every log call, you can use [Logger.With]
+ * to construct a new Logger containing the attributes:
+ * 
+ * ```
+ * 	logger2 := logger.With("url", r.URL)
+ * ```
+ * 
+ * The arguments to With are the same key-value pairs used in [Logger.Info].
+ * The result is a new Logger with the same handler as the original, but additional
+ * attributes that will appear in the output of every call.
+ * 
+ * # Levels
+ * 
+ * A [Level] is an integer representing the importance or severity of a log event.
+ * The higher the level, the more severe the event.
+ * This package defines constants for the most common levels,
+ * but any int can be used as a level.
+ * 
+ * In an application, you may wish to log messages only at a certain level or greater.
+ * One common configuration is to log messages at Info or higher levels,
+ * suppressing debug logging until it is needed.
+ * The built-in handlers can be configured with the minimum level to output by
+ * setting [HandlerOptions.Level].
+ * The program's `main` function typically does this.
+ * The default value is LevelInfo.
+ * 
+ * Setting the [HandlerOptions.Level] field to a [Level] value
+ * fixes the handler's minimum level throughout its lifetime.
+ * Setting it to a [LevelVar] allows the level to be varied dynamically.
+ * A LevelVar holds a Level and is safe to read or write from multiple
+ * goroutines.
+ * To vary the level dynamically for an entire program, first initialize
+ * a global LevelVar:
+ * 
+ * ```
+ * 	var programLevel = new(slog.LevelVar) // Info by default
+ * ```
+ * 
+ * Then use the LevelVar to construct a handler, and make it the default:
+ * 
+ * ```
+ * 	h := slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: programLevel})
+ * 	slog.SetDefault(slog.New(h))
+ * ```
+ * 
+ * Now the program can change its logging level with a single statement:
+ * 
+ * ```
+ * 	programLevel.Set(slog.LevelDebug)
+ * ```
+ * 
+ * # Groups
+ * 
+ * Attributes can be collected into groups.
+ * A group has a name that is used to qualify the names of its attributes.
+ * How this qualification is displayed depends on the handler.
+ * [TextHandler] separates the group and attribute names with a dot.
+ * [JSONHandler] treats each group as a separate JSON object, with the group name as the key.
+ * 
+ * Use [Group] to create a Group attribute from a name and a list of key-value pairs:
+ * 
+ * ```
+ * 	slog.Group("request",
+ * 	    "method", r.Method,
+ * 	    "url", r.URL)
+ * ```
+ * 
+ * TextHandler would display this group as
+ * 
+ * ```
+ * 	request.method=GET request.url=http://example.com
+ * ```
+ * 
+ * JSONHandler would display it as
+ * 
+ * ```
+ * 	"request":{"method":"GET","url":"http://example.com"}
+ * ```
+ * 
+ * Use [Logger.WithGroup] to qualify all of a Logger's output
+ * with a group name. Calling WithGroup on a Logger results in a
+ * new Logger with the same Handler as the original, but with all
+ * its attributes qualified by the group name.
+ * 
+ * This can help prevent duplicate attribute keys in large systems,
+ * where subsystems might use the same keys.
+ * Pass each subsystem a different Logger with its own group name so that
+ * potential duplicates are qualified:
+ * 
+ * ```
+ * 	logger := slog.Default().With("id", systemID)
+ * 	parserLogger := logger.WithGroup("parser")
+ * 	parseInput(input, parserLogger)
+ * ```
+ * 
+ * When parseInput logs with parserLogger, its keys will be qualified with "parser",
+ * so even if it uses the common key "id", the log line will have distinct keys.
+ * 
+ * # Contexts
+ * 
+ * Some handlers may wish to include information from the [context.Context] that is
+ * available at the call site. One example of such information
+ * is the identifier for the current span when tracing is enabled.
+ * 
+ * The [Logger.Log] and [Logger.LogAttrs] methods take a context as a first
+ * argument, as do their corresponding top-level functions.
+ * 
+ * Although the convenience methods on Logger (Info and so on) and the
+ * corresponding top-level functions do not take a context, the alternatives ending
+ * in "Context" do. For example,
+ * 
+ * ```
+ * 	slog.InfoContext(ctx, "message")
+ * ```
+ * 
+ * It is recommended to pass a context to an output method if one is available.
+ * 
+ * # Attrs and Values
+ * 
+ * An [Attr] is a key-value pair. The Logger output methods accept Attrs as well as
+ * alternating keys and values. The statement
+ * 
+ * ```
+ * 	slog.Info("hello", slog.Int("count", 3))
+ * ```
+ * 
+ * behaves the same as
+ * 
+ * ```
+ * 	slog.Info("hello", "count", 3)
+ * ```
+ * 
+ * There are convenience constructors for [Attr] such as [Int], [String], and [Bool]
+ * for common types, as well as the function [Any] for constructing Attrs of any
+ * type.
+ * 
+ * The value part of an Attr is a type called [Value].
+ * Like an [any], a Value can hold any Go value,
+ * but it can represent typical values, including all numbers and strings,
+ * without an allocation.
+ * 
+ * For the most efficient log output, use [Logger.LogAttrs].
+ * It is similar to [Logger.Log] but accepts only Attrs, not alternating
+ * keys and values; this allows it, too, to avoid allocation.
+ * 
+ * The call
+ * 
+ * ```
+ * 	logger.LogAttrs(ctx, slog.LevelInfo, "hello", slog.Int("count", 3))
+ * ```
+ * 
+ * is the most efficient way to achieve the same output as
+ * 
+ * ```
+ * 	slog.InfoContext(ctx, "hello", "count", 3)
+ * ```
+ * 
+ * # Customizing a type's logging behavior
+ * 
+ * If a type implements the [LogValuer] interface, the [Value] returned from its LogValue
+ * method is used for logging. You can use this to control how values of the type
+ * appear in logs. For example, you can redact secret information like passwords,
+ * or gather a struct's fields in a Group. See the examples under [LogValuer] for
+ * details.
+ * 
+ * A LogValue method may return a Value that itself implements [LogValuer]. The [Value.Resolve]
+ * method handles these cases carefully, avoiding infinite loops and unbounded recursion.
+ * Handler authors and others may wish to use [Value.Resolve] instead of calling LogValue directly.
+ * 
+ * # Wrapping output methods
+ * 
+ * The logger functions use reflection over the call stack to find the file name
+ * and line number of the logging call within the application. This can produce
+ * incorrect source information for functions that wrap slog. For instance, if you
+ * define this function in file mylog.go:
+ * 
+ * ```
+ * 	func Infof(logger *slog.Logger, format string, args ...any) {
+ * 	    logger.Info(fmt.Sprintf(format, args...))
+ * 	}
+ * ```
+ * 
+ * and you call it like this in main.go:
+ * 
+ * ```
+ * 	Infof(slog.Default(), "hello, %s", "world")
+ * ```
+ * 
+ * then slog will report the source file as mylog.go, not main.go.
+ * 
+ * A correct implementation of Infof will obtain the source location
+ * (pc) and pass it to NewRecord.
+ * The Infof function in the package-level example called "wrapping"
+ * demonstrates how to do this.
+ * 
+ * # Working with Records
+ * 
+ * Sometimes a Handler will need to modify a Record
+ * before passing it on to another Handler or backend.
+ * A Record contains a mixture of simple public fields (e.g. Time, Level, Message)
+ * and hidden fields that refer to state (such as attributes) indirectly. This
+ * means that modifying a simple copy of a Record (e.g. by calling
+ * [Record.Add] or [Record.AddAttrs] to add attributes)
+ * may have unexpected effects on the original.
+ * Before modifying a Record, use [Record.Clone] to
+ * create a copy that shares no state with the original,
+ * or create a new Record with [NewRecord]
+ * and build up its Attrs by traversing the old ones with [Record.Attrs].
+ * 
+ * # Performance considerations
+ * 
+ * If profiling your application demonstrates that logging is taking significant time,
+ * the following suggestions may help.
+ * 
+ * If many log lines have a common attribute, use [Logger.With] to create a Logger with
+ * that attribute. The built-in handlers will format that attribute only once, at the
+ * call to [Logger.With]. The [Handler] interface is designed to allow that optimization,
+ * and a well-written Handler should take advantage of it.
+ * 
+ * The arguments to a log call are always evaluated, even if the log event is discarded.
+ * If possible, defer computation so that it happens only if the value is actually logged.
+ * For example, consider the call
+ * 
+ * ```
+ * 	slog.Info("starting request", "url", r.URL.String())  // may compute String unnecessarily
+ * ```
+ * 
+ * The URL.String method will be called even if the logger discards Info-level events.
+ * Instead, pass the URL directly:
+ * 
+ * ```
+ * 	slog.Info("starting request", "url", &r.URL) // calls URL.String only if needed
+ * ```
+ * 
+ * The built-in [TextHandler] will call its String method, but only
+ * if the log event is enabled.
+ * Avoiding the call to String also preserves the structure of the underlying value.
+ * For example [JSONHandler] emits the components of the parsed URL as a JSON object.
+ * If you want to avoid eagerly paying the cost of the String call
+ * without causing the handler to potentially inspect the structure of the value,
+ * wrap the value in a fmt.Stringer implementation that hides its Marshal methods.
+ * 
+ * You can also use the [LogValuer] interface to avoid unnecessary work in disabled log
+ * calls. Say you need to log some expensive value:
+ * 
+ * ```
+ * 	slog.Debug("frobbing", "value", computeExpensiveValue(arg))
+ * ```
+ * 
+ * Even if this line is disabled, computeExpensiveValue will be called.
+ * To avoid that, define a type implementing LogValuer:
+ * 
+ * ```
+ * 	type expensive struct { arg int }
+ * 
+ * 	func (e expensive) LogValue() slog.Value {
+ * 	    return slog.AnyValue(computeExpensiveValue(e.arg))
+ * 	}
+ * ```
+ * 
+ * Then use a value of that type in log calls:
+ * 
+ * ```
+ * 	slog.Debug("frobbing", "value", expensive{arg})
+ * ```
+ * 
+ * Now computeExpensiveValue will only be called when the line is enabled.
+ * 
+ * The built-in handlers acquire a lock before calling [io.Writer.Write]
+ * to ensure that exactly one [Record] is written at a time in its entirety.
+ * Although each log record has a timestamp,
+ * the built-in handlers do not use that time to sort the written records.
+ * User-defined handlers are responsible for their own locking and sorting.
+ * 
+ * # Writing a handler
+ * 
+ * For a guide to writing a custom handler, see https://golang.org/s/slog-handler-guide.
+ */
+namespace slog {
+ // @ts-ignore
+ import loginternal = internal
+ /**
+  * A Logger records structured information about each call to its
+  * Log, Debug, Info, Warn, and Error methods.
+  * For each call, it creates a [Record] and passes it to a [Handler].
+  * 
+  * To create a new Logger, call [New] or a Logger method
+  * that begins "With".
+  */
+ interface Logger {
+ }
+ interface Logger {
+  /**
+   * Handler returns l's Handler.
+   */
+  handler(): Handler
+ }
+ interface Logger {
+  /**
+   * With returns a Logger that includes the given attributes
+   * in each output operation. Arguments are converted to
+   * attributes as if by [Logger.Log].
+   */
+  with(...args: any[]): (Logger)
+ }
+ interface Logger {
+  /**
+   * WithGroup returns a Logger that starts a group, if name is non-empty.
+   * The keys of all attributes added to the Logger will be qualified by the given
+   * name. (How that qualification happens depends on the [Handler.WithGroup]
+   * method of the Logger's Handler.)
+   * 
+   * If name is empty, WithGroup returns the receiver.
+   */
+  withGroup(name: string): (Logger)
+ }
+ interface Logger {
+  /**
+   * Enabled reports whether l emits log records at the given context and level.
+   */
+  enabled(ctx: context.Context, level: Level): boolean
+ }
+ interface Logger {
+  /**
+   * Log emits a log record with the current time and the given level and message.
+   * The Record's Attrs consist of the Logger's attributes followed by
+   * the Attrs specified by args.
+   * 
+   * The attribute arguments are processed as follows:
+   * ```
+   *   - If an argument is an Attr, it is used as is.
+   *   - If an argument is a string and this is not the last argument,
+   *     the following argument is treated as the value and the two are combined
+   *     into an Attr.
+   *   - Otherwise, the argument is treated as a value with key "!BADKEY".
+   * ```
+   */
+  log(ctx: context.Context, level: Level, msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * LogAttrs is a more efficient version of [Logger.Log] that accepts only Attrs.
+   */
+  logAttrs(ctx: context.Context, level: Level, msg: string, ...attrs: Attr[]): void
+ }
+ interface Logger {
+  /**
+   * Debug logs at [LevelDebug].
+   * It uses [context.Background] internally; to specify the context, use
+   * [Logger.DebugContext].
+   */
+  debug(msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * DebugContext logs at [LevelDebug] with the given context.
+   */
+  debugContext(ctx: context.Context, msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * Info logs at [LevelInfo].
+   * It uses [context.Background] internally; to specify the context, use
+   * [Logger.InfoContext].
+   */
+  info(msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * InfoContext logs at [LevelInfo] with the given context.
+   */
+  infoContext(ctx: context.Context, msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * Warn logs at [LevelWarn].
+   * It uses [context.Background] internally; to specify the context, use
+   * [Logger.WarnContext].
+   */
+  warn(msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * WarnContext logs at [LevelWarn] with the given context.
+   */
+  warnContext(ctx: context.Context, msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * Error logs at [LevelError].
+   * It uses [context.Background] internally; to specify the context, use
+   * [Logger.ErrorContext].
+   */
+  error(msg: string, ...args: any[]): void
+ }
+ interface Logger {
+  /**
+   * ErrorContext logs at [LevelError] with the given context.
+   */
+  errorContext(ctx: context.Context, msg: string, ...args: any[]): void
+ }
+}
+
+/**
+ * Package cluster implements the coordination of the ruxbase app instances
+ * (nodes) that share the same Postgres database.
+ * 
+ * The nodes exchange short messages with LISTEN/NOTIFY. All messages are sent
+ * on a single Postgres channel and are routed to the subscribers by their
+ * topic, so that new topics don't require a new LISTEN.
+ * 
+ * Postgres doesn't restrict LISTEN and NOTIFY with privileges (any role that can
+ * connect to the database can use them), so the channel name is derived from a
+ * secret stored in the database (see [Config.Secret]) and each message is signed
+ * with it. The messages with an invalid signature are ignored.
+ * 
+ * The NOTIFY payloads are limited to 8000 bytes by Postgres, so the messages
+ * are expected to carry only ids (the larger data should be stored in a table).
+ */
+namespace cluster {
+ /**
+  * Cluster manages the LISTEN connection of a node and the dispatch
+  * of the received messages to the topic subscribers.
+  * 
+  * The LISTEN connection is dedicated (it is not part of the app pool) and it
+  * is automatically reconnected with a backoff in case of an error.
+  * 
+  * The received messages are dispatched by two goroutines with separate queues:
+  * one for the state changes (eg. the collections and settings, see [Cluster.Subscribe])
+  * and one for the data events that could take longer to handle
+  * (eg. the realtime events, see [Cluster.SubscribeData]).
+  */
+ interface Cluster {
+ }
+ interface Cluster {
+  /**
+   * Enabled reports whether the cluster mode is enabled.
+   * 
+   * The state synchronization of the nodes (eg. the cached collections and
+   * the realtime events) works always, while the features with an extra
+   * cost per request (eg. the shared rate limits) are used only in cluster mode.
+   */
+  enabled(): boolean
+ }
+ interface Cluster {
+  /**
+   * KV returns the key-value store with expiration shared by all nodes.
+   */
+  kv(): (KV)
+ }
+ interface Cluster {
+  /**
+   * NodeId returns the unique id of the current node (app instance).
+   */
+  nodeId(): string
+ }
+ interface Cluster {
+  /**
+   * NodeAlive reports whether the specified node is connected to the cluster
+   * (its LISTEN connection is active), based on the heartbeats that the nodes
+   * store in the key-value store in cluster mode.
+   * 
+   * It returns false for an invalid node id without querying the database.
+   */
+  nodeAlive(nodeId: string): boolean
+ }
+ interface Cluster {
+  /**
+   * Subscribe registers a handler for the messages of the specified topic
+   * and returns a function that removes it.
+   * 
+   * The handlers are called sequentially from the state changes dispatch
+   * goroutine, so they must not block (see also [Cluster.SubscribeData]).
+   * The messages published by the current node are delivered too
+   * (check [Message.NodeId] to skip them).
+   * 
+   * If a message can't be dispatched (the queue is full), the resync
+   * handlers are called (see [Cluster.OnResync]).
+   */
+  subscribe(topic: string, handler: Handler): () => void
+ }
+ interface Cluster {
+  /**
+   * SubscribeData is similar to [Cluster.Subscribe] but the handlers are called
+   * from a separate dispatch goroutine (and queue) for the data events that could
+   * take longer to handle (eg. the realtime events), so that they don't delay the
+   * state changes messages.
+   * 
+   * The data messages that can't be dispatched (the queue is full) are dropped.
+   */
+  subscribeData(topic: string, handler: Handler): () => void
+ }
+ interface Cluster {
+  /**
+   * OnResync registers a function that resyncs the state of a subscriber
+   * and returns a function that removes it.
+   * 
+   * The messages could be lost, so the resync functions are called:
+   * ```
+   *   - after each (re)connection of the LISTEN connection (the messages
+   *     published while it was not connected are not received);
+   *   - after a state changes message is dropped (see [Cluster.Subscribe]);
+   *   - periodically (see [Config.ResyncInterval]).
+   * ```
+   * 
+   * They are called in a background goroutine, so they could run concurrently with
+   * the message handlers (and with themselves if a resync is requested while running).
+   */
+  onResync(fn: () => void): () => void
+ }
+ interface Cluster {
+  /**
+   * OnReconnect registers a function that is called each time the LISTEN connection
+   * is established again (the messages published meanwhile were not received)
+   * and returns a function that removes it.
+   * 
+   * It is called from the LISTEN goroutine before the new messages are dispatched,
+   * so it must not block.
+   */
+  onReconnect(fn: () => void): () => void
+ }
+ interface Cluster {
+  /**
+   * Channel returns the name of the Postgres LISTEN/NOTIFY channel of the cluster messages.
+   */
+  channel(): string
+ }
+ interface Cluster {
+  /**
+   * Publish sends a message to all nodes (including the current one).
+   * 
+   * The message is sent with pg_notify using the provided db builder. If the
+   * builder is a transaction, the message is delivered only after its commit.
+   * 
+   * It is no-op if the cluster secret is not available yet (no node can listen without it).
+   */
+  publish(db: dbx.Builder, topic: string, payload: string): void
+ }
+ interface Cluster {
+  /**
+   * Notify is similar to [Cluster.Publish] but the message is sent with the
+   * main database pool (it is not part of the current transaction, if any).
+   */
+  notify(topic: string, payload: string): void
+ }
+ interface Cluster {
+  /**
+   * Ready returns a channel that is closed after the first successful LISTEN.
+   */
+  ready(): undefined
+ }
+ interface Cluster {
+  /**
+   * Start starts listening for the cluster messages in the background.
+   * 
+   * It is no-op if the cluster is already started.
+   */
+  start(): void
+ }
+ interface Cluster {
+  /**
+   * Stop closes the LISTEN connection and waits for the background goroutines to finish.
+   * 
+   * It is no-op if the cluster is not started.
+   */
+  stop(): void
+ }
+ interface Cluster {
+  /**
+   * Resync calls the resync handlers in the background (see [Cluster.OnResync]).
+   */
+  resync(): void
+ }
+ interface Cluster {
+  /**
+   * WarnLimited logs a warning at most once per 10 seconds for the same kind
+   * (eg. so that a flood of invalid messages doesn't flood the logs).
+   */
+  warnLimited(kind: string, message: string, ...args: any[]): void
+ }
+ interface Cluster {
+  /**
+   * Connected reports whether the LISTEN connection of the node is connected
+   * (the node doesn't receive the cluster messages while it is disconnected).
+   */
+  connected(): boolean
+ }
+ interface Cluster {
+  /**
+   * DroppedMessages returns the number of the received messages that were
+   * dropped because their dispatch queue was full.
+   */
+  droppedMessages(): number
+ }
+ interface Cluster {
+  /**
+   * InvalidMessages returns the number of the received messages that were
+   * ignored because of an invalid format or signature.
+   */
+  invalidMessages(): number
+ }
+ interface Cluster {
+  /**
+   * AddRealtimeFailure increments the counter of the realtime replication
+   * events that couldn't be broadcasted (see [Cluster.RealtimeFailures]).
+   */
+  addRealtimeFailure(): void
+ }
+ interface Cluster {
+  /**
+   * RealtimeFailures returns the number of the realtime replication events
+   * that couldn't be broadcasted to the local clients.
+   */
+  realtimeFailures(): number
+ }
+ interface Cluster {
+  /**
+   * TryLock tries to acquire the named session level advisory lock without waiting.
+   * 
+   * On success it returns a function that releases the lock. The lock is held by
+   * a dedicated connection of the main pool until it is released (or until the
+   * connection is closed, eg. if the app instance crashes).
+   * 
+   * It returns nil (and no error) if the lock is held by another session.
+   */
+  tryLock(ctx: context.Context, name: string): () => void
+ }
+ interface Cluster {
+  /**
+   * IsLocked reports whether the named session level advisory lock is held by a session.
+   */
+  isLocked(ctx: context.Context, name: string): boolean
+ }
+ interface Cluster {
+  /**
+   * ClaimCronRun claims the execution of a cron job for the specified
+   * scheduled slot and reports whether the current node should run it.
+   * 
+   * Only one node can claim the same job and slot.
+   */
+  claimCronRun(jobId: string, slot: time.Time): boolean
+ }
+ interface Cluster {
+  /**
+   * DeleteExpired deletes the expired rows of the cluster tables
+   * (the old cron runs, the expired keys and rate limits, and the old realtime events).
+   */
+  deleteExpired(): void
+ }
+ interface Cluster {
+  /**
+   * RateLimitHit registers a hit of the specified rate limit key and reports
+   * whether it is allowed (aka. the total hits in the current window are <= maxAllowed).
+   * 
+   * It implements the same fixed window strategy as the in-memory app rate
+   * limiter: the window starts with the first hit and resets after interval.
+   */
+  rateLimitHit(key: string, maxAllowed: number, interval: time.Duration): boolean
+ }
+ interface Cluster {
+  /**
+   * SetRealtimeSource sets the realtime source of the current node (see [RealtimeSourceHooks]).
+   */
+  setRealtimeSource(source: string): void
+ }
+ interface Cluster {
+  /**
+   * RealtimeSource returns the realtime source of the current node
+   * ([RealtimeSourceHooks] if not set).
+   */
+  realtimeSource(): string
+ }
+ interface Cluster {
+  /**
+   * IsReplicationLeader reports whether the current node consumes the replication slot.
+   */
+  isReplicationLeader(): boolean
+ }
+ interface Cluster {
+  /**
+   * CheckReplicationSupport reports whether the logical replication can be used
+   * for the realtime events (wal_level=logical and a role with the REPLICATION attribute).
+   */
+  checkReplicationSupport(ctx: context.Context): void
+ }
+ interface Cluster {
+  /**
+   * CheckConfiguredReplicationSupport preserves the legacy path unless a
+   * dedicated identity is explicitly configured. Incomplete configuration
+   * cannot fall back to the application login.
+   */
+  checkConfiguredReplicationSupport(ctx: context.Context, dedicated: DedicatedReplication): void
+ }
+ interface Cluster {
+  /**
+   * StartReplication starts competing for the replication leadership in the background.
+   * 
+   * It is no-op if it is already started.
+   */
+  startReplication(config: ReplicationConfig): void
+ }
+ interface Cluster {
+  /**
+   * StopReplication stops the replication (releasing the leadership) and waits for it to finish.
+   */
+  stopReplication(): void
+ }
+ interface Cluster {
+  /**
+   * SlotMetrics returns the realtime replication slot metrics of the database
+   * (or nil if there is no slot).
+   */
+  slotMetrics(ctx: context.Context): (SlotMetrics)
+ }
+ interface Cluster {
+  /**
+   * FindRealtimeEvents returns the stored realtime events with the specified ids (ordered by id).
+   */
+  findRealtimeEvents(ids: Array<string>): Array<(RealtimeEvent | undefined)>
+ }
+ /**
+  * DedicatedReplication identifies a separately provisioned WAL login.
+  * It is opt-in. The SQL pool and listener continue to use the app identity.
+  */
+ interface DedicatedReplication {
+  databaseURL: string
+  role: string
+ }
+ interface DedicatedReplication {
+  enabled(): boolean
+ }
+}
+
+/**
+ * Package cron implements a crontab-like service to execute and schedule
+ * repeative tasks/jobs.
+ * 
+ * Example:
+ * 
+ * ```
+ * 	c := cron.New()
+ * 	c.MustAdd("dailyReport", "0 0 * * *", func() { ... })
+ * 	c.Start()
+ * ```
+ */
+namespace cron {
+ /**
+  * Cron is a crontab-like struct for tasks/jobs scheduling.
+  * 
+  * ruxbase: the claim field (see ClaimFunc)
+  */
+ interface Cron {
+ }
+ interface Cron {
+  /**
+   * SetInterval changes the current cron tick interval
+   * (it usually should be >= 1 minute).
+   */
+  setInterval(d: time.Duration): void
+ }
+ interface Cron {
+  /**
+   * SetClaimFunc registers an optional function that is called before
+   * running each scheduled job (see [ClaimFunc]).
+   * 
+   * It is not called for the jobs that are executed manually with [Job.Run].
+   */
+  setClaimFunc(fn: ClaimFunc): void
+ }
+ interface Cron {
+  /**
+   * SetTimezone changes the current cron tick timezone.
+   */
+  setTimezone(l: time.Location): void
+ }
+ interface Cron {
+  /**
+   * MustAdd is similar to Add() but panic on failure.
+   */
+  mustAdd(jobId: string, cronExpr: string, run: () => void): void
+ }
+ interface Cron {
+  /**
+   * Add registers a single cron job.
+   * 
+   * If there is already a job with the provided id, then the old job
+   * will be replaced with the new one.
+   * 
+   * cronExpr is a regular cron expression, eg. "0 *\/3 * * *" (aka. at minute 0 past every 3rd hour).
+   * Check cron.NewSchedule() for the supported tokens.
+   */
+  add(jobId: string, cronExpr: string, fn: () => void): void
+ }
+ interface Cron {
+  /**
+   * Remove removes a single cron job by its id.
+   */
+  remove(jobId: string): void
+ }
+ interface Cron {
+  /**
+   * RemoveAll removes all registered cron jobs.
+   */
+  removeAll(): void
+ }
+ interface Cron {
+  /**
+   * Total returns the current total number of registered cron jobs.
+   */
+  total(): number
+ }
+ interface Cron {
+  /**
+   * Jobs returns a shallow copy of the currently registered cron jobs.
+   */
+  jobs(): Array<(Job | undefined)>
+ }
+ interface Cron {
+  /**
+   * Stop stops the current cron ticker (if not already).
+   * 
+   * You can resume the ticker by calling Start().
+   * 
+   * ruxbase: fix deadlock in Stop() by closing stopCh instead of blocking chan send (RB-CRON-01)
+   * ruxbase: scheduling cancellation is deliberately separated from draining:
+   * Stop only stops scheduling and returns immediately (safe from any
+   * goroutine, including jobs and their children); shutdown paths that must
+   * wait for in-flight jobs call Drain with a bounded context (cron drain fix).
+   */
+  stop(): void
+ }
+ interface Cron {
+  /**
+   * StopAndDrain stops scheduling atomically with marking the cron draining
+   * (Start is a no-op until the drain finishes, so no new jobs can be admitted
+   * across the teardown boundary), then waits for the jobs in flight at
+   * snapshot time or ctx expiry.
+   * 
+   * ruxbase: on ctx expiry it returns the context error with scheduling left
+   * stopped and resources untouched, so a later StopAndDrain (or Start) can
+   * complete safely (cron drain fix).
+   */
+  stopAndDrain(ctx: context.Context): void
+ }
+ interface Cron {
+  /**
+   * BeginTeardown stops scheduling, registers a teardown hold (Start stays a
+   * no-op while any hold is active), then waits for in-flight jobs like Drain.
+   * 
+   * ruxbase: the caller MUST call EndTeardown exactly once after a successful
+   * BeginTeardown, once its teardown completes; on ctx expiry BeginTeardown
+   * releases its own hold and returns the error with scheduling left stopped,
+   * so a later BeginTeardown can retry safely (cron drain fix).
+   */
+  beginTeardown(ctx: context.Context): void
+ }
+ interface Cron {
+  /**
+   * EndTeardown releases one BeginTeardown hold, reopening Start admission
+   * (scheduling itself still requires an explicit Start).
+   * 
+   * ruxbase: counterpart of BeginTeardown (cron drain fix).
+   */
+  endTeardown(): void
+ }
+ interface Cron {
+  /**
+   * Drain waits until the jobs that were in flight when Drain was called have
+   * finished, or ctx is done.
+   * 
+   * ruxbase: the wait touches no lifecycle lock (it snapshots idleCh under mux
+   * and then selects), so concurrent Start/Stop/Drain and job/child lifecycle
+   * calls cannot deadlock; a wedged or self-draining job is bounded by ctx
+   * (cron drain fix).
+   */
+  drain(ctx: context.Context): void
+ }
+ interface Cron {
+  /**
+   * Start starts the cron ticker.
+   * 
+   * Calling Start() on already started cron will restart the ticker.
+   * 
+   * ruxbase: atomically stops previous run and initializes cancellation channel (RB-CRON-01)
+   * ruxbase: each Start bumps the generation so ticks from a previous run are
+   * rejected by runDue instead of launching after a restart (cron drain fix)
+   */
+  start(): void
+ }
+ interface Cron {
+  /**
+   * HasStarted checks whether the current Cron ticker has been started.
+   */
+  hasStarted(): boolean
+ }
+}
+
+namespace exec {
+ /**
+  * Cmd represents an external command being prepared or run.
+  * 
+  * A Cmd cannot be reused after calling its [Cmd.Start], [Cmd.Run],
+  * [Cmd.Output], or [Cmd.CombinedOutput] methods.
+  */
+ interface Cmd {
+  /**
+   * Path is the path of the command to run.
+   * 
+   * This is the only field that must be set to a non-zero
+   * value. If Path is relative, it is evaluated relative
+   * to Dir.
+   */
+  path: string
+  /**
+   * Args holds command line arguments, including the command as Args[0].
+   * If the Args field is empty or nil, Run uses {Path}.
+   * 
+   * In typical use, both Path and Args are set by calling Command.
+   */
+  args: Array<string>
+  /**
+   * Env specifies the environment of the process.
+   * Each entry is of the form "key=value".
+   * If Env is nil, the new process uses the current process's
+   * environment.
+   * If Env contains duplicate environment keys, only the last
+   * value in the slice for each duplicate key is used.
+   * As a special case on Windows, SYSTEMROOT is always added if
+   * missing and not explicitly set to the empty string.
+   * 
+   * See also the Dir field, which may set PWD in the environment.
+   */
+  env: Array<string>
+  /**
+   * Dir specifies the working directory of the command.
+   * If Dir is the empty string, Run runs the command in the
+   * calling process's current directory.
+   * 
+   * On Unix systems, the value of Dir also determines the
+   * child process's PWD environment variable if not otherwise
+   * specified. A Unix process represents its working directory
+   * not by name but as an implicit reference to a node in the
+   * file tree. So, if the child process obtains its working
+   * directory by calling a function such as C's getcwd, which
+   * computes the canonical name by walking up the file tree, it
+   * will not recover the original value of Dir if that value
+   * was an alias involving symbolic links. However, if the
+   * child process calls Go's [os.Getwd] or GNU C's
+   * get_current_dir_name, and the value of PWD is an alias for
+   * the current directory, those functions will return the
+   * value of PWD, which matches the value of Dir.
+   */
+  dir: string
+  /**
+   * Stdin specifies the process's standard input.
+   * 
+   * If Stdin is nil, the process reads from the null device (os.DevNull).
+   * 
+   * If Stdin is an *os.File, the process's standard input is connected
+   * directly to that file.
+   * 
+   * Otherwise, during the execution of the command a separate
+   * goroutine reads from Stdin and delivers that data to the command
+   * over a pipe. In this case, Wait does not complete until the goroutine
+   * stops copying, either because it has reached the end of Stdin
+   * (EOF or a read error), or because writing to the pipe returned an error,
+   * or because a nonzero WaitDelay was set and expired.
+   * 
+   * Regardless of WaitDelay, Wait can block until a Read from
+   * Stdin completes. If you need to use a blocking io.Reader,
+   * use the StdinPipe method to get a pipe, copy from the Reader
+   * to the pipe, and arrange to close the Reader after Wait returns.
+   */
+  stdin: io.Reader
+  /**
+   * Stdout and Stderr specify the process's standard output and error.
+   * 
+   * If either is nil, Run connects the corresponding file descriptor
+   * to the null device (os.DevNull).
+   * 
+   * If either is an *os.File, the corresponding output from the process
+   * is connected directly to that file.
+   * 
+   * Otherwise, during the execution of the command a separate goroutine
+   * reads from the process over a pipe and delivers that data to the
+   * corresponding Writer. In this case, Wait does not complete until the
+   * goroutine reaches EOF or encounters an error or a nonzero WaitDelay
+   * expires.
+   * 
+   * Regardless of WaitDelay, Wait can block until a Write to
+   * Stdout or Stderr completes. If you need to use a blocking io.Writer,
+   * use the StdoutPipe or StderrPipe method to get a pipe,
+   * copy from the pipe to the Writer, and arrange to close the
+   * Writer after Wait returns.
+   * 
+   * If Stdout and Stderr are the same writer, and have a type that can
+   * be compared with ==, at most one goroutine at a time will call Write.
+   */
+  stdout: io.Writer
+  stderr: io.Writer
+  /**
+   * ExtraFiles specifies additional open files to be inherited by the
+   * new process. It does not include standard input, standard output, or
+   * standard error. If non-nil, entry i becomes file descriptor 3+i.
+   * 
+   * ExtraFiles is not supported on Windows.
+   */
+  extraFiles: Array<(os.File | undefined)>
+  /**
+   * SysProcAttr holds optional, operating system-specific attributes.
+   * Run passes it to os.StartProcess as the os.ProcAttr's Sys field.
+   */
+  sysProcAttr?: syscall.SysProcAttr
+  /**
+   * Process is the underlying process, once started.
+   */
+  process?: os.Process
+  /**
+   * ProcessState contains information about an exited process.
+   * If the process was started successfully, Wait or Run will
+   * populate its ProcessState when the command completes.
+   */
+  processState?: os.ProcessState
+  err: Error // LookPath error, if any.
+  /**
+   * If Cancel is non-nil, the command must have been created with
+   * CommandContext and Cancel will be called when the command's
+   * Context is done. By default, CommandContext sets Cancel to
+   * call the Kill method on the command's Process.
+   * 
+   * Typically a custom Cancel will send a signal to the command's
+   * Process, but it may instead take other actions to initiate cancellation,
+   * such as closing a stdin or stdout pipe or sending a shutdown request on a
+   * network socket.
+   * 
+   * If the command exits with a success status after Cancel is
+   * called, and Cancel does not return an error equivalent to
+   * os.ErrProcessDone, then Wait and similar methods will return a non-nil
+   * error: either an error wrapping the one returned by Cancel,
+   * or the error from the Context.
+   * (If the command exits with a non-success status, or Cancel
+   * returns an error that wraps os.ErrProcessDone, Wait and similar methods
+   * continue to return the command's usual exit status.)
+   * 
+   * If Cancel is set to nil, nothing will happen immediately when the command's
+   * Context is done, but a nonzero WaitDelay will still take effect. That may
+   * be useful, for example, to work around deadlocks in commands that do not
+   * support shutdown signals but are expected to always finish quickly.
+   * 
+   * Cancel will not be called if Start returns a non-nil error.
+   */
+  cancel: () => void
+  /**
+   * If WaitDelay is non-zero, it bounds the time spent waiting on two sources
+   * of unexpected delay in Wait: a child process that fails to exit after the
+   * associated Context is canceled, and a child process that exits but leaves
+   * its I/O pipes unclosed.
+   * 
+   * The WaitDelay timer starts when either the associated Context is done or a
+   * call to Wait observes that the child process has exited, whichever occurs
+   * first. When the delay has elapsed, the command shuts down the child process
+   * and/or its I/O pipes.
+   * 
+   * If the child process has failed to exit — perhaps because it ignored or
+   * failed to receive a shutdown signal from a Cancel function, or because no
+   * Cancel function was set — then it will be terminated using os.Process.Kill.
+   * 
+   * Then, if the I/O pipes communicating with the child process are still open,
+   * those pipes are closed in order to unblock any goroutines currently blocked
+   * on Read or Write calls.
+   * 
+   * If pipes are closed due to WaitDelay, no Cancel call has occurred,
+   * and the command has otherwise exited with a successful status, Wait and
+   * similar methods will return ErrWaitDelay instead of nil.
+   * 
+   * If WaitDelay is zero (the default), I/O pipes will be read until EOF,
+   * which might not occur until orphaned subprocesses of the command have
+   * also closed their descriptors for the pipes.
+   */
+  waitDelay: time.Duration
+ }
+ interface Cmd {
+  /**
+   * String returns a human-readable description of c.
+   * It is intended only for debugging.
+   * In particular, it is not suitable for use as input to a shell.
+   * The output of String may vary across Go releases.
+   */
+  string(): string
+ }
+ interface Cmd {
+  /**
+   * Run starts the specified command and waits for it to complete.
+   * 
+   * The returned error is nil if the command runs, has no problems
+   * copying stdin, stdout, and stderr, and exits with a zero exit
+   * status.
+   * 
+   * If the command starts but does not complete successfully, the error is of
+   * type [*ExitError]. Other error types may be returned for other situations.
+   * 
+   * If the calling goroutine has locked the operating system thread
+   * with [runtime.LockOSThread] and modified any inheritable OS-level
+   * thread state (for example, Linux or Plan 9 name spaces), the new
+   * process will inherit the caller's thread state.
+   */
+  run(): void
+ }
+ interface Cmd {
+  /**
+   * Start starts the specified command but does not wait for it to complete.
+   * 
+   * If Start returns successfully, the c.Process field will be set.
+   * 
+   * After a successful call to Start the [Cmd.Wait] method must be called in
+   * order to release associated system resources.
+   */
+  start(): void
+ }
+ interface Cmd {
+  /**
+   * Wait waits for the command to exit and waits for any copying to
+   * stdin or copying from stdout or stderr to complete.
+   * 
+   * The command must have been started by [Cmd.Start].
+   * 
+   * The returned error is nil if the command runs, has no problems
+   * copying stdin, stdout, and stderr, and exits with a zero exit
+   * status.
+   * 
+   * If the command fails to run or doesn't complete successfully, the
+   * error is of type [*ExitError]. Other error types may be
+   * returned for I/O problems.
+   * 
+   * If any of c.Stdin, c.Stdout or c.Stderr are not an [*os.File], Wait also waits
+   * for the respective I/O loop copying to or from the process to complete.
+   * 
+   * Wait must not be called concurrently from multiple goroutines.
+   * A custom Cmd.Cancel function should not call Wait.
+   * 
+   * Wait releases any resources associated with the [Cmd].
+   */
+  wait(): void
+ }
+ interface Cmd {
+  /**
+   * Output runs the command and returns its standard output.
+   * Any returned error will usually be of type [*ExitError].
+   * If c.Stderr was nil and the returned error is of type
+   * [*ExitError], Output populates the Stderr field of the
+   * returned error.
+   */
+  output(): string|Array<number>
+ }
+ interface Cmd {
+  /**
+   * CombinedOutput runs the command and returns its combined standard
+   * output and standard error.
+   */
+  combinedOutput(): string|Array<number>
+ }
+ interface Cmd {
+  /**
+   * StdinPipe returns a pipe that will be connected to the command's
+   * standard input when the command starts.
+   * The pipe will be closed automatically after [Cmd.Wait] sees the command exit.
+   * A caller need only call Close to force the pipe to close sooner.
+   * For example, if the command being run will not exit until standard input
+   * is closed, the caller must close the pipe.
+   */
+  stdinPipe(): io.WriteCloser
+ }
+ interface Cmd {
+  /**
+   * StdoutPipe returns a pipe that will be connected to the command's
+   * standard output when the command starts.
+   * 
+   * [Cmd.Wait] will close the pipe after seeing the command exit, so most callers
+   * need not close the pipe themselves. It is thus incorrect to call Wait
+   * before all reads from the pipe have completed.
+   * For the same reason, it is incorrect to call [Cmd.Run] when using StdoutPipe.
+   * See the example for idiomatic usage.
+   */
+  stdoutPipe(): io.ReadCloser
+ }
+ interface Cmd {
+  /**
+   * StderrPipe returns a pipe that will be connected to the command's
+   * standard error when the command starts.
+   * 
+   * [Cmd.Wait] will close the pipe after seeing the command exit, so most callers
+   * need not close the pipe themselves. It is thus incorrect to call Wait
+   * before all reads from the pipe have completed.
+   * For the same reason, it is incorrect to use [Cmd.Run] when using StderrPipe.
+   * See the StdoutPipe example for idiomatic usage.
+   */
+  stderrPipe(): io.ReadCloser
+ }
+ interface Cmd {
+  /**
+   * Environ returns a copy of the environment in which the command would be run
+   * as it is currently configured.
+   */
+  environ(): Array<string>
+ }
+}
+
+namespace mailer {
+ /**
+  * Message defines a generic email message struct.
+  */
+ interface Message {
+  from: { address: string; name?: string; }
+  to: Array<{ address: string; name?: string; }>
+  bcc: Array<{ address: string; name?: string; }>
+  cc: Array<{ address: string; name?: string; }>
+  subject: string
+  html: string
+  text: string
+  headers: _TygojaDict
+  attachments: _TygojaDict
+  inlineAttachments: _TygojaDict
+ }
+ /**
+  * Mailer defines a base mail client interface.
+  */
+ interface Mailer {
+  [key:string]: any;
+  /**
+   * Send sends an email with the provided Message.
+   */
+  send(message: Message): void
+ }
+}
+
+namespace cmd {
+ /**
+  * VersionInfo reports build runtime version alongside centralized upstream-aligned manifest metadata.
+  */
+ interface VersionInfo {
+  version: string
+  mcpVersion: string
+  versionPolicy: string
+  ruxbaseBaseVersion: string
+  ruxbaseMaintenanceRevision: number
+  ruxbaseDisplayVersion: string
+  publishedRuxbaseVersion: string
+  publishedUpstreamBaseline: string
+  upstreamIntegratedVersion: string
+  upstreamIntegratedCommit: string
+  upstreamIntegratedTree: string
+  lastReviewedUpstreamVersion: string
+  lastCertifiedUpstreamVersion: string
+  lastMergedUpstreamVersion: string
+  latestDiscoveredUpstreamVersion: string
+  releaseQualificationStatus: string
  }
 }
 
@@ -27918,6 +28334,212 @@ namespace time {
 }
 
 namespace context {
+}
+
+namespace fs {
+}
+
+namespace sql {
+ /**
+  * IsolationLevel is the transaction isolation level used in [TxOptions].
+  */
+ interface IsolationLevel extends Number{}
+ interface IsolationLevel {
+  /**
+   * String returns the name of the transaction isolation level.
+   */
+  string(): string
+ }
+ /**
+  * DBStats contains database statistics.
+  */
+ interface DBStats {
+  maxOpenConnections: number // Maximum number of open connections to the database.
+  /**
+   * Pool Status
+   */
+  openConnections: number // The number of established connections both in use and idle.
+  inUse: number // The number of connections currently in use.
+  idle: number // The number of idle connections.
+  /**
+   * Counters
+   */
+  waitCount: number // The total number of connections waited for.
+  waitDuration: time.Duration // The total time blocked waiting for a new connection.
+  maxIdleClosed: number // The total number of connections closed due to SetMaxIdleConns.
+  maxIdleTimeClosed: number // The total number of connections closed due to SetConnMaxIdleTime.
+  maxLifetimeClosed: number // The total number of connections closed due to SetConnMaxLifetime.
+ }
+ /**
+  * Conn represents a single database connection rather than a pool of database
+  * connections. Prefer running queries from [DB] unless there is a specific
+  * need for a continuous single database connection.
+  * 
+  * A Conn must call [Conn.Close] to return the connection to the database pool
+  * and may do so concurrently with a running query.
+  * 
+  * After a call to [Conn.Close], all operations on the
+  * connection fail with [ErrConnDone].
+  */
+ interface Conn {
+ }
+ interface Conn {
+  /**
+   * PingContext verifies the connection to the database is still alive.
+   */
+  pingContext(ctx: context.Context): void
+ }
+ interface Conn {
+  /**
+   * ExecContext executes a query without returning any rows.
+   * The args are for any placeholder parameters in the query.
+   */
+  execContext(ctx: context.Context, query: string, ...args: any[]): Result
+ }
+ interface Conn {
+  /**
+   * QueryContext executes a query that returns rows, typically a SELECT.
+   * The args are for any placeholder parameters in the query.
+   */
+  queryContext(ctx: context.Context, query: string, ...args: any[]): (Rows)
+ }
+ interface Conn {
+  /**
+   * QueryRowContext executes a query that is expected to return at most one row.
+   * QueryRowContext always returns a non-nil value. Errors are deferred until
+   * the [*Row.Scan] method is called.
+   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
+   * Otherwise, the [*Row.Scan] scans the first selected row and discards
+   * the rest.
+   */
+  queryRowContext(ctx: context.Context, query: string, ...args: any[]): (Row)
+ }
+ interface Conn {
+  /**
+   * PrepareContext creates a prepared statement for later queries or executions.
+   * Multiple queries or executions may be run concurrently from the
+   * returned statement.
+   * The caller must call the statement's [*Stmt.Close] method
+   * when the statement is no longer needed.
+   * 
+   * The provided context is used for the preparation of the statement, not for the
+   * execution of the statement.
+   */
+  prepareContext(ctx: context.Context, query: string): (Stmt)
+ }
+ interface Conn {
+  /**
+   * Raw executes f exposing the underlying driver connection for the
+   * duration of f. The driverConn must not be used outside of f.
+   * 
+   * Once f returns and err is not [driver.ErrBadConn], the [Conn] will continue to be usable
+   * until [Conn.Close] is called.
+   */
+  raw(f: (driverConn: any) => void): void
+ }
+ interface Conn {
+  /**
+   * BeginTx starts a transaction.
+   * 
+   * The provided context is used until the transaction is committed or rolled back.
+   * If the context is canceled, the sql package will roll back
+   * the transaction. [Tx.Commit] will return an error if the context provided to
+   * BeginTx is canceled.
+   * 
+   * The provided [TxOptions] is optional and may be nil if defaults should be used.
+   * If a non-default isolation level is used that the driver doesn't support,
+   * an error will be returned.
+   */
+  beginTx(ctx: context.Context, opts: TxOptions): (Tx)
+ }
+ interface Conn {
+  /**
+   * Close returns the connection to the connection pool.
+   * All operations after a Close will return with [ErrConnDone].
+   * Close is safe to call concurrently with other operations and will
+   * block until all other operations finish. It may be useful to first
+   * cancel any used context and then call close directly after.
+   */
+  close(): void
+ }
+ /**
+  * ColumnType contains the name and type of a column.
+  */
+ interface ColumnType {
+ }
+ interface ColumnType {
+  /**
+   * Name returns the name or alias of the column.
+   */
+  name(): string
+ }
+ interface ColumnType {
+  /**
+   * Length returns the column type length for variable length column types such
+   * as text and binary field types. If the type length is unbounded the value will
+   * be [math.MaxInt64] (any database limits will still apply).
+   * If the column type is not variable length, such as an int, or if not supported
+   * by the driver ok is false.
+   */
+  length(): [number, boolean]
+ }
+ interface ColumnType {
+  /**
+   * DecimalSize returns the scale and precision of a decimal type.
+   * If not applicable or if not supported ok is false.
+   */
+  decimalSize(): [number, number, boolean]
+ }
+ interface ColumnType {
+  /**
+   * ScanType returns a Go type suitable for scanning into using [Rows.Scan].
+   * If a driver does not support this property ScanType will return
+   * the type of an empty interface.
+   */
+  scanType(): any
+ }
+ interface ColumnType {
+  /**
+   * Nullable reports whether the column may be null.
+   * If a driver does not support this property ok will be false.
+   */
+  nullable(): [boolean, boolean]
+ }
+ interface ColumnType {
+  /**
+   * DatabaseTypeName returns the database system name of the column type. If an empty
+   * string is returned, then the driver type name is not supported.
+   * Consult your driver documentation for a list of driver data types. [ColumnType.Length] specifiers
+   * are not included.
+   * Common type names include "VARCHAR", "TEXT", "NVARCHAR", "DECIMAL", "BOOL",
+   * "INT", and "BIGINT".
+   */
+  databaseTypeName(): string
+ }
+ /**
+  * Row is the result of calling [DB.QueryRow] to select a single row.
+  */
+ interface Row {
+ }
+ interface Row {
+  /**
+   * Scan copies the columns from the matched row into the values
+   * pointed at by dest. See the documentation on [Rows.Scan] for details.
+   * If more than one row matches the query,
+   * Scan uses the first row and discards the rest. If no row matches
+   * the query, Scan returns [ErrNoRows].
+   */
+  scan(...dest: any[]): void
+ }
+ interface Row {
+  /**
+   * Err provides a way for wrapping packages to check for
+   * query errors without calling [Row.Scan].
+   * Err returns the error, if any, that was encountered while running the query.
+   * If this error is not nil, this error will also be returned from [Row.Scan].
+   */
+  err(): void
+ }
 }
 
 /**
@@ -28211,451 +28833,6 @@ namespace jsontext {
  }
 }
 
-namespace fs {
-}
-
-namespace slog {
- /**
-  * An Attr is a key-value pair.
-  */
- interface Attr {
-  key: string
-  value: Value
- }
- interface Attr {
-  /**
-   * Equal reports whether a and b have equal keys and values.
-   */
-  equal(b: Attr): boolean
- }
- interface Attr {
-  string(): string
- }
- /**
-  * A Handler handles log records produced by a Logger.
-  * 
-  * A typical handler may print log records to standard error,
-  * or write them to a file or database, or perhaps augment them
-  * with additional attributes and pass them on to another handler.
-  * 
-  * Any of the Handler's methods may be called concurrently with itself
-  * or with other methods. It is the responsibility of the Handler to
-  * manage this concurrency.
-  * 
-  * Users of the slog package should not invoke Handler methods directly.
-  * They should use the methods of [Logger] instead.
-  * 
-  * Before implementing your own handler, consult https://go.dev/s/slog-handler-guide.
-  */
- interface Handler {
-  [key:string]: any;
-  /**
-   * Enabled reports whether the handler handles records at the given level.
-   * The handler ignores records whose level is lower.
-   * It is called early, before any arguments are processed,
-   * to save effort if the log event should be discarded.
-   * If called from a Logger method, the first argument is the context
-   * passed to that method, or context.Background() if nil was passed
-   * or the method does not take a context.
-   * The context is passed so Enabled can use its values
-   * to make a decision.
-   */
-  enabled(_arg0: context.Context, _arg1: Level): boolean
-  /**
-   * Handle handles the Record.
-   * It will only be called when Enabled returns true.
-   * The Context argument is as for Enabled.
-   * It is present solely to provide Handlers access to the context's values.
-   * Canceling the context should not affect record processing.
-   * (Among other things, log messages may be necessary to debug a
-   * cancellation-related problem.)
-   * 
-   * Handle methods that produce output should observe the following rules:
-   * ```
-   *   - If r.Time is the zero time, ignore the time.
-   *   - If r.PC is zero, ignore it.
-   *   - Attr's values should be resolved.
-   *   - If an Attr's key and value are both the zero value, ignore the Attr.
-   *     This can be tested with attr.Equal(Attr{}).
-   *   - If a group's key is empty, inline the group's Attrs.
-   *   - If a group has no Attrs (even if it has a non-empty key),
-   *     ignore it.
-   * ```
-   * 
-   * [Logger] discards any errors from Handle. Wrap the Handle method to
-   * process any errors from Handlers.
-   */
-  handle(_arg0: context.Context, _arg1: Record): void
-  /**
-   * WithAttrs returns a new Handler whose attributes consist of
-   * both the receiver's attributes and the arguments.
-   * The Handler owns the slice: it may retain, modify or discard it.
-   */
-  withAttrs(attrs: Array<Attr>): Handler
-  /**
-   * WithGroup returns a new Handler with the given group appended to
-   * the receiver's existing groups.
-   * The keys of all subsequent attributes, whether added by With or in a
-   * Record, should be qualified by the sequence of group names.
-   * 
-   * How this qualification happens is up to the Handler, so long as
-   * this Handler's attribute keys differ from those of another Handler
-   * with a different sequence of group names.
-   * 
-   * A Handler should treat WithGroup as starting a Group of Attrs that ends
-   * at the end of the log event. That is,
-   * 
-   * ```
-   *     logger.WithGroup("s").LogAttrs(ctx, level, msg, slog.Int("a", 1), slog.Int("b", 2))
-   * ```
-   * 
-   * should behave like
-   * 
-   * ```
-   *     logger.LogAttrs(ctx, level, msg, slog.Group("s", slog.Int("a", 1), slog.Int("b", 2)))
-   * ```
-   * 
-   * If the name is empty, WithGroup returns the receiver.
-   */
-  withGroup(name: string): Handler
- }
- /**
-  * A Level is the importance or severity of a log event.
-  * The higher the level, the more important or severe the event.
-  */
- interface Level extends Number{}
- interface Level {
-  /**
-   * String returns a name for the level.
-   * If the level has a name, then that name
-   * in uppercase is returned.
-   * If the level is between named values, then
-   * an integer is appended to the uppercased name.
-   * Examples:
-   * 
-   * ```
-   * 	LevelWarn.String() => "WARN"
-   * 	(LevelInfo+2).String() => "INFO+2"
-   * ```
-   */
-  string(): string
- }
- interface Level {
-  /**
-   * MarshalJSON implements [encoding/json.Marshaler]
-   * by quoting the output of [Level.String].
-   */
-  marshalJSON(): string|Array<number>
- }
- interface Level {
-  /**
-   * UnmarshalJSON implements [encoding/json.Unmarshaler]
-   * It accepts any string produced by [Level.MarshalJSON],
-   * ignoring case.
-   * It also accepts numeric offsets that would result in a different string on
-   * output. For example, "Error-8" would marshal as "INFO".
-   */
-  unmarshalJSON(data: string|Array<number>): void
- }
- interface Level {
-  /**
-   * AppendText implements [encoding.TextAppender]
-   * by calling [Level.String].
-   */
-  appendText(b: string|Array<number>): string|Array<number>
- }
- interface Level {
-  /**
-   * MarshalText implements [encoding.TextMarshaler]
-   * by calling [Level.AppendText].
-   */
-  marshalText(): string|Array<number>
- }
- interface Level {
-  /**
-   * UnmarshalText implements [encoding.TextUnmarshaler].
-   * It accepts any string produced by [Level.MarshalText],
-   * ignoring case.
-   * It also accepts numeric offsets that would result in a different string on
-   * output. For example, "Error-8" would marshal as "INFO".
-   */
-  unmarshalText(data: string|Array<number>): void
- }
- interface Level {
-  /**
-   * Level returns the receiver.
-   * It implements [Leveler].
-   */
-  level(): Level
- }
- // @ts-ignore
- import loginternal = internal
-}
-
-namespace bufio {
- /**
-  * Reader implements buffering for an io.Reader object.
-  * A new Reader is created by calling [NewReader] or [NewReaderSize];
-  * alternatively the zero value of a Reader may be used after calling [Reader.Reset]
-  * on it.
-  */
- interface Reader {
- }
- interface Reader {
-  /**
-   * Size returns the size of the underlying buffer in bytes.
-   */
-  size(): number
- }
- interface Reader {
-  /**
-   * Reset discards any buffered data, resets all state, and switches
-   * the buffered reader to read from r.
-   * Calling Reset on the zero value of [Reader] initializes the internal buffer
-   * to the default size.
-   * Calling b.Reset(b) (that is, resetting a [Reader] to itself) does nothing.
-   */
-  reset(r: io.Reader): void
- }
- interface Reader {
-  /**
-   * Peek returns the next n bytes without advancing the reader. The bytes stop
-   * being valid at the next read call. If necessary, Peek will read more bytes
-   * into the buffer in order to make n bytes available. If Peek returns fewer
-   * than n bytes, it also returns an error explaining why the read is short.
-   * The error is [ErrBufferFull] if n is larger than b's buffer size.
-   * 
-   * Calling Peek prevents a [Reader.UnreadByte] or [Reader.UnreadRune] call from succeeding
-   * until the next read operation.
-   */
-  peek(n: number): string|Array<number>
- }
- interface Reader {
-  /**
-   * Discard skips the next n bytes, returning the number of bytes discarded.
-   * 
-   * If Discard skips fewer than n bytes, it also returns an error.
-   * If 0 <= n <= b.Buffered(), Discard is guaranteed to succeed without
-   * reading from the underlying io.Reader.
-   */
-  discard(n: number): number
- }
- interface Reader {
-  /**
-   * Read reads data into p.
-   * It returns the number of bytes read into p.
-   * The bytes are taken from at most one Read on the underlying [Reader],
-   * hence n may be less than len(p).
-   * To read exactly len(p) bytes, use io.ReadFull(b, p).
-   * If the underlying [Reader] can return a non-zero count with io.EOF,
-   * then this Read method can do so as well; see the [io.Reader] docs.
-   */
-  read(p: string|Array<number>): number
- }
- interface Reader {
-  /**
-   * ReadByte reads and returns a single byte.
-   * If no byte is available, returns an error.
-   */
-  readByte(): number
- }
- interface Reader {
-  /**
-   * UnreadByte unreads the last byte. Only the most recently read byte can be unread.
-   * 
-   * UnreadByte returns an error if the most recent method called on the
-   * [Reader] was not a read operation. Notably, [Reader.Peek], [Reader.Discard], and [Reader.WriteTo] are not
-   * considered read operations.
-   */
-  unreadByte(): void
- }
- interface Reader {
-  /**
-   * ReadRune reads a single UTF-8 encoded Unicode character and returns the
-   * rune and its size in bytes. If the encoded rune is invalid, it consumes one byte
-   * and returns unicode.ReplacementChar (U+FFFD) with a size of 1.
-   */
-  readRune(): [number, number]
- }
- interface Reader {
-  /**
-   * UnreadRune unreads the last rune. If the most recent method called on
-   * the [Reader] was not a [Reader.ReadRune], [Reader.UnreadRune] returns an error. (In this
-   * regard it is stricter than [Reader.UnreadByte], which will unread the last byte
-   * from any read operation.)
-   */
-  unreadRune(): void
- }
- interface Reader {
-  /**
-   * Buffered returns the number of bytes that can be read from the current buffer.
-   */
-  buffered(): number
- }
- interface Reader {
-  /**
-   * ReadSlice reads until the first occurrence of delim in the input,
-   * returning a slice pointing at the bytes in the buffer.
-   * The bytes stop being valid at the next read.
-   * If ReadSlice encounters an error before finding a delimiter,
-   * it returns all the data in the buffer and the error itself (often io.EOF).
-   * ReadSlice fails with error [ErrBufferFull] if the buffer fills without a delim.
-   * Because the data returned from ReadSlice will be overwritten
-   * by the next I/O operation, most clients should use
-   * [Reader.ReadBytes] or ReadString instead.
-   * ReadSlice returns err != nil if and only if line does not end in delim.
-   */
-  readSlice(delim: number): string|Array<number>
- }
- interface Reader {
-  /**
-   * ReadLine is a low-level line-reading primitive. Most callers should use
-   * [Reader.ReadBytes]('\n') or [Reader.ReadString]('\n') instead or use a [Scanner].
-   * 
-   * ReadLine tries to return a single line, not including the end-of-line bytes.
-   * If the line was too long for the buffer then isPrefix is set and the
-   * beginning of the line is returned. The rest of the line will be returned
-   * from future calls. isPrefix will be false when returning the last fragment
-   * of the line. The returned buffer is only valid until the next call to
-   * ReadLine. ReadLine either returns a non-nil line or it returns an error,
-   * never both.
-   * 
-   * The text returned from ReadLine does not include the line end ("\r\n" or "\n").
-   * No indication or error is given if the input ends without a final line end.
-   * Calling [Reader.UnreadByte] after ReadLine will always unread the last byte read
-   * (possibly a character belonging to the line end) even if that byte is not
-   * part of the line returned by ReadLine.
-   */
-  readLine(): [string|Array<number>, boolean]
- }
- interface Reader {
-  /**
-   * ReadBytes reads until the first occurrence of delim in the input,
-   * returning a slice containing the data up to and including the delimiter.
-   * If ReadBytes encounters an error before finding a delimiter,
-   * it returns the data read before the error and the error itself (often io.EOF).
-   * ReadBytes returns err != nil if and only if the returned data does not end in
-   * delim.
-   * For simple uses, a Scanner may be more convenient.
-   */
-  readBytes(delim: number): string|Array<number>
- }
- interface Reader {
-  /**
-   * ReadString reads until the first occurrence of delim in the input,
-   * returning a string containing the data up to and including the delimiter.
-   * If ReadString encounters an error before finding a delimiter,
-   * it returns the data read before the error and the error itself (often io.EOF).
-   * ReadString returns err != nil if and only if the returned data does not end in
-   * delim.
-   * For simple uses, a Scanner may be more convenient.
-   */
-  readString(delim: number): string
- }
- interface Reader {
-  /**
-   * WriteTo implements io.WriterTo.
-   * This may make multiple calls to the [Reader.Read] method of the underlying [Reader].
-   * If the underlying reader supports the [Reader.WriteTo] method,
-   * this calls the underlying [Reader.WriteTo] without buffering.
-   */
-  writeTo(w: io.Writer): number
- }
- /**
-  * Writer implements buffering for an [io.Writer] object.
-  * If an error occurs writing to a [Writer], no more data will be
-  * accepted and all subsequent writes, and [Writer.Flush], will return the error.
-  * After all data has been written, the client should call the
-  * [Writer.Flush] method to guarantee all data has been forwarded to
-  * the underlying [io.Writer].
-  */
- interface Writer {
- }
- interface Writer {
-  /**
-   * Size returns the size of the underlying buffer in bytes.
-   */
-  size(): number
- }
- interface Writer {
-  /**
-   * Reset discards any unflushed buffered data, clears any error, and
-   * resets b to write its output to w.
-   * Calling Reset on the zero value of [Writer] initializes the internal buffer
-   * to the default size.
-   * Calling w.Reset(w) (that is, resetting a [Writer] to itself) does nothing.
-   */
-  reset(w: io.Writer): void
- }
- interface Writer {
-  /**
-   * Flush writes any buffered data to the underlying [io.Writer].
-   */
-  flush(): void
- }
- interface Writer {
-  /**
-   * Available returns how many bytes are unused in the buffer.
-   */
-  available(): number
- }
- interface Writer {
-  /**
-   * AvailableBuffer returns an empty buffer with b.Available() capacity.
-   * This buffer is intended to be appended to and
-   * passed to an immediately succeeding [Writer.Write] call.
-   * The buffer is only valid until the next write operation on b.
-   */
-  availableBuffer(): string|Array<number>
- }
- interface Writer {
-  /**
-   * Buffered returns the number of bytes that have been written into the current buffer.
-   */
-  buffered(): number
- }
- interface Writer {
-  /**
-   * Write writes the contents of p into the buffer.
-   * It returns the number of bytes written.
-   * If nn < len(p), it also returns an error explaining
-   * why the write is short.
-   */
-  write(p: string|Array<number>): number
- }
- interface Writer {
-  /**
-   * WriteByte writes a single byte.
-   */
-  writeByte(c: number): void
- }
- interface Writer {
-  /**
-   * WriteRune writes a single Unicode code point, returning
-   * the number of bytes written and any error.
-   */
-  writeRune(r: number): number
- }
- interface Writer {
-  /**
-   * WriteString writes a string.
-   * It returns the number of bytes written.
-   * If the count is less than len(s), it also returns an error explaining
-   * why the write is short.
-   */
-  writeString(s: string): number
- }
- interface Writer {
-  /**
-   * ReadFrom implements [io.ReaderFrom]. If the underlying writer
-   * supports the ReadFrom method, this calls the underlying ReadFrom.
-   * If there is buffered data and an underlying ReadFrom, this fills
-   * the buffer and writes it before calling ReadFrom.
-   */
-  readFrom(r: io.Reader): number
- }
-}
-
 namespace net {
  /**
   * Addr represents a network end point address.
@@ -28673,8 +28850,8 @@ namespace net {
   * TCPConn is an implementation of the [Conn] interface for TCP network
   * connections.
   */
- type _sWzqXqa = conn
- interface TCPConn extends _sWzqXqa {
+ type _snSEFRt = conn
+ interface TCPConn extends _snSEFRt {
  }
  interface TCPConn {
   /**
@@ -28774,302 +28951,6 @@ namespace net {
    */
   setKeepAliveConfig(config: KeepAliveConfig): void
  }
-}
-
-/**
- * Package textproto implements generic support for text-based request/response
- * protocols in the style of HTTP, NNTP, and SMTP.
- * 
- * This package enforces the HTTP/1.1 character set defined by
- * RFC 9112 for header keys and values.
- * 
- * The package provides:
- * 
- * [Error], which represents a numeric error response from
- * a server.
- * 
- * [Pipeline], to manage pipelined requests and responses
- * in a client.
- * 
- * [Reader], to read numeric response code lines,
- * key: value headers, lines wrapped with leading spaces
- * on continuation lines, and whole text blocks ending
- * with a dot on a line by itself.
- * 
- * [Writer], to write dot-encoded text blocks.
- * 
- * [Conn], a convenient packaging of [Reader], [Writer], and [Pipeline] for use
- * with a single network connection.
- */
-namespace textproto {
- /**
-  * A MIMEHeader represents a MIME-style header mapping
-  * keys to sets of values.
-  */
- interface MIMEHeader extends _TygojaDict{}
- interface MIMEHeader {
-  /**
-   * Add adds the key, value pair to the header.
-   * It appends to any existing values associated with key.
-   */
-  add(key: string, value: string): void
- }
- interface MIMEHeader {
-  /**
-   * Set sets the header entries associated with key to
-   * the single element value. It replaces any existing
-   * values associated with key.
-   */
-  set(key: string, value: string): void
- }
- interface MIMEHeader {
-  /**
-   * Get gets the first value associated with the given key.
-   * It is case insensitive; [CanonicalMIMEHeaderKey] is used
-   * to canonicalize the provided key.
-   * If there are no values associated with the key, Get returns "".
-   * To use non-canonical keys, access the map directly.
-   */
-  get(key: string): string
- }
- interface MIMEHeader {
-  /**
-   * Values returns all values associated with the given key.
-   * It is case insensitive; [CanonicalMIMEHeaderKey] is
-   * used to canonicalize the provided key. To use non-canonical
-   * keys, access the map directly.
-   * The returned slice is not a copy.
-   */
-  values(key: string): Array<string>
- }
- interface MIMEHeader {
-  /**
-   * Del deletes the values associated with key.
-   */
-  del(key: string): void
- }
-}
-
-namespace sql {
- /**
-  * IsolationLevel is the transaction isolation level used in [TxOptions].
-  */
- interface IsolationLevel extends Number{}
- interface IsolationLevel {
-  /**
-   * String returns the name of the transaction isolation level.
-   */
-  string(): string
- }
- /**
-  * DBStats contains database statistics.
-  */
- interface DBStats {
-  maxOpenConnections: number // Maximum number of open connections to the database.
-  /**
-   * Pool Status
-   */
-  openConnections: number // The number of established connections both in use and idle.
-  inUse: number // The number of connections currently in use.
-  idle: number // The number of idle connections.
-  /**
-   * Counters
-   */
-  waitCount: number // The total number of connections waited for.
-  waitDuration: time.Duration // The total time blocked waiting for a new connection.
-  maxIdleClosed: number // The total number of connections closed due to SetMaxIdleConns.
-  maxIdleTimeClosed: number // The total number of connections closed due to SetConnMaxIdleTime.
-  maxLifetimeClosed: number // The total number of connections closed due to SetConnMaxLifetime.
- }
- /**
-  * Conn represents a single database connection rather than a pool of database
-  * connections. Prefer running queries from [DB] unless there is a specific
-  * need for a continuous single database connection.
-  * 
-  * A Conn must call [Conn.Close] to return the connection to the database pool
-  * and may do so concurrently with a running query.
-  * 
-  * After a call to [Conn.Close], all operations on the
-  * connection fail with [ErrConnDone].
-  */
- interface Conn {
- }
- interface Conn {
-  /**
-   * PingContext verifies the connection to the database is still alive.
-   */
-  pingContext(ctx: context.Context): void
- }
- interface Conn {
-  /**
-   * ExecContext executes a query without returning any rows.
-   * The args are for any placeholder parameters in the query.
-   */
-  execContext(ctx: context.Context, query: string, ...args: any[]): Result
- }
- interface Conn {
-  /**
-   * QueryContext executes a query that returns rows, typically a SELECT.
-   * The args are for any placeholder parameters in the query.
-   */
-  queryContext(ctx: context.Context, query: string, ...args: any[]): (Rows)
- }
- interface Conn {
-  /**
-   * QueryRowContext executes a query that is expected to return at most one row.
-   * QueryRowContext always returns a non-nil value. Errors are deferred until
-   * the [*Row.Scan] method is called.
-   * If the query selects no rows, the [*Row.Scan] will return [ErrNoRows].
-   * Otherwise, the [*Row.Scan] scans the first selected row and discards
-   * the rest.
-   */
-  queryRowContext(ctx: context.Context, query: string, ...args: any[]): (Row)
- }
- interface Conn {
-  /**
-   * PrepareContext creates a prepared statement for later queries or executions.
-   * Multiple queries or executions may be run concurrently from the
-   * returned statement.
-   * The caller must call the statement's [*Stmt.Close] method
-   * when the statement is no longer needed.
-   * 
-   * The provided context is used for the preparation of the statement, not for the
-   * execution of the statement.
-   */
-  prepareContext(ctx: context.Context, query: string): (Stmt)
- }
- interface Conn {
-  /**
-   * Raw executes f exposing the underlying driver connection for the
-   * duration of f. The driverConn must not be used outside of f.
-   * 
-   * Once f returns and err is not [driver.ErrBadConn], the [Conn] will continue to be usable
-   * until [Conn.Close] is called.
-   */
-  raw(f: (driverConn: any) => void): void
- }
- interface Conn {
-  /**
-   * BeginTx starts a transaction.
-   * 
-   * The provided context is used until the transaction is committed or rolled back.
-   * If the context is canceled, the sql package will roll back
-   * the transaction. [Tx.Commit] will return an error if the context provided to
-   * BeginTx is canceled.
-   * 
-   * The provided [TxOptions] is optional and may be nil if defaults should be used.
-   * If a non-default isolation level is used that the driver doesn't support,
-   * an error will be returned.
-   */
-  beginTx(ctx: context.Context, opts: TxOptions): (Tx)
- }
- interface Conn {
-  /**
-   * Close returns the connection to the connection pool.
-   * All operations after a Close will return with [ErrConnDone].
-   * Close is safe to call concurrently with other operations and will
-   * block until all other operations finish. It may be useful to first
-   * cancel any used context and then call close directly after.
-   */
-  close(): void
- }
- /**
-  * ColumnType contains the name and type of a column.
-  */
- interface ColumnType {
- }
- interface ColumnType {
-  /**
-   * Name returns the name or alias of the column.
-   */
-  name(): string
- }
- interface ColumnType {
-  /**
-   * Length returns the column type length for variable length column types such
-   * as text and binary field types. If the type length is unbounded the value will
-   * be [math.MaxInt64] (any database limits will still apply).
-   * If the column type is not variable length, such as an int, or if not supported
-   * by the driver ok is false.
-   */
-  length(): [number, boolean]
- }
- interface ColumnType {
-  /**
-   * DecimalSize returns the scale and precision of a decimal type.
-   * If not applicable or if not supported ok is false.
-   */
-  decimalSize(): [number, number, boolean]
- }
- interface ColumnType {
-  /**
-   * ScanType returns a Go type suitable for scanning into using [Rows.Scan].
-   * If a driver does not support this property ScanType will return
-   * the type of an empty interface.
-   */
-  scanType(): any
- }
- interface ColumnType {
-  /**
-   * Nullable reports whether the column may be null.
-   * If a driver does not support this property ok will be false.
-   */
-  nullable(): [boolean, boolean]
- }
- interface ColumnType {
-  /**
-   * DatabaseTypeName returns the database system name of the column type. If an empty
-   * string is returned, then the driver type name is not supported.
-   * Consult your driver documentation for a list of driver data types. [ColumnType.Length] specifiers
-   * are not included.
-   * Common type names include "VARCHAR", "TEXT", "NVARCHAR", "DECIMAL", "BOOL",
-   * "INT", and "BIGINT".
-   */
-  databaseTypeName(): string
- }
- /**
-  * Row is the result of calling [DB.QueryRow] to select a single row.
-  */
- interface Row {
- }
- interface Row {
-  /**
-   * Scan copies the columns from the matched row into the values
-   * pointed at by dest. See the documentation on [Rows.Scan] for details.
-   * If more than one row matches the query,
-   * Scan uses the first row and discards the rest. If no row matches
-   * the query, Scan returns [ErrNoRows].
-   */
-  scan(...dest: any[]): void
- }
- interface Row {
-  /**
-   * Err provides a way for wrapping packages to check for
-   * query errors without calling [Row.Scan].
-   * Err returns the error, if any, that was encountered while running the query.
-   * If this error is not nil, this error will also be returned from [Row.Scan].
-   */
-  err(): void
- }
-}
-
-namespace syncjournal {
- /**
-  * CursorScope must be derived by the server from authenticated and authorized
-  * state, never from client-supplied scope claims. Generation must change on
-  * restore, retention invalidation or capture replacement. PolicyRevision must
-  * cover authorization changes; managing these values is a separate concern.
-  */
- interface CursorScope {
-  generation: string
-  principal: string
-  tenant: string
-  collection: string
-  policyRevision: string
- }
-}
-
-namespace store {
 }
 
 /**
@@ -29356,8 +29237,8 @@ namespace jwt {
   * NumericDate represents a JSON numeric date value, as referenced at
   * https://datatracker.ietf.org/doc/html/rfc7519#section-2.
   */
- type _sGpUErp = time.Time
- interface NumericDate extends _sGpUErp {
+ type _sQOfpqJ = time.Time
+ interface NumericDate extends _sQOfpqJ {
  }
  interface NumericDate {
   /**
@@ -29389,16 +29270,802 @@ namespace jwt {
  }
 }
 
-namespace hook {
+namespace bufio {
  /**
-  * wrapped local Hook embedded struct to limit the public API surface.
+  * Reader implements buffering for an io.Reader object.
+  * A new Reader is created by calling [NewReader] or [NewReaderSize];
+  * alternatively the zero value of a Reader may be used after calling [Reader.Reset]
+  * on it.
   */
- type _sGKcGYX<T> = Hook<T>
- interface mainHook<T> extends _sGKcGYX<T> {
+ interface Reader {
+ }
+ interface Reader {
+  /**
+   * Size returns the size of the underlying buffer in bytes.
+   */
+  size(): number
+ }
+ interface Reader {
+  /**
+   * Reset discards any buffered data, resets all state, and switches
+   * the buffered reader to read from r.
+   * Calling Reset on the zero value of [Reader] initializes the internal buffer
+   * to the default size.
+   * Calling b.Reset(b) (that is, resetting a [Reader] to itself) does nothing.
+   */
+  reset(r: io.Reader): void
+ }
+ interface Reader {
+  /**
+   * Peek returns the next n bytes without advancing the reader. The bytes stop
+   * being valid at the next read call. If necessary, Peek will read more bytes
+   * into the buffer in order to make n bytes available. If Peek returns fewer
+   * than n bytes, it also returns an error explaining why the read is short.
+   * The error is [ErrBufferFull] if n is larger than b's buffer size.
+   * 
+   * Calling Peek prevents a [Reader.UnreadByte] or [Reader.UnreadRune] call from succeeding
+   * until the next read operation.
+   */
+  peek(n: number): string|Array<number>
+ }
+ interface Reader {
+  /**
+   * Discard skips the next n bytes, returning the number of bytes discarded.
+   * 
+   * If Discard skips fewer than n bytes, it also returns an error.
+   * If 0 <= n <= b.Buffered(), Discard is guaranteed to succeed without
+   * reading from the underlying io.Reader.
+   */
+  discard(n: number): number
+ }
+ interface Reader {
+  /**
+   * Read reads data into p.
+   * It returns the number of bytes read into p.
+   * The bytes are taken from at most one Read on the underlying [Reader],
+   * hence n may be less than len(p).
+   * To read exactly len(p) bytes, use io.ReadFull(b, p).
+   * If the underlying [Reader] can return a non-zero count with io.EOF,
+   * then this Read method can do so as well; see the [io.Reader] docs.
+   */
+  read(p: string|Array<number>): number
+ }
+ interface Reader {
+  /**
+   * ReadByte reads and returns a single byte.
+   * If no byte is available, returns an error.
+   */
+  readByte(): number
+ }
+ interface Reader {
+  /**
+   * UnreadByte unreads the last byte. Only the most recently read byte can be unread.
+   * 
+   * UnreadByte returns an error if the most recent method called on the
+   * [Reader] was not a read operation. Notably, [Reader.Peek], [Reader.Discard], and [Reader.WriteTo] are not
+   * considered read operations.
+   */
+  unreadByte(): void
+ }
+ interface Reader {
+  /**
+   * ReadRune reads a single UTF-8 encoded Unicode character and returns the
+   * rune and its size in bytes. If the encoded rune is invalid, it consumes one byte
+   * and returns unicode.ReplacementChar (U+FFFD) with a size of 1.
+   */
+  readRune(): [number, number]
+ }
+ interface Reader {
+  /**
+   * UnreadRune unreads the last rune. If the most recent method called on
+   * the [Reader] was not a [Reader.ReadRune], [Reader.UnreadRune] returns an error. (In this
+   * regard it is stricter than [Reader.UnreadByte], which will unread the last byte
+   * from any read operation.)
+   */
+  unreadRune(): void
+ }
+ interface Reader {
+  /**
+   * Buffered returns the number of bytes that can be read from the current buffer.
+   */
+  buffered(): number
+ }
+ interface Reader {
+  /**
+   * ReadSlice reads until the first occurrence of delim in the input,
+   * returning a slice pointing at the bytes in the buffer.
+   * The bytes stop being valid at the next read.
+   * If ReadSlice encounters an error before finding a delimiter,
+   * it returns all the data in the buffer and the error itself (often io.EOF).
+   * ReadSlice fails with error [ErrBufferFull] if the buffer fills without a delim.
+   * Because the data returned from ReadSlice will be overwritten
+   * by the next I/O operation, most clients should use
+   * [Reader.ReadBytes] or ReadString instead.
+   * ReadSlice returns err != nil if and only if line does not end in delim.
+   */
+  readSlice(delim: number): string|Array<number>
+ }
+ interface Reader {
+  /**
+   * ReadLine is a low-level line-reading primitive. Most callers should use
+   * [Reader.ReadBytes]('\n') or [Reader.ReadString]('\n') instead or use a [Scanner].
+   * 
+   * ReadLine tries to return a single line, not including the end-of-line bytes.
+   * If the line was too long for the buffer then isPrefix is set and the
+   * beginning of the line is returned. The rest of the line will be returned
+   * from future calls. isPrefix will be false when returning the last fragment
+   * of the line. The returned buffer is only valid until the next call to
+   * ReadLine. ReadLine either returns a non-nil line or it returns an error,
+   * never both.
+   * 
+   * The text returned from ReadLine does not include the line end ("\r\n" or "\n").
+   * No indication or error is given if the input ends without a final line end.
+   * Calling [Reader.UnreadByte] after ReadLine will always unread the last byte read
+   * (possibly a character belonging to the line end) even if that byte is not
+   * part of the line returned by ReadLine.
+   */
+  readLine(): [string|Array<number>, boolean]
+ }
+ interface Reader {
+  /**
+   * ReadBytes reads until the first occurrence of delim in the input,
+   * returning a slice containing the data up to and including the delimiter.
+   * If ReadBytes encounters an error before finding a delimiter,
+   * it returns the data read before the error and the error itself (often io.EOF).
+   * ReadBytes returns err != nil if and only if the returned data does not end in
+   * delim.
+   * For simple uses, a Scanner may be more convenient.
+   */
+  readBytes(delim: number): string|Array<number>
+ }
+ interface Reader {
+  /**
+   * ReadString reads until the first occurrence of delim in the input,
+   * returning a string containing the data up to and including the delimiter.
+   * If ReadString encounters an error before finding a delimiter,
+   * it returns the data read before the error and the error itself (often io.EOF).
+   * ReadString returns err != nil if and only if the returned data does not end in
+   * delim.
+   * For simple uses, a Scanner may be more convenient.
+   */
+  readString(delim: number): string
+ }
+ interface Reader {
+  /**
+   * WriteTo implements io.WriterTo.
+   * This may make multiple calls to the [Reader.Read] method of the underlying [Reader].
+   * If the underlying reader supports the [Reader.WriteTo] method,
+   * this calls the underlying [Reader.WriteTo] without buffering.
+   */
+  writeTo(w: io.Writer): number
+ }
+ /**
+  * Writer implements buffering for an [io.Writer] object.
+  * If an error occurs writing to a [Writer], no more data will be
+  * accepted and all subsequent writes, and [Writer.Flush], will return the error.
+  * After all data has been written, the client should call the
+  * [Writer.Flush] method to guarantee all data has been forwarded to
+  * the underlying [io.Writer].
+  */
+ interface Writer {
+ }
+ interface Writer {
+  /**
+   * Size returns the size of the underlying buffer in bytes.
+   */
+  size(): number
+ }
+ interface Writer {
+  /**
+   * Reset discards any unflushed buffered data, clears any error, and
+   * resets b to write its output to w.
+   * Calling Reset on the zero value of [Writer] initializes the internal buffer
+   * to the default size.
+   * Calling w.Reset(w) (that is, resetting a [Writer] to itself) does nothing.
+   */
+  reset(w: io.Writer): void
+ }
+ interface Writer {
+  /**
+   * Flush writes any buffered data to the underlying [io.Writer].
+   */
+  flush(): void
+ }
+ interface Writer {
+  /**
+   * Available returns how many bytes are unused in the buffer.
+   */
+  available(): number
+ }
+ interface Writer {
+  /**
+   * AvailableBuffer returns an empty buffer with b.Available() capacity.
+   * This buffer is intended to be appended to and
+   * passed to an immediately succeeding [Writer.Write] call.
+   * The buffer is only valid until the next write operation on b.
+   */
+  availableBuffer(): string|Array<number>
+ }
+ interface Writer {
+  /**
+   * Buffered returns the number of bytes that have been written into the current buffer.
+   */
+  buffered(): number
+ }
+ interface Writer {
+  /**
+   * Write writes the contents of p into the buffer.
+   * It returns the number of bytes written.
+   * If nn < len(p), it also returns an error explaining
+   * why the write is short.
+   */
+  write(p: string|Array<number>): number
+ }
+ interface Writer {
+  /**
+   * WriteByte writes a single byte.
+   */
+  writeByte(c: number): void
+ }
+ interface Writer {
+  /**
+   * WriteRune writes a single Unicode code point, returning
+   * the number of bytes written and any error.
+   */
+  writeRune(r: number): number
+ }
+ interface Writer {
+  /**
+   * WriteString writes a string.
+   * It returns the number of bytes written.
+   * If the count is less than len(s), it also returns an error explaining
+   * why the write is short.
+   */
+  writeString(s: string): number
+ }
+ interface Writer {
+  /**
+   * ReadFrom implements [io.ReaderFrom]. If the underlying writer
+   * supports the ReadFrom method, this calls the underlying ReadFrom.
+   * If there is buffered data and an underlying ReadFrom, this fills
+   * the buffer and writes it before calling ReadFrom.
+   */
+  readFrom(r: io.Reader): number
+ }
+}
+
+namespace slog {
+ /**
+  * An Attr is a key-value pair.
+  */
+ interface Attr {
+  key: string
+  value: Value
+ }
+ interface Attr {
+  /**
+   * Equal reports whether a and b have equal keys and values.
+   */
+  equal(b: Attr): boolean
+ }
+ interface Attr {
+  string(): string
+ }
+ /**
+  * A Handler handles log records produced by a Logger.
+  * 
+  * A typical handler may print log records to standard error,
+  * or write them to a file or database, or perhaps augment them
+  * with additional attributes and pass them on to another handler.
+  * 
+  * Any of the Handler's methods may be called concurrently with itself
+  * or with other methods. It is the responsibility of the Handler to
+  * manage this concurrency.
+  * 
+  * Users of the slog package should not invoke Handler methods directly.
+  * They should use the methods of [Logger] instead.
+  * 
+  * Before implementing your own handler, consult https://go.dev/s/slog-handler-guide.
+  */
+ interface Handler {
+  [key:string]: any;
+  /**
+   * Enabled reports whether the handler handles records at the given level.
+   * The handler ignores records whose level is lower.
+   * It is called early, before any arguments are processed,
+   * to save effort if the log event should be discarded.
+   * If called from a Logger method, the first argument is the context
+   * passed to that method, or context.Background() if nil was passed
+   * or the method does not take a context.
+   * The context is passed so Enabled can use its values
+   * to make a decision.
+   */
+  enabled(_arg0: context.Context, _arg1: Level): boolean
+  /**
+   * Handle handles the Record.
+   * It will only be called when Enabled returns true.
+   * The Context argument is as for Enabled.
+   * It is present solely to provide Handlers access to the context's values.
+   * Canceling the context should not affect record processing.
+   * (Among other things, log messages may be necessary to debug a
+   * cancellation-related problem.)
+   * 
+   * Handle methods that produce output should observe the following rules:
+   * ```
+   *   - If r.Time is the zero time, ignore the time.
+   *   - If r.PC is zero, ignore it.
+   *   - Attr's values should be resolved.
+   *   - If an Attr's key and value are both the zero value, ignore the Attr.
+   *     This can be tested with attr.Equal(Attr{}).
+   *   - If a group's key is empty, inline the group's Attrs.
+   *   - If a group has no Attrs (even if it has a non-empty key),
+   *     ignore it.
+   * ```
+   * 
+   * [Logger] discards any errors from Handle. Wrap the Handle method to
+   * process any errors from Handlers.
+   */
+  handle(_arg0: context.Context, _arg1: Record): void
+  /**
+   * WithAttrs returns a new Handler whose attributes consist of
+   * both the receiver's attributes and the arguments.
+   * The Handler owns the slice: it may retain, modify or discard it.
+   */
+  withAttrs(attrs: Array<Attr>): Handler
+  /**
+   * WithGroup returns a new Handler with the given group appended to
+   * the receiver's existing groups.
+   * The keys of all subsequent attributes, whether added by With or in a
+   * Record, should be qualified by the sequence of group names.
+   * 
+   * How this qualification happens is up to the Handler, so long as
+   * this Handler's attribute keys differ from those of another Handler
+   * with a different sequence of group names.
+   * 
+   * A Handler should treat WithGroup as starting a Group of Attrs that ends
+   * at the end of the log event. That is,
+   * 
+   * ```
+   *     logger.WithGroup("s").LogAttrs(ctx, level, msg, slog.Int("a", 1), slog.Int("b", 2))
+   * ```
+   * 
+   * should behave like
+   * 
+   * ```
+   *     logger.LogAttrs(ctx, level, msg, slog.Group("s", slog.Int("a", 1), slog.Int("b", 2)))
+   * ```
+   * 
+   * If the name is empty, WithGroup returns the receiver.
+   */
+  withGroup(name: string): Handler
+ }
+ /**
+  * A Level is the importance or severity of a log event.
+  * The higher the level, the more important or severe the event.
+  */
+ interface Level extends Number{}
+ interface Level {
+  /**
+   * String returns a name for the level.
+   * If the level has a name, then that name
+   * in uppercase is returned.
+   * If the level is between named values, then
+   * an integer is appended to the uppercased name.
+   * Examples:
+   * 
+   * ```
+   * 	LevelWarn.String() => "WARN"
+   * 	(LevelInfo+2).String() => "INFO+2"
+   * ```
+   */
+  string(): string
+ }
+ interface Level {
+  /**
+   * MarshalJSON implements [encoding/json.Marshaler]
+   * by quoting the output of [Level.String].
+   */
+  marshalJSON(): string|Array<number>
+ }
+ interface Level {
+  /**
+   * UnmarshalJSON implements [encoding/json.Unmarshaler]
+   * It accepts any string produced by [Level.MarshalJSON],
+   * ignoring case.
+   * It also accepts numeric offsets that would result in a different string on
+   * output. For example, "Error-8" would marshal as "INFO".
+   */
+  unmarshalJSON(data: string|Array<number>): void
+ }
+ interface Level {
+  /**
+   * AppendText implements [encoding.TextAppender]
+   * by calling [Level.String].
+   */
+  appendText(b: string|Array<number>): string|Array<number>
+ }
+ interface Level {
+  /**
+   * MarshalText implements [encoding.TextMarshaler]
+   * by calling [Level.AppendText].
+   */
+  marshalText(): string|Array<number>
+ }
+ interface Level {
+  /**
+   * UnmarshalText implements [encoding.TextUnmarshaler].
+   * It accepts any string produced by [Level.MarshalText],
+   * ignoring case.
+   * It also accepts numeric offsets that would result in a different string on
+   * output. For example, "Error-8" would marshal as "INFO".
+   */
+  unmarshalText(data: string|Array<number>): void
+ }
+ interface Level {
+  /**
+   * Level returns the receiver.
+   * It implements [Leveler].
+   */
+  level(): Level
+ }
+ // @ts-ignore
+ import loginternal = internal
+}
+
+namespace cluster {
+ /**
+  * Handler handles the messages of a subscribed topic.
+  */
+ interface Handler {(msg: Message): void }
+ /**
+  * KV is a key-value store with expiration that is shared by all nodes.
+  * 
+  * It replaces the app in-memory store for the temporary state that must be
+  * visible to all nodes (eg. the resend timeouts of the auth emails).
+  * 
+  * The queries are executed with the main database pool (and not with the
+  * current transaction, if any) because the state is not part of the
+  * transaction data and it is usually written after the transaction completion.
+  */
+ interface KV {
+ }
+ interface KV {
+  /**
+   * Set stores the value of the key (replacing the existing one) for the ttl duration.
+   */
+  set(key: string, value: string, ttl: time.Duration): void
+ }
+ interface KV {
+  /**
+   * Claim stores the value of the key for the ttl duration only if the key
+   * doesn't exist or has expired.
+   * 
+   * It reports whether the key was stored (aka. claimed by the caller).
+   */
+  claim(key: string, value: string, ttl: time.Duration): boolean
+ }
+ interface KV {
+  /**
+   * Get returns the value of the key and whether it exists (the expired keys don't exist).
+   */
+  get(key: string): [string, boolean]
+ }
+ interface KV {
+  /**
+   * Has reports whether the key exists (errors are reported as missing key).
+   */
+  has(key: string): boolean
+ }
+ interface KV {
+  /**
+   * Pop returns the value of the key and deletes it (it is like Get followed by Delete
+   * but only one of the concurrent callers receives the value).
+   */
+  pop(key: string): [string, boolean]
+ }
+ interface KV {
+  /**
+   * Delete deletes the key (if exists).
+   */
+  delete(key: string): void
+ }
+ interface KV {
+  /**
+   * DeleteExpired deletes all expired keys.
+   */
+  deleteExpired(): void
+ }
+ /**
+  * ReplicationConfig defines the callbacks used by the replication leader.
+  */
+ interface ReplicationConfig {
+  /**
+   * Dedicated selects an explicitly provisioned WAL login without fallback.
+   */
+  dedicated: DedicatedReplication
+  /**
+   * PreparedSlotOnly requires an existing operator-prepared slot and
+   * publication verification. No slot repair or metadata writes occur.
+   */
+  preparedSlotOnly: boolean
+  /**
+   * PrepareTables ensures that the publication contains all collection
+   * tables (with REPLICA IDENTITY FULL). It is called by the leader before
+   * consuming the slot.
+   */
+  prepareTables: () => void
+  /**
+   * ResolveCollection returns the collection id of the specified table
+   * (or the table name if it can't be resolved).
+   */
+  resolveCollection: (table: string) => string
+ }
+ /**
+  * RealtimeEvent is a stored realtime event.
+  */
+ interface RealtimeEvent {
+  id: string
+  source: string
+  op: string
+  collectionId: string
+  recordId: string
+  snapshot: string // json, only for the deleted records
+  created: time.Time // journal position, loaded on receipt
+ }
+ /**
+  * SlotMetrics are the realtime replication slot metrics.
+  */
+ interface SlotMetrics {
+  slot: string
+  /**
+   * Active reports whether a node consumes the slot.
+   */
+  active: boolean
+  /**
+   * WALStatus is the Postgres wal_status of the slot (eg. "reserved" or "lost").
+   */
+  walStatus: string
+  /**
+   * LagBytes is the size of the WAL that is not confirmed by the consumer yet.
+   */
+  lagBytes: number
+  /**
+   * RetainedBytes is the size of the WAL retained by the slot.
+   */
+  retainedBytes: number
+ }
+}
+
+namespace syncjournal {
+ /**
+  * CursorScope must be derived by the server from authenticated and authorized
+  * state, never from client-supplied scope claims. Generation must change on
+  * restore, retention invalidation or capture replacement. PolicyRevision must
+  * cover authorization changes; managing these values is a separate concern.
+  */
+ interface CursorScope {
+  generation: string
+  principal: string
+  tenant: string
+  collection: string
+  policyRevision: string
+ }
+}
+
+namespace store {
+}
+
+namespace subscriptions {
+ /**
+  * Provenance identifies where a message was produced. It is carried in memory
+  * from the replay/live producer to the SSE writer for the qualification observer.
+  */
+ interface Provenance {
+  origin: string // "live" or "replay"
+  window: string // replay window id (replay only)
+  journalID: string // _realtime_events id (replay only)
+  collectionID: string
+  recordID: string
+  op: string
+  seq: number // per-connection enqueue sequence, set by the observer
  }
 }
 
 namespace types {
+}
+
+namespace hook {
+ /**
+  * wrapped local Hook embedded struct to limit the public API surface.
+  */
+ type _sPCHOID<T> = Hook<T>
+ interface mainHook<T> extends _sPCHOID<T> {
+ }
+}
+
+namespace cobra {
+ interface PositionalArgs {(cmd: Command, args: Array<string>): void }
+ // @ts-ignore
+ import flag = pflag
+ /**
+  * FParseErrWhitelist configures Flag parse errors to be ignored
+  */
+ interface FParseErrWhitelist extends _TygojaAny{}
+ /**
+  * Group Structure to manage groups for commands
+  */
+ interface Group {
+  id: string
+  title: string
+ }
+ /**
+  * CompletionOptions are the options to control shell completion
+  */
+ interface CompletionOptions {
+  /**
+   * DisableDefaultCmd prevents Cobra from creating a default 'completion' command
+   */
+  disableDefaultCmd: boolean
+  /**
+   * DisableNoDescFlag prevents Cobra from creating the '--no-descriptions' flag
+   * for shells that support completion descriptions
+   */
+  disableNoDescFlag: boolean
+  /**
+   * DisableDescriptions turns off all completion descriptions for shells
+   * that support them
+   */
+  disableDescriptions: boolean
+  /**
+   * HiddenDefaultCmd makes the default 'completion' command hidden
+   */
+  hiddenDefaultCmd: boolean
+  /**
+   * DefaultShellCompDirective sets the ShellCompDirective that is returned
+   * if no special directive can be determined
+   */
+  defaultShellCompDirective?: ShellCompDirective
+ }
+ interface CompletionOptions {
+  setDefaultShellCompDirective(directive: ShellCompDirective): void
+ }
+ /**
+  * Completion is a string that can be used for completions
+  * 
+  * two formats are supported:
+  * ```
+  *   - the completion choice
+  *   - the completion choice with a textual description (separated by a TAB).
+  * ```
+  * 
+  * [CompletionWithDesc] can be used to create a completion string with a textual description.
+  * 
+  * Note: Go type alias is used to provide a more descriptive name in the documentation, but any string can be used.
+  */
+ interface Completion extends String{}
+ /**
+  * CompletionFunc is a function that provides completion results.
+  */
+ interface CompletionFunc {(cmd: Command, args: Array<string>, toComplete: string): [Array<Completion>, ShellCompDirective] }
+}
+
+namespace cron {
+ /**
+  * ClaimFunc is called before running a scheduled job.
+  * 
+  * slot is the scheduled tick time (truncated to the cron interval) and
+  * it is the same for all instances with the same schedule.
+  * 
+  * The job execution is skipped if it returns false (eg. because the job
+  * was already executed for the same slot by another app instance).
+  * 
+  * ruxbase: used to run each scheduled job by a single app instance (node)
+  */
+ interface ClaimFunc {(jobId: string, slot: time.Time): boolean }
+ /**
+  * Job defines a single registered cron job.
+  */
+ interface Job {
+ }
+ interface Job {
+  /**
+   * Id returns the cron job id.
+   */
+  id(): string
+ }
+ interface Job {
+  /**
+   * Expression returns the plain cron job schedule expression.
+   */
+  expression(): string
+ }
+ interface Job {
+  /**
+   * Run runs the cron job function.
+   */
+  run(): void
+ }
+ interface Job {
+  /**
+   * MarshalJSON implements [json.Marshaler] and export the current
+   * jobs data into valid JSON.
+   */
+  marshalJSON(): string|Array<number>
+ }
+}
+
+/**
+ * Package textproto implements generic support for text-based request/response
+ * protocols in the style of HTTP, NNTP, and SMTP.
+ * 
+ * This package enforces the HTTP/1.1 character set defined by
+ * RFC 9112 for header keys and values.
+ * 
+ * The package provides:
+ * 
+ * [Error], which represents a numeric error response from
+ * a server.
+ * 
+ * [Pipeline], to manage pipelined requests and responses
+ * in a client.
+ * 
+ * [Reader], to read numeric response code lines,
+ * key: value headers, lines wrapped with leading spaces
+ * on continuation lines, and whole text blocks ending
+ * with a dot on a line by itself.
+ * 
+ * [Writer], to write dot-encoded text blocks.
+ * 
+ * [Conn], a convenient packaging of [Reader], [Writer], and [Pipeline] for use
+ * with a single network connection.
+ */
+namespace textproto {
+ /**
+  * A MIMEHeader represents a MIME-style header mapping
+  * keys to sets of values.
+  */
+ interface MIMEHeader extends _TygojaDict{}
+ interface MIMEHeader {
+  /**
+   * Add adds the key, value pair to the header.
+   * It appends to any existing values associated with key.
+   */
+  add(key: string, value: string): void
+ }
+ interface MIMEHeader {
+  /**
+   * Set sets the header entries associated with key to
+   * the single element value. It replaces any existing
+   * values associated with key.
+   */
+  set(key: string, value: string): void
+ }
+ interface MIMEHeader {
+  /**
+   * Get gets the first value associated with the given key.
+   * It is case insensitive; [CanonicalMIMEHeaderKey] is used
+   * to canonicalize the provided key.
+   * If there are no values associated with the key, Get returns "".
+   * To use non-canonical keys, access the map directly.
+   */
+  get(key: string): string
+ }
+ interface MIMEHeader {
+  /**
+   * Values returns all values associated with the given key.
+   * It is case insensitive; [CanonicalMIMEHeaderKey] is
+   * used to canonicalize the provided key. To use non-canonical
+   * keys, access the map directly.
+   * The returned slice is not a copy.
+   */
+  values(key: string): Array<string>
+ }
+ interface MIMEHeader {
+  /**
+   * Del deletes the values associated with key.
+   */
+  del(key: string): void
+ }
 }
 
 namespace multipart {
@@ -29467,117 +30134,6 @@ namespace multipart {
    */
   nextRawPart(): (Part)
  }
-}
-
-namespace cron {
- /**
-  * ClaimFunc is called before running a scheduled job.
-  * 
-  * slot is the scheduled tick time (truncated to the cron interval) and
-  * it is the same for all instances with the same schedule.
-  * 
-  * The job execution is skipped if it returns false (eg. because the job
-  * was already executed for the same slot by another app instance).
-  * 
-  * ruxbase: used to run each scheduled job by a single app instance (node)
-  */
- interface ClaimFunc {(jobId: string, slot: time.Time): boolean }
- /**
-  * Job defines a single registered cron job.
-  */
- interface Job {
- }
- interface Job {
-  /**
-   * Id returns the cron job id.
-   */
-  id(): string
- }
- interface Job {
-  /**
-   * Expression returns the plain cron job schedule expression.
-   */
-  expression(): string
- }
- interface Job {
-  /**
-   * Run runs the cron job function.
-   */
-  run(): void
- }
- interface Job {
-  /**
-   * MarshalJSON implements [json.Marshaler] and export the current
-   * jobs data into valid JSON.
-   */
-  marshalJSON(): string|Array<number>
- }
-}
-
-namespace cobra {
- interface PositionalArgs {(cmd: Command, args: Array<string>): void }
- // @ts-ignore
- import flag = pflag
- /**
-  * FParseErrWhitelist configures Flag parse errors to be ignored
-  */
- interface FParseErrWhitelist extends _TygojaAny{}
- /**
-  * Group Structure to manage groups for commands
-  */
- interface Group {
-  id: string
-  title: string
- }
- /**
-  * CompletionOptions are the options to control shell completion
-  */
- interface CompletionOptions {
-  /**
-   * DisableDefaultCmd prevents Cobra from creating a default 'completion' command
-   */
-  disableDefaultCmd: boolean
-  /**
-   * DisableNoDescFlag prevents Cobra from creating the '--no-descriptions' flag
-   * for shells that support completion descriptions
-   */
-  disableNoDescFlag: boolean
-  /**
-   * DisableDescriptions turns off all completion descriptions for shells
-   * that support them
-   */
-  disableDescriptions: boolean
-  /**
-   * HiddenDefaultCmd makes the default 'completion' command hidden
-   */
-  hiddenDefaultCmd: boolean
-  /**
-   * DefaultShellCompDirective sets the ShellCompDirective that is returned
-   * if no special directive can be determined
-   */
-  defaultShellCompDirective?: ShellCompDirective
- }
- interface CompletionOptions {
-  setDefaultShellCompDirective(directive: ShellCompDirective): void
- }
- /**
-  * Completion is a string that can be used for completions
-  * 
-  * two formats are supported:
-  * ```
-  *   - the completion choice
-  *   - the completion choice with a textual description (separated by a TAB).
-  * ```
-  * 
-  * [CompletionWithDesc] can be used to create a completion string with a textual description.
-  * 
-  * Note: Go type alias is used to provide a more descriptive name in the documentation, but any string can be used.
-  */
- interface Completion extends String{}
- /**
-  * CompletionFunc is a function that provides completion results.
-  */
- interface CompletionFunc {(cmd: Command, args: Array<string>, toComplete: string): [Array<Completion>, ShellCompDirective] }
 }
 
 namespace http {
@@ -30010,99 +30566,53 @@ namespace http {
  }
 }
 
-/**
- * Package oauth2 provides support for making
- * OAuth2 authorized and authenticated HTTP requests,
- * as specified in RFC 6749.
- * It can additionally grant authorization with Bearer JWT.
- */
-namespace oauth2 {
+namespace pgrolecheck {
  /**
-  * An AuthCodeOption is passed to Config.AuthCodeURL.
+  * Report records a conservative subset of runtime authority. Membership is
+  * treated as a reason for review even when inheritance or SET is disabled.
   */
- interface AuthCodeOption {
-  [key:string]: any;
+ interface Report {
+  sessionRole: string
+  currentRole: string
+  privilegedMember: boolean
+  databaseOwner: boolean
+  databaseCreate: boolean
+  schemaOwner: boolean
+  schemaCreate: boolean
+  relationOwner: boolean
+  routineOwner: boolean
+ }
+ interface Report {
+  /**
+   * Findings lists reasons the proposed serving identity fails this initial
+   * authority screen. An empty list does not establish complete least privilege.
+   */
+  findings(): Array<string>
  }
  /**
-  * Token represents the credentials used to authorize
-  * the requests to access protected resources on the OAuth 2.0
-  * provider's backend.
-  * 
-  * Most users of this package should not access fields of Token
-  * directly. They're exported mostly for use by related packages
-  * implementing derivative OAuth2 flows.
+  * GrantContract declares the exact effective grants for one runtime identity
+  * in a named application schema. No wildcard or implicit grant is accepted.
   */
- interface Token {
-  /**
-   * AccessToken is the token that authorizes and authenticates
-   * the requests.
-   */
-  accessToken: string
-  /**
-   * TokenType is the type of token.
-   * The Type method returns either this or "Bearer", the default.
-   */
-  tokenType: string
-  /**
-   * RefreshToken is a token that's used by the application
-   * (as opposed to the user) to refresh the access token
-   * if it expires.
-   */
-  refreshToken: string
-  /**
-   * Expiry is the optional expiration time of the access token.
-   * 
-   * If zero, [TokenSource] implementations will reuse the same
-   * token forever and RefreshToken or equivalent
-   * mechanisms for that TokenSource will not be used.
-   */
-  expiry: time.Time
-  /**
-   * ExpiresIn is the OAuth2 wire format "expires_in" field,
-   * which specifies how many seconds later the token expires,
-   * relative to an unknown time base approximately around "now".
-   * It is the application's responsibility to populate
-   * `Expiry` from `ExpiresIn` when required.
-   */
-  expiresIn: number
+ interface GrantContract {
+  role: string
+  schema: string
+  grants: Array<Grant>
+  extended: boolean
  }
- interface Token {
+ interface GrantContract {
   /**
-   * Type returns t.TokenType if non-empty, else "Bearer".
+   * Check inspects grants on the actual session identity in a read-only catalog
+   * transaction. It reports drift and fails on unexpected or missing grants.
+   * Extended mode includes effective column grants and routine execution.
+   * Neither mode certifies other schemas, ownership, RLS, role switching,
+   * future privileges or the serving pool.
    */
-  type(): string
+  check(ctx: context.Context, db: sql.DB): GrantDrift
  }
- interface Token {
-  /**
-   * SetAuthHeader sets the Authorization header to r using the access
-   * token in t.
-   * 
-   * This method is unnecessary when using [Transport] or an HTTP Client
-   * returned by this package.
-   */
-  setAuthHeader(r: http.Request): void
- }
- interface Token {
-  /**
-   * WithExtra returns a new [Token] that's a clone of t, but using the
-   * provided raw extra map. This is only intended for use by packages
-   * implementing derivative OAuth2 flows.
-   */
-  withExtra(extra: any): (Token)
- }
- interface Token {
-  /**
-   * Extra returns an extra field.
-   * Extra fields are key-value pairs returned by the server as
-   * part of the token retrieval response.
-   */
-  extra(key: string): any
- }
- interface Token {
-  /**
-   * Valid reports whether t is non-nil, has an AccessToken, and is not expired.
-   */
-  valid(): boolean
+ interface ManifestDrift {
+  missingSchemas: Array<string>
+  unexpectedSchemas: Array<string>
+  grants: Array<SchemaGrantDrift>
  }
 }
 
@@ -30131,22 +30641,6 @@ namespace search {
   build(db: dbx.DB, params: dbx.Params): string
  }
  interface NullFallbackPreference extends Number{}
-}
-
-namespace subscriptions {
- /**
-  * Provenance identifies where a message was produced. It is carried in memory
-  * from the replay/live producer to the SSE writer for the qualification observer.
-  */
- interface Provenance {
-  origin: string // "live" or "replay"
-  window: string // replay window id (replay only)
-  journalID: string // _realtime_events id (replay only)
-  collectionID: string
-  recordID: string
-  op: string
-  seq: number // per-connection enqueue sequence, set by the observer
- }
 }
 
 namespace router {
@@ -30283,177 +30777,99 @@ namespace router {
  }
 }
 
-namespace pgrolecheck {
+/**
+ * Package oauth2 provides support for making
+ * OAuth2 authorized and authenticated HTTP requests,
+ * as specified in RFC 6749.
+ * It can additionally grant authorization with Bearer JWT.
+ */
+namespace oauth2 {
  /**
-  * Report records a conservative subset of runtime authority. Membership is
-  * treated as a reason for review even when inheritance or SET is disabled.
+  * An AuthCodeOption is passed to Config.AuthCodeURL.
   */
- interface Report {
-  sessionRole: string
-  currentRole: string
-  privilegedMember: boolean
-  databaseOwner: boolean
-  databaseCreate: boolean
-  schemaOwner: boolean
-  schemaCreate: boolean
-  relationOwner: boolean
-  routineOwner: boolean
- }
- interface Report {
-  /**
-   * Findings lists reasons the proposed serving identity fails this initial
-   * authority screen. An empty list does not establish complete least privilege.
-   */
-  findings(): Array<string>
+ interface AuthCodeOption {
+  [key:string]: any;
  }
  /**
-  * GrantContract declares the exact effective grants for one runtime identity
-  * in a named application schema. No wildcard or implicit grant is accepted.
-  */
- interface GrantContract {
-  role: string
-  schema: string
-  grants: Array<Grant>
-  extended: boolean
- }
- interface GrantContract {
-  /**
-   * Check inspects grants on the actual session identity in a read-only catalog
-   * transaction. It reports drift and fails on unexpected or missing grants.
-   * Extended mode includes effective column grants and routine execution.
-   * Neither mode certifies other schemas, ownership, RLS, role switching,
-   * future privileges or the serving pool.
-   */
-  check(ctx: context.Context, db: sql.DB): GrantDrift
- }
- interface ManifestDrift {
-  missingSchemas: Array<string>
-  unexpectedSchemas: Array<string>
-  grants: Array<SchemaGrantDrift>
- }
-}
-
-namespace cluster {
- /**
-  * Handler handles the messages of a subscribed topic.
-  */
- interface Handler {(msg: Message): void }
- /**
-  * KV is a key-value store with expiration that is shared by all nodes.
+  * Token represents the credentials used to authorize
+  * the requests to access protected resources on the OAuth 2.0
+  * provider's backend.
   * 
-  * It replaces the app in-memory store for the temporary state that must be
-  * visible to all nodes (eg. the resend timeouts of the auth emails).
-  * 
-  * The queries are executed with the main database pool (and not with the
-  * current transaction, if any) because the state is not part of the
-  * transaction data and it is usually written after the transaction completion.
+  * Most users of this package should not access fields of Token
+  * directly. They're exported mostly for use by related packages
+  * implementing derivative OAuth2 flows.
   */
- interface KV {
- }
- interface KV {
+ interface Token {
   /**
-   * Set stores the value of the key (replacing the existing one) for the ttl duration.
+   * AccessToken is the token that authorizes and authenticates
+   * the requests.
    */
-  set(key: string, value: string, ttl: time.Duration): void
- }
- interface KV {
+  accessToken: string
   /**
-   * Claim stores the value of the key for the ttl duration only if the key
-   * doesn't exist or has expired.
+   * TokenType is the type of token.
+   * The Type method returns either this or "Bearer", the default.
+   */
+  tokenType: string
+  /**
+   * RefreshToken is a token that's used by the application
+   * (as opposed to the user) to refresh the access token
+   * if it expires.
+   */
+  refreshToken: string
+  /**
+   * Expiry is the optional expiration time of the access token.
    * 
-   * It reports whether the key was stored (aka. claimed by the caller).
+   * If zero, [TokenSource] implementations will reuse the same
+   * token forever and RefreshToken or equivalent
+   * mechanisms for that TokenSource will not be used.
    */
-  claim(key: string, value: string, ttl: time.Duration): boolean
+  expiry: time.Time
+  /**
+   * ExpiresIn is the OAuth2 wire format "expires_in" field,
+   * which specifies how many seconds later the token expires,
+   * relative to an unknown time base approximately around "now".
+   * It is the application's responsibility to populate
+   * `Expiry` from `ExpiresIn` when required.
+   */
+  expiresIn: number
  }
- interface KV {
+ interface Token {
   /**
-   * Get returns the value of the key and whether it exists (the expired keys don't exist).
+   * Type returns t.TokenType if non-empty, else "Bearer".
    */
-  get(key: string): [string, boolean]
+  type(): string
  }
- interface KV {
+ interface Token {
   /**
-   * Has reports whether the key exists (errors are reported as missing key).
+   * SetAuthHeader sets the Authorization header to r using the access
+   * token in t.
+   * 
+   * This method is unnecessary when using [Transport] or an HTTP Client
+   * returned by this package.
    */
-  has(key: string): boolean
+  setAuthHeader(r: http.Request): void
  }
- interface KV {
+ interface Token {
   /**
-   * Pop returns the value of the key and deletes it (it is like Get followed by Delete
-   * but only one of the concurrent callers receives the value).
+   * WithExtra returns a new [Token] that's a clone of t, but using the
+   * provided raw extra map. This is only intended for use by packages
+   * implementing derivative OAuth2 flows.
    */
-  pop(key: string): [string, boolean]
+  withExtra(extra: any): (Token)
  }
- interface KV {
+ interface Token {
   /**
-   * Delete deletes the key (if exists).
+   * Extra returns an extra field.
+   * Extra fields are key-value pairs returned by the server as
+   * part of the token retrieval response.
    */
-  delete(key: string): void
+  extra(key: string): any
  }
- interface KV {
+ interface Token {
   /**
-   * DeleteExpired deletes all expired keys.
+   * Valid reports whether t is non-nil, has an AccessToken, and is not expired.
    */
-  deleteExpired(): void
- }
- /**
-  * ReplicationConfig defines the callbacks used by the replication leader.
-  */
- interface ReplicationConfig {
-  /**
-   * Dedicated selects an explicitly provisioned WAL login without fallback.
-   */
-  dedicated: DedicatedReplication
-  /**
-   * PreparedSlotOnly requires an existing operator-prepared slot and
-   * publication verification. No slot repair or metadata writes occur.
-   */
-  preparedSlotOnly: boolean
-  /**
-   * PrepareTables ensures that the publication contains all collection
-   * tables (with REPLICA IDENTITY FULL). It is called by the leader before
-   * consuming the slot.
-   */
-  prepareTables: () => void
-  /**
-   * ResolveCollection returns the collection id of the specified table
-   * (or the table name if it can't be resolved).
-   */
-  resolveCollection: (table: string) => string
- }
- /**
-  * RealtimeEvent is a stored realtime event.
-  */
- interface RealtimeEvent {
-  id: string
-  source: string
-  op: string
-  collectionId: string
-  recordId: string
-  snapshot: string // json, only for the deleted records
-  created: time.Time // journal position, loaded on receipt
- }
- /**
-  * SlotMetrics are the realtime replication slot metrics.
-  */
- interface SlotMetrics {
-  slot: string
-  /**
-   * Active reports whether a node consumes the slot.
-   */
-  active: boolean
-  /**
-   * WALStatus is the Postgres wal_status of the slot (eg. "reserved" or "lost").
-   */
-  walStatus: string
-  /**
-   * LagBytes is the size of the WAL that is not confirmed by the consumer yet.
-   */
-  lagBytes: number
-  /**
-   * RetainedBytes is the size of the WAL retained by the slot.
-   */
-  retainedBytes: number
+  valid(): boolean
  }
 }
 
@@ -30614,6 +31030,59 @@ namespace url {
  }
 }
 
+namespace multipart {
+ /**
+  * A Part represents a single part in a multipart body.
+  */
+ interface Part {
+  /**
+   * The headers of the body, if any, with the keys canonicalized
+   * in the same fashion that the Go http.Request headers are.
+   * For example, "foo-bar" changes case to "Foo-Bar"
+   */
+  header: textproto.MIMEHeader
+ }
+ interface Part {
+  /**
+   * FormName returns the name parameter if p has a Content-Disposition
+   * of type "form-data".  Otherwise it returns the empty string.
+   */
+  formName(): string
+ }
+ interface Part {
+  /**
+   * FileName returns the filename parameter of the [Part]'s Content-Disposition
+   * header. If not empty, the filename is passed through filepath.Base (which is
+   * platform dependent) before being returned.
+   */
+  fileName(): string
+ }
+ interface Part {
+  /**
+   * Read reads the body of a part, after its headers and before the
+   * next part (if any) begins.
+   */
+  read(d: string|Array<number>): number
+ }
+ interface Part {
+  close(): void
+ }
+}
+
+namespace http {
+ /**
+  * SameSite allows a server to define a cookie attribute making it impossible for
+  * the browser to send this cookie along with cross-site requests. The main
+  * goal is to mitigate the risk of cross-origin information leakage, and provide
+  * some protection against cross-site request forgery attacks.
+  * 
+  * See https://tools.ietf.org/html/draft-ietf-httpbis-cookie-same-site-00 for details.
+  */
+ interface SameSite extends Number{}
+ // @ts-ignore
+ import urlpkg = url
+}
+
 namespace jsontext {
  /**
   * Options configures [NewEncoder], [Encoder.Reset], [NewDecoder],
@@ -30686,6 +31155,61 @@ namespace pgrolecheck {
   schema: string
   drift: GrantDrift
  }
+}
+
+namespace search {
+ /**
+  * Join defines common fields required for a single SQL JOIN clause.
+  */
+ interface Join {
+  tableName: string
+  tableAlias: string
+  on: dbx.Expression
+ }
+}
+
+namespace router {
+ // @ts-ignore
+ import validation = ozzo_validation
+ interface Route<T> {
+  action: (e: T) => void
+  method: string
+  path: string
+  middlewares: Array<(hook.Handler<T> | undefined)>
+ }
+ interface Route<T> {
+  /**
+   * BindFunc registers one or multiple middleware functions to the current route.
+   * 
+   * The registered middleware functions are "anonymous" and with default priority,
+   * aka. executes in the order they were registered.
+   * 
+   * If you need to specify a named middleware (ex. so that it can be removed)
+   * or middleware with custom exec prirority, use the [Route.Bind] method.
+   */
+  bindFunc(...middlewareFuncs: ((e: T) => void)[]): (Route<T>)
+ }
+ interface Route<T> {
+  /**
+   * Bind registers one or multiple middleware handlers to the current route.
+   */
+  bind(...middlewares: (hook.Handler<T> | undefined)[]): (Route<T>)
+ }
+ interface Route<T> {
+  /**
+   * Unbind removes one or more middlewares with the specified id(s) from the current route.
+   * 
+   * It also adds the removed middleware ids to an exclude list so that they could be skipped from
+   * the execution chain in case the middleware is registered in a parent group.
+   * 
+   * Anonymous middlewares are considered non-removable, aka. this method
+   * does nothing if the middleware id is an empty string.
+   */
+  unbind(...middlewareIds: string[]): (Route<T>)
+ }
+}
+
+namespace oauth2 {
 }
 
 namespace slog {
@@ -30868,27 +31392,6 @@ namespace slog {
  }
 }
 
-namespace cobra {
- // @ts-ignore
- import flag = pflag
- /**
-  * ShellCompDirective is a bit map representing the different behaviors the shell
-  * can be instructed to have once completions have been provided.
-  */
- interface ShellCompDirective extends Number{}
-}
-
-namespace search {
- /**
-  * Join defines common fields required for a single SQL JOIN clause.
-  */
- interface Join {
-  tableName: string
-  tableAlias: string
-  on: dbx.Expression
- }
-}
-
 namespace cluster {
  /**
   * Message is a cluster message received from a node (including the current one).
@@ -30909,101 +31412,14 @@ namespace cluster {
  }
 }
 
-namespace multipart {
- /**
-  * A Part represents a single part in a multipart body.
-  */
- interface Part {
-  /**
-   * The headers of the body, if any, with the keys canonicalized
-   * in the same fashion that the Go http.Request headers are.
-   * For example, "foo-bar" changes case to "Foo-Bar"
-   */
-  header: textproto.MIMEHeader
- }
- interface Part {
-  /**
-   * FormName returns the name parameter if p has a Content-Disposition
-   * of type "form-data".  Otherwise it returns the empty string.
-   */
-  formName(): string
- }
- interface Part {
-  /**
-   * FileName returns the filename parameter of the [Part]'s Content-Disposition
-   * header. If not empty, the filename is passed through filepath.Base (which is
-   * platform dependent) before being returned.
-   */
-  fileName(): string
- }
- interface Part {
-  /**
-   * Read reads the body of a part, after its headers and before the
-   * next part (if any) begins.
-   */
-  read(d: string|Array<number>): number
- }
- interface Part {
-  close(): void
- }
-}
-
-namespace http {
- /**
-  * SameSite allows a server to define a cookie attribute making it impossible for
-  * the browser to send this cookie along with cross-site requests. The main
-  * goal is to mitigate the risk of cross-origin information leakage, and provide
-  * some protection against cross-site request forgery attacks.
-  * 
-  * See https://tools.ietf.org/html/draft-ietf-httpbis-cookie-same-site-00 for details.
-  */
- interface SameSite extends Number{}
+namespace cobra {
  // @ts-ignore
- import urlpkg = url
-}
-
-namespace oauth2 {
-}
-
-namespace router {
- // @ts-ignore
- import validation = ozzo_validation
- interface Route<T> {
-  action: (e: T) => void
-  method: string
-  path: string
-  middlewares: Array<(hook.Handler<T> | undefined)>
- }
- interface Route<T> {
-  /**
-   * BindFunc registers one or multiple middleware functions to the current route.
-   * 
-   * The registered middleware functions are "anonymous" and with default priority,
-   * aka. executes in the order they were registered.
-   * 
-   * If you need to specify a named middleware (ex. so that it can be removed)
-   * or middleware with custom exec prirority, use the [Route.Bind] method.
-   */
-  bindFunc(...middlewareFuncs: ((e: T) => void)[]): (Route<T>)
- }
- interface Route<T> {
-  /**
-   * Bind registers one or multiple middleware handlers to the current route.
-   */
-  bind(...middlewares: (hook.Handler<T> | undefined)[]): (Route<T>)
- }
- interface Route<T> {
-  /**
-   * Unbind removes one or more middlewares with the specified id(s) from the current route.
-   * 
-   * It also adds the removed middleware ids to an exclude list so that they could be skipped from
-   * the execution chain in case the middleware is registered in a parent group.
-   * 
-   * Anonymous middlewares are considered non-removable, aka. this method
-   * does nothing if the middleware id is an empty string.
-   */
-  unbind(...middlewareIds: string[]): (Route<T>)
- }
+ import flag = pflag
+ /**
+  * ShellCompDirective is a bit map representing the different behaviors the shell
+  * can be instructed to have once completions have been provided.
+  */
+ interface ShellCompDirective extends Number{}
 }
 
 namespace jsonopts {

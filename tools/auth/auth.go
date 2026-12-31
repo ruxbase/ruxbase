@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/AbdullahZaher/ruxbase/tools/inflector"
 	"github.com/AbdullahZaher/ruxbase/tools/types"
 	"golang.org/x/oauth2"
 )
@@ -173,4 +174,11 @@ func (au AuthUser) MarshalJSON() ([]byte, error) {
 	au2.AvatarUrl = au.AvatarURL // ensure that the legacy field is populated
 
 	return json.Marshal(au2)
+}
+
+// toUsername tiny utul that returns a username version of the provided displayName.
+func toUsername(displayName string) string {
+	// intentionally uses empty delimiter to increase the chanse to match
+	// the eventual username mapped field regex characters validations
+	return inflector.Slugify(displayName, "")
 }
