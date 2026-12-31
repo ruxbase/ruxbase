@@ -233,8 +233,15 @@ func TestRealtime_ConcurrentWritersAndNodeInterruptionsRecoverEveryRowOnce(t *te
 	}
 }
 
-// streamCollect keeps one SSE connection open and collects its data frames until stop is called.
-func streamCollect(t *testing.T, base string, subs []string) (frames func() []streamedFrame, stop func()) {
+type streamCollector struct {
+	frames func() []streamedFrame
+	diag   func() (closed bool, streamErr string, pbEvents []string, lastCursor string)
+	stop   func()
+}
+
+// streamCollectDiag keeps one SSE connection open, checks the subscribe status,
+// and records control frames, close errors, and the last cursor for diagnostics.
+func streamCollectDiag(t *testing.T, base string, subs []string) streamCollector {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/api/realtime", nil)
@@ -248,8 +255,10 @@ func streamCollect(t *testing.T, base string, subs []string) (frames func() []st
 	}
 	var mu sync.Mutex
 	var got []streamedFrame
+	var pbEvents []string
+	streamErr := ""
 	finished := make(chan struct{})
-	connected := make(chan struct{}, 1)
+	connected := make(chan error, 1)
 	go func() {
 		defer close(finished)
 		defer resp.Body.Close()
@@ -271,38 +280,93 @@ func streamCollect(t *testing.T, base string, subs []string) (frames func() []st
 					var d struct {
 						ClientId string `json:"clientId"`
 					}
-					_ = json.Unmarshal([]byte(cur.data), &d)
+					if err := json.Unmarshal([]byte(cur.data), &d); err != nil || d.ClientId == "" {
+						connected <- fmt.Errorf("invalid PB_CONNECT: %s", cur.data)
+						return
+					}
 					body, _ := json.Marshal(map[string]any{"clientId": d.ClientId, "subscriptions": subs})
-					sub, _ := http.NewRequest(http.MethodPost, base+"/api/realtime", bytes.NewReader(body))
+					sub, err := http.NewRequest(http.MethodPost, base+"/api/realtime", bytes.NewReader(body))
+					if err != nil {
+						connected <- err
+						return
+					}
 					sub.Header.Set("Content-Type", "application/json")
-					if r, err := http.DefaultClient.Do(sub); err == nil {
-						_ = r.Body.Close()
+					r, err := http.DefaultClient.Do(sub)
+					if err != nil {
+						connected <- err
+						return
+					}
+					_ = r.Body.Close()
+					if r.StatusCode != http.StatusNoContent {
+						connected <- fmt.Errorf("subscribe status %d", r.StatusCode)
+						return
 					}
 					subscribed = true
-					connected <- struct{}{}
-				} else if cur.event != "" && !strings.HasPrefix(cur.event, "PB_") {
+					connected <- nil
+				} else if cur.event != "" {
 					mu.Lock()
-					got = append(got, cur)
+					if strings.HasPrefix(cur.event, "PB_") {
+						pbEvents = append(pbEvents, cur.event+":"+cur.data)
+					} else {
+						got = append(got, cur)
+					}
 					mu.Unlock()
 				}
 				cur = streamedFrame{}
 			}
 		}
+		mu.Lock()
+		if err := scanner.Err(); err != nil {
+			streamErr = err.Error()
+		} else {
+			streamErr = "EOF"
+		}
+		mu.Unlock()
 	}()
 	select {
-	case <-connected:
+	case err := <-connected:
+		if err != nil {
+			cancel()
+			<-finished
+			t.Fatal(err)
+		}
 	case <-time.After(5 * time.Second):
 		cancel()
 		t.Fatal("stream did not subscribe")
 	}
-	return func() []streamedFrame {
+	return streamCollector{
+		frames: func() []streamedFrame {
 			mu.Lock()
 			defer mu.Unlock()
 			return append([]streamedFrame(nil), got...)
-		}, func() {
+		},
+		diag: func() (bool, string, []string, string) {
+			closed := false
+			select {
+			case <-finished:
+				closed = true
+			default:
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			last := ""
+			if len(got) > 0 {
+				last = got[len(got)-1].id
+			}
+			return closed, streamErr, append([]string(nil), pbEvents...), last
+		},
+		stop: func() {
 			cancel()
 			<-finished
-		}
+		},
+	}
+}
+
+// streamCollect keeps one SSE connection open and collects its data frames until stop is called.
+func streamCollect(t *testing.T, base string, subs []string) (frames func() []streamedFrame, stop func()) {
+	t.Helper()
+	sc := streamCollectDiag(t, base, subs)
+	return sc.frames, sc.stop
 }
 
 func countDeliveries(frames []streamedFrame) map[string]int {
@@ -356,7 +420,8 @@ func TestRealtime_DatabaseInterruptionLosesNoCommittedRow(t *testing.T) {
 	}
 	srvA := httptest.NewServer(muxes[0])
 	defer srvA.Close()
-	frames, stop := streamCollect(t, srvA.URL, []string{col.Id + "/*"})
+	sc := streamCollectDiag(t, srvA.URL, []string{col.Id + "/*"})
+	frames, stop := sc.frames, sc.stop
 	defer stop()
 
 	var mu sync.Mutex
@@ -428,7 +493,24 @@ func TestRealtime_DatabaseInterruptionLosesNoCommittedRow(t *testing.T) {
 			t.Fatal(err)
 		}
 		if journaled > 0 {
-			t.Fatalf("journaled record %s was never delivered after the database interruption (%d of %d delivered; %d backends terminated)", id, len(got), len(want), killed)
+			closed, streamErr, pbEvents, lastCursor := sc.diag()
+			var row struct {
+				ID      string `db:"id"`
+				Xid     string `db:"xid"`
+				Created string `db:"created"`
+			}
+			_ = a.DB().NewQuery(`SELECT id, commit_xid::text AS xid, created::text AS created FROM public._realtime_events WHERE record_id = {:r} LIMIT 1`).Bind(map[string]any{"r": id}).One(&row)
+			stats := apis.RealtimeFrontierStats(a)
+			replayed := -1
+			if lastCursor != "" {
+				missingCount := len(want) - len(got)
+				fr := streamUntil(t, srvA.URL, lastCursor, []string{col.Id + "/*"}, 3*time.Second, func(ff []streamedFrame) bool {
+					return len(ff) >= missingCount
+				})
+				replayed = len(fr)
+			}
+			t.Fatalf("journaled record %s was never delivered after the database interruption (%d of %d delivered; %d backends terminated; streamClosed=%v streamErr=%q pbEvents=%v lastCursor=%q replayRecovered=%d row={id:%s xid:%s created:%s} frontierStats=%v)",
+				id, len(got), len(want), killed, closed, streamErr, pbEvents, lastCursor, replayed, row.ID, row.Xid, row.Created, stats)
 		}
 		unjournaled++
 		if gaps == 0 {
@@ -458,7 +540,8 @@ func TestRealtime_NodeFailureLosesNoCommittedRow(t *testing.T) {
 	}
 	srvA := httptest.NewServer(muxes[0])
 	defer srvA.Close()
-	frames, stop := streamCollect(t, srvA.URL, []string{col.Id + "/*"})
+	sc := streamCollectDiag(t, srvA.URL, []string{col.Id + "/*"})
+	frames, stop := sc.frames, sc.stop
 	defer stop()
 	c, err := b.FindCollectionByNameOrId(col.Id)
 	if err != nil {
@@ -517,7 +600,8 @@ func TestRealtime_RecordReadFailureHoldsTheReleaseInsteadOfSkipping(t *testing.T
 	}
 	srvA := httptest.NewServer(muxes[0])
 	defer srvA.Close()
-	frames, stop := streamCollect(t, srvA.URL, []string{col.Id + "/*"})
+	sc := streamCollectDiag(t, srvA.URL, []string{col.Id + "/*"})
+	frames, stop := sc.frames, sc.stop
 	defer stop()
 
 	failUntil := time.Now().Add(2 * time.Second)

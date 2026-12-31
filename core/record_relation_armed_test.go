@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AbdullahZaher/ruxbase/core"
 	"github.com/AbdullahZaher/ruxbase/tools/filesystem"
@@ -36,25 +37,66 @@ func TestRelationArmedModifierReplayDuringDelete(t *testing.T) {
 		if inTx {
 			op += " in a transaction"
 		}
-		deleteErr, writeErr := f.during(
-			func(txApp core.App) error { return txApp.Delete(f.find(target)) },
-			func() error { return f.save(op, stale) },
-			f.validated(children), rollback,
-		)
+		duringStart := time.Now()
+		var deleteErr, writeErr error
+		if rollback {
+			// Roll back shortly after the writer passes validation so the
+			// uncommitted delete still overlaps pollReferences without eating
+			// 300ms of the 1s referenceWaitTx budget under CI contention.
+			reached := f.validated(children)
+			var result <-chan error
+			err := f.app.RunInTransaction(func(txApp core.App) error {
+				if err := txApp.Delete(f.find(target)); err != nil {
+					return err
+				}
+				finished := make(chan struct{})
+				res := make(chan error, 1)
+				go func() {
+					res <- f.save(op, stale)
+					close(finished)
+				}()
+				result = res
+				select {
+				case <-reached:
+				case <-finished:
+					return errOrphanRollback
+				case <-time.After(orphanTimeout):
+					t.Fatal("the operation didn't reach its write")
+				}
+				select {
+				case <-finished:
+				case <-time.After(50 * time.Millisecond):
+				}
+				return errOrphanRollback
+			})
+			if err != nil && err != errOrphanRollback {
+				deleteErr = err
+			}
+			writeErr = f.await(result)
+		} else {
+			deleteErr, writeErr = f.during(
+				func(txApp core.App) error { return txApp.Delete(f.find(target)) },
+				func() error { return f.save(op, stale) },
+				f.validated(children), rollback,
+			)
+		}
+		duringElapsed := time.Since(duringStart)
 		f.checkNoOrphans(children)
 		want := []string{kept.Id, other.Id}
 		if rollback {
 			// the target stays: the same modifier is applied once
-			f.must(writeErr)
+			if writeErr != nil {
+				t.Fatalf("%+v (during=%s, deleteErr=%v, stored=%v): %v", scenario, duringElapsed, deleteErr, f.find(child).GetStringSlice("rel"), writeErr)
+			}
 			want = append(want, target.Id)
 		} else {
 			f.must(deleteErr)
 			if writeErr == nil || !strings.Contains(writeErr.Error(), "rel: ") {
-				t.Errorf("tx=%v: expected the rel error, got %v", inTx, writeErr)
+				t.Errorf("tx=%v (during=%s): expected the rel error, got %v", inTx, duringElapsed, writeErr)
 			}
 		}
 		if ids := f.find(child).GetStringSlice("rel"); !slices.Equal(ids, want) {
-			t.Errorf("%+v: unexpected stored ids %v", scenario, ids)
+			t.Errorf("%+v (during=%s): unexpected stored ids %v (want %v)", scenario, duringElapsed, ids, want)
 		}
 	}
 }
