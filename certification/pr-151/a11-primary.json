@@ -1,0 +1,93 @@
+{
+  "schema_version": 1,
+  "kind": "A11_AGENT_CERTIFICATION",
+  "pr": 151,
+  "role": "primary",
+  "candidate": {
+    "commit": "8ad44ee89bcaca324bd8ab4552bb6199ff261ff6",
+    "tree": "fbde0ab45e30c49f374c610e60cbdfe454e81153",
+    "base": "06c7c9029a76d91eb77b75cd49dcbaf5a35bdcc3"
+  },
+  "agent": {
+    "name": "A11",
+    "model": "Antigravity (Google DeepMind)",
+    "session_id": "4fa0c78a-4bc1-4836-ac69-e2e666905a3b",
+    "invoked_at": "2026-12-31T04:10:02Z"
+  },
+  "independence": {
+    "participated_in_implementation": false,
+    "read_only": true,
+    "implementer_session_ids": [
+      "07c20fc5-431c-4eee-b254-b44501f82907"
+    ]
+  },
+  "scope": {
+    "critical": true
+  },
+  "inspected_files": [
+    "CHANGELOG.md",
+    "docs/releases/v0.44.0.md",
+    "ui/dist/assets/index-Bf0IdzA9.js",
+    "ui/dist/assets/index-Cj2ejcgB.js",
+    "ui/dist/assets/pageConfirmEmailChange-DEFz5G4M.js",
+    "ui/dist/assets/pageConfirmEmailChange-DzGEsIJq.js",
+    "ui/dist/assets/pageConfirmPasswordReset-BDZbtCV3.js",
+    "ui/dist/assets/pageConfirmPasswordReset-nnZFDTVP.js",
+    "ui/dist/assets/pageConfirmVerification-BcPw4AGs.js",
+    "ui/dist/assets/pageConfirmVerification-DO2tg7H-.js",
+    "ui/dist/assets/pageInstaller-BJHzGPiQ.js",
+    "ui/dist/assets/pageInstaller-HZuCZ0a_.js",
+    "ui/dist/index.html",
+    "upstream/pocketbase.json"
+  ],
+  "evidence": [
+    {
+      "ref": "certification/pr-151/a11-primary.md",
+      "sha256": "01677fec8c333e8735468f0bccb97ce2c27990bd0b695770637cad25c3b472e7"
+    }
+  ],
+  "tests_executed": [
+    {
+      "command": "go mod tidy -diff",
+      "outcome": "pass"
+    },
+    {
+      "command": "go mod verify",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 scripts/version_alignment_gate.py --snapshot-version",
+      "outcome": "pass"
+    },
+    {
+      "command": "PYTHONPATH=scripts python3 -m unittest test_version_alignment_gate test_upstream_monitor",
+      "outcome": "pass"
+    },
+    {
+      "command": "python3 -m unittest discover -s scripts -p 'test_release*.py'",
+      "outcome": "pass"
+    },
+    {
+      "command": "docs/contracts/reference.json SHA check (57 files)",
+      "outcome": "pass"
+    },
+    {
+      "command": "Online --verify-upstream, release_publication_gate.py, npm audit, Go/PG/SDK suites, release-qualification.yml",
+      "outcome": "not_run",
+      "reason": "Read-only auditor; runtime execution handled by GitHub CI and pre-publication qualification gates."
+    }
+  ],
+  "findings": [],
+  "limitations": [
+    "Strictly read-only audit; online --verify-upstream, release_publication_gate.py, npm audit, Go/PG17/PG18/e2e/SDK suites, and release-qualification.yml remain required outside this review before publication."
+  ],
+  "verdict": "PASS",
+  "report": {
+    "path": "certification/pr-151/a11-primary.md",
+    "sha256": "01677fec8c333e8735468f0bccb97ce2c27990bd0b695770637cad25c3b472e7"
+  }
+}
